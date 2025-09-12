@@ -1,7 +1,26 @@
+# OS / Editor files
 .DS_Store
-*.pyc
-*.egg-info
 *.swp
-tags
-node_modules
-__pycache__
+*.swo
+.vscode/
+.idea/
+
+# Python
+*.pyc
+*.pyo
+__pycache__/
+*.egg-info/
+
+# Node
+node_modules/
+*.log
+
+# Bench / Frappe specific
+sites/
+*.sqlite3
+*.db
+*.tar.gz
+*.sass-cache
+
+# Env / Secrets
+.env

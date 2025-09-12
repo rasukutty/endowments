@@ -1,0 +1,82 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "autoname": "field:isin",
+ "creation": "2025-05-17 11:20:11.768707",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "isin",
+  "ticker",
+  "security_tax_rate",
+  "entity_rate",
+  "income_tax_rate",
+  "gain_tax_rate",
+  "entity_max_tax_rate"
+ ],
+ "fields": [
+  {
+   "fieldname": "isin",
+   "fieldtype": "Data",
+   "label": "ISIN",
+   "unique": 1
+  },
+  {
+   "fieldname": "ticker",
+   "fieldtype": "Data",
+   "label": "Ticker Symbol"
+  },
+  {
+   "fieldname": "security_tax_rate",
+   "fieldtype": "Float",
+   "label": "Security Tax Rate"
+  },
+  {
+   "fieldname": "entity_rate",
+   "fieldtype": "Float",
+   "label": "Entity Rate"
+  },
+  {
+   "fieldname": "income_tax_rate",
+   "fieldtype": "Float",
+   "label": "Income Tax Rate"
+  },
+  {
+   "fieldname": "gain_tax_rate",
+   "fieldtype": "Float",
+   "label": "Gain Tax rate"
+  },
+  {
+   "fieldname": "entity_max_tax_rate",
+   "fieldtype": "Float",
+   "label": "Entity Max Tax Rate"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2025-05-17 11:36:28.087862",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "ISIN Ticker",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
