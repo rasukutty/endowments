@@ -79,21 +79,32 @@ def execute(filters=None):
     #     # Default ISIN if fund_name not provided
     #     isin_filter = "INF109K016O4"
     # --- Process Multi-select Fund Name filter ---
-    fund_name_filter_str = filters.get("fund_name") or ""   # from report
+    # fund_name_filter_str = filters.get("fund_name") or ""   # from report
+    # isin_filter_list = []
+    # if fund_name_filter_str and fund_name_filter_str.upper() != "ALL":
+    #     # Convert comma-separated string to list (Frappe MultiSelect returns comma-separated)
+    #     selected_funds = [f.strip() for f in fund_name_filter_str.split(",") if f.strip()]
+
+    #     if selected_funds:
+    #         # Get all unique ISINs for the selected funds
+    #         isin_records = frappe.get_all(
+    #             "Transaction",
+    #             filters={"fund_name": ["in", selected_funds]},
+    #             fields=["distinct isin"]
+    #         )
+    #         isin_filter_list = [rec.isin for rec in isin_records if rec.isin]
+    fund_name_filter_list = filters.get("fund_name") or []   # from report
     isin_filter_list = []
 
-    if fund_name_filter_str and fund_name_filter_str.upper() != "ALL":
-        # Convert comma-separated string to list (Frappe MultiSelect returns comma-separated)
-        selected_funds = [f.strip() for f in fund_name_filter_str.split(",") if f.strip()]
-
-        if selected_funds:
-            # Get all unique ISINs for the selected funds
-            isin_records = frappe.get_all(
-                "Transaction",
-                filters={"fund_name": ["in", selected_funds]},
-                fields=["distinct isin"]
-            )
-            isin_filter_list = [rec.isin for rec in isin_records if rec.isin]
+    # fund_name_filter_list will already be a list in MultiSelectList
+    if fund_name_filter_list and "ALL" not in [f.upper() for f in fund_name_filter_list]:
+    # Get all unique ISINs for the selected funds
+        isin_records = frappe.get_all(
+            "Transaction",
+            filters={"fund_name": ["in", fund_name_filter_list]},
+            fields=["distinct isin"]
+        )
+        isin_filter_list = [rec.isin for rec in isin_records if rec.isin]
 
     else:
         # Either "ALL" or no selection — include everything (i.e., no ISIN filter)
