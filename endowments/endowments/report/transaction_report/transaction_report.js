@@ -103,6 +103,27 @@ frappe.query_reports["Transaction report"] = {
             "label": "End Date",
             "fieldtype": "Date",
             "reqd": 1
+        },
+        {
+            "fieldname": "sub_cat",
+            "label": "Sub-Cat",
+            "fieldtype": "Select",
+            "options": ([
+                "CP",
+                "Direct M2M - GSEC",
+                "Direct M2M - Corp Bonds",
+                "MF",
+                "Direct HTM",
+                "AIF",
+                "Taxfree",
+                "Arbitrage fund",
+                "Liquid MF"
+            ])
+        },
+        {
+            "fieldname": "show_closing_only",
+            "label": "Closing + Total Rows",
+            "fieldtype": "Check"
         }
     ]
 };
