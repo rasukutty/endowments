@@ -83,7 +83,41 @@ frappe.query_reports["Transaction report"] = {
                     "INVESCO IND NIFTY EXCHANGE TRADED FUND",
                     "MIRAE ASSET NIFTY 50 ETF",
                     "Nippon India ETF Nifty BEes",
-                    "SBI MF ETF NIFTY50 OPEN ENDED"
+                    "SBI MF ETF NIFTY50 OPEN ENDED",
+                    "ABSL MF LIQUID FD GROWTH DIR PLAN",
+                    "ABSL OVERNIGHT FUND-DR-GR",
+                    "AXIS MF LIQFUND DIRPLN GRTH OPENDED",
+                    "AXIS MF OVER NGHT FD DR PL GROWTHOP",
+                    "Axis Ultra Short Term Fund - Dir- Gr",
+                    "BANDHAN ULTRA SHORT TERM FUND - DR GR",
+                    "DSP LIQUID FUND DIRECT GROWTH",
+                    "DSP OVERNIGHT FUND DIRECT GROWTH",
+                    "FRANKLIN IN-TRSRY MGMT AC-DG",
+                    "HDFC Liquid Direct-G",
+                    "HDFC MF ULTRA SHORT TERM FD DIR GRO",
+                    "HDFC Overnight Direct-G",
+                    "HSBC LIQUID DIRECT-G",
+                    "ICICI Pru Liquid Direct-G",
+                    "ICICI Pru Overnight Fund Direct-G",
+                    "ICICI PRU SHORT TERM PLAN - DIRECT- GR",
+                    "ICICI PRU ULTRA SHORT TERM FUND DIR GR",
+                    "IDFC Cash Fund-Direct Plan-Growth",
+                    "IDFC CREDIT RISK FUND-DIRECT GROWTH",
+                    "IDFC FLOATING RATE FUND DIR PL -GROWTH",
+                    "IDFC MF OVER NIGHT FD DIR GROWTH",
+                    "INVESCO IN LIQUID FUND-DG",
+                    "KOTAK MAHINDRA MF LIQ DIRGRTHOPEND",
+                    "KOTAK OVERNIGHT FUND DIRECT GROWTH",
+                    "L  N T MF LIQUID DIR PLAN GRO OPEN",
+                    "NIPPON IND LIQ FDPL  GTH PLN GTH OP",
+                    "SBI LIQUID FUND DIRECT PLAN GROWTH",
+                    "SBI MAGNUM ULTRA SHORT DURA- DIR - GR",
+                    "SBI MF OVERNIGHT FD DIR GROWTH",
+                    "SBI MUT FD SAVINGS FUND DIR PLAN GR",
+                    "Sundaram Liquid Fund - Direct Plan Growth",
+                    "TATA MF LIQUID FUND DIRECT GROWTH",
+                    "UTI LIQUID CASH PLANDIRPLANGRWTOPT",
+                    "UTI OVERNIGHT FUND DIRECT GROWTH"
                 ];
 
                 return funds
@@ -104,26 +138,27 @@ frappe.query_reports["Transaction report"] = {
             "fieldtype": "Date",
             "reqd": 1
         },
-        {
-            "fieldname": "sub_cat",
-            "label": "Sub-Cat",
-            "fieldtype": "Select",
-            "options": ([
-                "CP",
-                "Direct M2M - GSEC",
-                "Direct M2M - Corp Bonds",
-                "MF",
-                "Direct HTM",
-                "AIF",
-                "Taxfree",
-                "Arbitrage fund",
-                "Liquid MF"
-            ])
-        },
+        // {
+        //     "fieldname": "sub_cat",
+        //     "label": "Sub-Cat",
+        //     "fieldtype": "Select",
+        //     "options": ([
+        //         "CP",
+        //         "Direct M2M - GSEC",
+        //         "Direct M2M - Corp Bonds",
+        //         "MF",
+        //         "Direct HTM",
+        //         "AIF",
+        //         "Taxfree",
+        //         "Arbitrage fund",
+        //         "Liquid MF"
+        //     ])
+        // },
         {
             "fieldname": "show_closing_only",
             "label": "Closing + Total Rows",
-            "fieldtype": "Check"
+            "fieldtype": "Check",
+            "default": 1
         }
     ]
 };

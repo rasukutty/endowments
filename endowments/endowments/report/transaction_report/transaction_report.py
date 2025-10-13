@@ -252,7 +252,6 @@ def execute(filters=None):
         # {"label": "Total Cost", "fieldname": "total_cost", "fieldtype": "Currency"},
         # {"label": "Holding Days", "fieldname": "holding_days", "fieldtype": "Int"},
         # {"label": "Holding Years", "fieldname": "holding_years", "fieldtype": "Float", "precision": 2},
-        {"label": "Value Cr", "fieldname": "value_in_crores", "fieldtype": "Int"},
         {"label": "Transaction Type", "fieldname": "transaction_type", "fieldtype": "Data"},
         {"label": "Signed QTY", "fieldname": "quantity_with_sign", "fieldtype": "Float", "precision": 2},
         # {"label": "Signed QTY_ISIN", "fieldname": "quantity_with_sign_isin", "fieldtype": "Float", "precision": 2},
@@ -262,6 +261,7 @@ def execute(filters=None):
         # {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
         # {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
         {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2},
+        {"label": "Value Cr", "fieldname": "value_in_crores", "fieldtype": "Int"},
         {"label": "XIRR", "fieldname": "xirr_percent_isin", "fieldtype": "Percent"},
         # {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float"},
         # {"label": "XIRR%", "fieldname": "xirr_per", "fieldtype": "Percent"},
@@ -595,7 +595,6 @@ def execute(filters=None):
                     "entity": row.entity,
                     "fund_name": row.fund_name,
                     "transaction_date": end_date,
-                    "transaction_type": "Closing",
                     "quantity_with_sign": abs(quantity_with_sign_isin_accumulator[isin]),
                     "value_with_sign": value_with_sign_isin_accumulator[isin],
                     "closing_value": closing_value_isin_map.get(row.isin, 0),
@@ -609,7 +608,8 @@ def execute(filters=None):
                         (total_return_accumulator[isin] / avg_investment_accumulator[isin]) * 100, 2
                     ) if avg_investment_accumulator[isin] else 0,
                     "unrealized_profit": unrealised_profit_isin_map[isin],
-                    "post_tax_return_pct_isin": round(post_tax_return_pct,1)
+                    "post_tax_return_pct_isin": round(post_tax_return_pct,1),
+                    "transaction_type": "Closing"
                 }
                 data.append(closing_row)
             # If last row for ISIN, show gain tax rate and tax liability
