@@ -557,7 +557,7 @@ def execute(filters=None):
                 "quantity_with_sign": q_sign,
                 "value_with_sign": v_sign,
                 "closing_value": round(closing_value, 2),
-                "value_in_crores": round(value_in_crores, 2),
+                "value_in_crores": round(value_in_crores),
                 "total_investment": round(total_investment, 2),
                 "total_return": round(total_return, 2),
                 "avg_investment": round(avg_investment, 2),
@@ -580,9 +580,9 @@ def execute(filters=None):
             }
             data.append(data_row)
             if is_last_row:
-                gain_tax_rate = 0.1794
-                security_tax_rate = 0.1794 #0.1794 1495# security_tax_rate_pct / 100 
-                entity_rate = 0.3461 #0.3461 #entity_rate_pct / 100
+                gain_tax_rate = flt(row.get("gain_tax_rate") or 0) #0.1794
+                security_tax_rate = flt(row.get("security_tax_rate") or 0) #0.1794 #0.1794 1495# security_tax_rate_pct / 100 
+                entity_rate = flt(row.get("entity_rate") or 0) #0.3461 #0.3461 #entity_rate_pct / 100
                 pre_tax_return = (xirr_isin_results.get(isin, 0) or 0) * avg_investment_accumulator[isin] * (1 - security_tax_rate) / (1 - entity_rate)
                 pre_tax_return_accumulator[isin] += pre_tax_return
                 pre_tax_return_pct  = (pre_tax_return / avg_investment_accumulator[isin] * 100) if avg_investment_accumulator[isin] else 0 
@@ -598,7 +598,7 @@ def execute(filters=None):
                     "quantity_with_sign": abs(quantity_with_sign_isin_accumulator[isin]),
                     "value_with_sign": value_with_sign_isin_accumulator[isin],
                     "closing_value": round(closing_value_isin_map.get(row.isin, 0),2),
-                    "value_in_crores": round(closing_value_isin_map.get(row.isin, 0)/ 1e7, 1),
+                    "value_in_crores": round(closing_value_isin_map.get(row.isin, 0)/ 1e7),
                     # "closing_value_isin": closing_value_isin_map.get(row.isin, 0),
                     "avg_investment": round(avg_investment_accumulator[isin], 2),
                     "xirr_percent_isin": round(xirr_isin_results.get(isin, 0) * 100, 1),
@@ -677,9 +677,9 @@ def execute(filters=None):
     total_pre_tax_return_pct = 0
     total_post_tax_return = 0
     total_post_tax_return_pct = 0
-    gain_tax_rate = 0.1794
-    security_tax_rate = 0.1794 #0.1794 1495# security_tax_rate_pct / 100 
-    entity_rate = 0.3461
+    gain_tax_rate = flt(row.get("gain_tax_rate") or 0) #0.1794
+    security_tax_rate = flt(row.get("security_tax_rate") or 0) #0.1794 #0.1794 1495# security_tax_rate_pct / 100 
+    entity_rate = flt(row.get("entity_rate") or 0) #0.3461 #0.3461 #entity_rate_pct / 100
     for isin, avg_investment in avg_investment_accumulator.items():
         xirr_isin_val = xirr_isin_results.get(isin, 0) * 100  # already percentage
         total_xirr_numerator += xirr_isin_val * avg_investment
@@ -714,7 +714,7 @@ def execute(filters=None):
         "quantity_with_sign": abs(grand_total_quanity_with_sign),
         "value_with_sign": round(grand_total_value_with_sign, 2),
         "closing_value": round(grand_total_closing_value, 2),
-        "value_in_crores": round(grand_total_closing_value / 1e7, 0),
+        "value_in_crores": round(grand_total_closing_value / 1e7),
         "total_investment": round(grand_total_avg_investment, 2),
         "total_return": round(grand_total_return, 2),
         "avg_investment": round(grand_total_avg_investment, 2),
