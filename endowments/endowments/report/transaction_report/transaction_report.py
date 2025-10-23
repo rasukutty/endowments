@@ -125,8 +125,8 @@ def execute(filters=None):
         {"label": "Signed Value", "fieldname": "value_with_sign", "fieldtype": "Currency"},
         {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Currency", "width": 180},
         # {"label": "Closing Value-ISIN", "fieldname": "closing_value_isin", "fieldtype": "Currency"},
-        {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
-        {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
+        # {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
+        # {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
         {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2},
         # {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float"},
         # {"label": "XIRR%", "fieldname": "xirr_per", "fieldtype": "Percent"},
@@ -342,6 +342,7 @@ def execute(filters=None):
             isin = row.isin
             entity = row.entity
             key = (isin, entity)
+            total_investment = 0
             filter_date = start_date if txn_date < start_date else txn_date
             if ticker:
                 price = price_map.get(ticker, {}).get(filter_date, 0)
