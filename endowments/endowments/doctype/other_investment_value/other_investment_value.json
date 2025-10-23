@@ -13,24 +13,31 @@
  "fields": [
   {
    "fieldname": "other_investment",
-   "fieldtype": "Data",
-   "label": "other investment"
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "other investment",
+   "options": "Other investment"
   },
   {
    "fieldname": "date",
    "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Date"
   },
   {
    "fieldname": "value",
    "fieldtype": "Float",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Value"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-05-01 22:23:49.458489",
+ "modified": "2025-10-16 20:13:50.593199",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "other investment value",

@@ -29,14 +29,13 @@
    "fieldname": "price",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "in_standard_filter": 1,
    "label": "price"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-05-17 18:19:29.979466",
+ "modified": "2025-10-20 10:41:31.759144",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "mutual fund prices",
