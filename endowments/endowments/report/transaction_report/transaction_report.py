@@ -75,8 +75,11 @@ def execute(filters=None):
     sub_cat_filter_list = filters.get("sub_cat") or []       # from report
     isin_filter_list = []
 
+    # --- If both filters are empty, stop early or restrict scope ---
+    if not fund_name_filter_list and not sub_cat_filter_list:
+        frappe.msgprint("Please select at least one Fund Name or Sub Category before running the report.", indicator='red', title='Error')
     # --- Collect ISINs from Fund Name selections ---
-    if fund_name_filter_list and "ALL" not in [f.upper() for f in fund_name_filter_list]:
+    if fund_name_filter_list:
         isin_records = frappe.get_all(
             "Transaction",
             filters={"fund_name": ["in", fund_name_filter_list]},
@@ -108,13 +111,14 @@ def execute(filters=None):
     columns = [
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
         {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2},
-        {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float", "precision": 2, "width": 140},
+        {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Currency", "width": 180},
+        # {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float", "precision": 2, "width": 140},
         {"label": "XIRR", "fieldname": "xirr_percent", "fieldtype": "Percent"},
         {"label": "Pre-Tax Return% ", "fieldname": "pre_tax_return_pct", "fieldtype": "Percent"},
-        {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "float", "width": 140},
+        # {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "float", "width": 140},
         {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
         # {"label": "Post-Tax Return", "fieldname": "post_tax_return_pct_isin", "fieldtype": "Percent"},
-        {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "float","width": 140},
+        # {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "float","width": 140},
         {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
         {"label": "ISIN", "fieldname": "isin", "fieldtype": "Data"},
         # {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data"},
@@ -127,11 +131,10 @@ def execute(filters=None):
         {"label": "T Type", "fieldname": "transaction_type", "fieldtype": "Data"},
         {"label": "Signed QTY", "fieldname": "quantity_with_sign", "fieldtype": "Float", "precision": 2},
         # {"label": "Signed QTY_ISIN", "fieldname": "quantity_with_sign_isin", "fieldtype": "Float", "precision": 2},
-        {"label": "Signed Value", "fieldname": "value_with_sign", "fieldtype": "Currency"},
-        {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Currency", "width": 180},
+        # {"label": "Signed Value", "fieldname": "value_with_sign", "fieldtype": "Currency"},
         # {"label": "Closing Value-ISIN", "fieldname": "closing_value_isin", "fieldtype": "Currency"},
-        {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
-        {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
+        # {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
+        # {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
         # {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float"},
         # {"label": "XIRR%", "fieldname": "xirr_per", "fieldtype": "Percent"},
         # {"label": "average invest.isin", "fieldname": "avg_investment_isin", "fieldtype": "Float", "precision": 2},

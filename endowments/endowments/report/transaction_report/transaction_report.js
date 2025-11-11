@@ -14,6 +14,16 @@ frappe.query_reports["Transaction report"] = {
             },
         },
         {
+            "fieldname": "sub_cat",
+            "label": "Sub-Cat",
+            "fieldtype": "MultiSelectList",
+            "reqd": 1,
+            options: "sub category",
+            get_data: function (txt) {
+                return frappe.db.get_link_options("sub category", txt);
+            },
+        },
+        {
             "fieldname": "start_date",
             "label": "Start Date",
             "fieldtype": "Date",
@@ -26,23 +36,13 @@ frappe.query_reports["Transaction report"] = {
             "reqd": 1
         },
         {
-            "fieldname": "sub_cat",
-            "label": "Sub-Cat",
-            "fieldtype": "MultiSelectList",
-            options: "sub category",
-            get_data: function (txt) {
-                return frappe.db.get_link_options("sub category", txt);
-            },
-        },
-        {
             "fieldname": "show_closing_only",
             "label": "Closing + Total Rows",
             "fieldtype": "Check",
             "default": 1
         }
     ]
+    
 };
-// frappe.ready(function() {
-//     $(".report-wrapper").css("max-width", "1600px");
-// });
+
 
