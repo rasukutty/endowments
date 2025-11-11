@@ -81,7 +81,7 @@ def execute(filters=None):
     # --- Collect ISINs from Fund Name selections ---
     if fund_name_filter_list:
         isin_records = frappe.get_all(
-            "Transaction",
+            "Transactions",
             filters={"fund_name": ["in", fund_name_filter_list]},
             fields=["distinct isin"]
         )
@@ -112,10 +112,8 @@ def execute(filters=None):
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
         {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2},
         {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Currency", "width": 180},
-        # {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float", "precision": 2, "width": 140},
         {"label": "XIRR", "fieldname": "xirr_percent", "fieldtype": "Percent"},
-        {"label": "Pre-Tax Return% ", "fieldname": "pre_tax_return_pct", "fieldtype": "Percent"},
-        # {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "float", "width": 140},
+        {"label": "Pre-Tax Return% ", "fieldname": "pre_tax_return_pct", "fieldtype": "Percent"},        
         {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
         # {"label": "Post-Tax Return", "fieldname": "post_tax_return_pct_isin", "fieldtype": "Percent"},
         # {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "float","width": 140},
@@ -131,10 +129,7 @@ def execute(filters=None):
         {"label": "T Type", "fieldname": "transaction_type", "fieldtype": "Data"},
         {"label": "Signed QTY", "fieldname": "quantity_with_sign", "fieldtype": "Float", "precision": 2},
         # {"label": "Signed QTY_ISIN", "fieldname": "quantity_with_sign_isin", "fieldtype": "Float", "precision": 2},
-        # {"label": "Signed Value", "fieldname": "value_with_sign", "fieldtype": "Currency"},
         # {"label": "Closing Value-ISIN", "fieldname": "closing_value_isin", "fieldtype": "Currency"},
-        # {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
-        # {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
         # {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float"},
         # {"label": "XIRR%", "fieldname": "xirr_per", "fieldtype": "Percent"},
         # {"label": "average invest.isin", "fieldname": "avg_investment_isin", "fieldtype": "Float", "precision": 2},
@@ -148,6 +143,11 @@ def execute(filters=None):
         {"label": "Unrealized profit", "fieldname": "unrealized_profit", "fieldtype": "Float", "precision": 2},
        # {"label": "Cost basis", "fieldname": "cost_basis", "fieldtype": "Currency"},
         {"label": "Tax Liability", "fieldname": "tax_liability", "fieldtype": "Float", "precision": 2},
+        {"label": "Signed Value", "fieldname": "value_with_sign", "fieldtype": "Currency"},
+        {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float", "precision": 2, "width": 140},
+        {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "float", "width": 140},
+        {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
+        {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
         # {"label": "ETR%", "fieldname": "etr_pct", "fieldtype": "Percent"},
         # {"label": "ticker", "fieldname": "ticker", "fieldtype": "Data"}
     ]
@@ -382,6 +382,9 @@ def execute(filters=None):
                     v_sign = quantity * (row.unit_cost if txn_date > start_date else price)
                     if txn_date < start_date:
                         total_investment = quantity * (row.unit_cost if txn_date > start_date else price)
+                    if txn_date > start_date:
+                        v_sign = flt(row.get("total_cost") or 0)
+                        # total_investment = flt(row.get("total_cost") or 0)
                     # value_cost = row.get("value_at_cost") or 0
                 else:
                     q_sign = quantity
@@ -590,6 +593,7 @@ def execute(filters=None):
                             for entity in entities:
                                 key = (isin, entity)
                                 total_investment = abs(total_investment_accumulator.get(key, 0))
+                                # frappe.log_error(title="total investment", message=f"total investment {total_investment}")
                                 # total_return = total_return_accumulator.get(key, 0)
                                 total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value_map.get(key, 0)
                                 # frappe.log_error(title="total return", message=f"total return {total_return}")
