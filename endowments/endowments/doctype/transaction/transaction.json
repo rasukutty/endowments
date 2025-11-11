@@ -26,7 +26,8 @@
   "entity_rate",
   "income_tax_rate",
   "gain_tax_rate",
-  "entity_max_tax_rate"
+  "entity_max_tax_rate",
+  "fund_benchmark"
  ],
  "fields": [
   {
@@ -171,13 +172,18 @@
    "fieldname": "entity_max_tax_rate",
    "fieldtype": "Data",
    "label": "Entity Max Tax Rate"
+  },
+  {
+   "fieldname": "fund_benchmark",
+   "fieldtype": "Data",
+   "label": "Fund Benchmark"
   }
  ],
  "grid_page_length": 50,
  "hide_toolbar": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-05-22 23:43:55.656751",
+ "modified": "2025-11-06 07:43:29.353578",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Transaction",

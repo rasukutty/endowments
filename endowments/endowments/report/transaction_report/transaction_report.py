@@ -107,9 +107,14 @@ def execute(filters=None):
 
     columns = [
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
-        {"label": "XIRR", "fieldname": "xirr_percent_isin", "fieldtype": "Percent"},
+        {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2},
+        {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float", "precision": 2, "width": 140},
+        {"label": "XIRR", "fieldname": "xirr_percent", "fieldtype": "Percent"},
         {"label": "Pre-Tax Return% ", "fieldname": "pre_tax_return_pct", "fieldtype": "Percent"},
-        {"label": "Post-Tax Return", "fieldname": "post_tax_return_pct_isin", "fieldtype": "Percent"},
+        {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "float", "width": 140},
+        {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
+        # {"label": "Post-Tax Return", "fieldname": "post_tax_return_pct_isin", "fieldtype": "Percent"},
+        {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "float","width": 140},
         {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
         {"label": "ISIN", "fieldname": "isin", "fieldtype": "Data"},
         # {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data"},
@@ -125,9 +130,8 @@ def execute(filters=None):
         {"label": "Signed Value", "fieldname": "value_with_sign", "fieldtype": "Currency"},
         {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Currency", "width": 180},
         # {"label": "Closing Value-ISIN", "fieldname": "closing_value_isin", "fieldtype": "Currency"},
-        # {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
-        # {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
-        {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2},
+        {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
+        {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
         # {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float"},
         # {"label": "XIRR%", "fieldname": "xirr_per", "fieldtype": "Percent"},
         # {"label": "average invest.isin", "fieldname": "avg_investment_isin", "fieldtype": "Float", "precision": 2},
@@ -175,11 +179,11 @@ def execute(filters=None):
     for p in oi_prices:
         fund = normalize_key(p["fund_name"])
         date = to_date(getdate(p["date"]))
-        conc = flt(p["conc"])
+        conc = normalize_key(p["conc"])
         oi_price_map[fund][date][conc] = flt(p["price"])
     # --- Query transactions ---
     rows = frappe.get_all(
-        "Transaction",
+        "Transactions",
         filters=rows_filters,
         # filters={"transaction_date": ["between", [start_date, end_date]]},
         fields="*",
@@ -309,19 +313,25 @@ def execute(filters=None):
         
     # ISIN-level accumulators
     avg_investment_accumulator = defaultdict(float)
-    avg1_investment_accumulator = defaultdict(float)
+    avgi_investment_accumulator = defaultdict(float)
     total_investment_accumulator = defaultdict(float)
     total_return_accumulator = defaultdict(float)
+    total_investment_isin_accumulator = defaultdict(float)
+    total_return__isin_accumulator = defaultdict(float)
     quantity_with_sign_isin_accumulator = defaultdict(float)
     value_with_sign_isin_accumulator = defaultdict(float)
+    value_with_sign_key_accumulator = defaultdict(float)
     pre_tax_return_accumulator = defaultdict(float)
     value_at_cost_isin_accumulator = defaultdict(float)
+    value_at_cost_key_accumulator = defaultdict(float)
+    closing_value_key_accumulator = defaultdict(float)
     closing_value_isin_accumulator = defaultdict(float)
     total_return_pre_tax_accumulator = defaultdict(float)
     post_tax_return_accumulator = defaultdict(float)
     avg_investment_isin_for_return = defaultdict(float)
     unrealised_profit_isin_accumulator = defaultdict(float)
     tax_liability_isin_accumulator = defaultdict(float)
+    xirr_accumulator = defaultdict(float)
     # avg_investment_counts = defaultdict(int)
 
     
@@ -338,11 +348,13 @@ def execute(filters=None):
             quantity = flt(row.get("quantity") or 0)
             closing_value = flt(row.get("value_at_cost") or 0)
             txn_date = to_date(getdate(row.transaction_date))
-            conc = flt(row.get("conc") or 0)
+            conc_raw = row.get("conc") or ""
+            conc = normalize_key(conc_raw)
             isin = row.isin
             entity = row.entity
             key = (isin, entity)
             total_investment = 0
+            total_return = 0
             filter_date = start_date if txn_date < start_date else txn_date
             if ticker:
                 price = price_map.get(ticker, {}).get(filter_date, 0)
@@ -365,11 +377,13 @@ def execute(filters=None):
                 elif row.transaction_type in ["Sell", "Interest", "TDS", "Expenses", "Application of funds"]:
                     q_sign = quantity
                     v_sign = quantity * (row.unit_cost if txn_date > start_date else price)
-                    total_investment = 0
+                    if txn_date < start_date:
+                        total_investment = quantity * (row.unit_cost if txn_date > start_date else price)
                     # value_cost = row.get("value_at_cost") or 0
                 else:
                     q_sign = quantity
                     v_sign = 0
+                    total_investment = 0
                     # value_cost = row.get("value_at_cost") or 0
             else:
                 # price = oi_price_map.get(fund_name, {}).get(filter_date, 0)
@@ -380,13 +394,14 @@ def execute(filters=None):
                     # value_cost = row.get("value_at_cost") or 0
                     if key != previous_key:
                         price = oi_price_map.get(fund_name, {}).get(start_date, {}).get(conc, 0)
+                        # frappe.log_error(title="Price Lookup Debug", message=f"Looking up price for Fund: {fund_name}, Date: {start_date}, Conc: {conc} gives Price: {price}")
                         v_sign = -price
                         previous_key = key
                     else:
                         v_sign = 0
                 elif row.transaction_type in ["Sell", "Interest", "TDS", "Expenses", "Application of funds"]:
                     q_sign = quantity
-                    v_sign = flt(row.get("total_cost") or 0)
+                    v_sign = flt(row.get("total_cost") or 0) 
                 else:
                     q_sign = quantity
                     v_sign = 0
@@ -429,9 +444,9 @@ def execute(filters=None):
                         avg_investment = -(quantity * sum_prices) / days_diff if sum_prices else 0
 
              # Determine XIRR / special formula
-            isin = row.isin
-            entity = row.entity
-            key = (isin, entity)
+            # isin = row.isin
+            # entity = row.entity
+            # key = (isin, entity)
             # holding_days = (end_date - txn_date).days
             # if (row.get("new_mis") or "").upper() == "EQUITY" and holding_days < 367:
             #         # short-term: avg return
@@ -446,13 +461,18 @@ def execute(filters=None):
             #     # xirr_results[key] = xirr_percent / 100
             
             # Accumulate avg_investment per ISIN
-            avg_investment_accumulator[isin] += avg_investment
-            avg1_investment_accumulator[isin] += avg_investment
-            total_investment_accumulator[isin] += total_investment
-            total_return_accumulator[isin] += total_return
+            key = (row.isin, row.entity)
+            avg_investment_accumulator[key] += avg_investment
+            avgi_investment_accumulator[isin] += avg_investment
+            total_investment_accumulator[key] += total_investment
+            total_return_accumulator[key] += total_return
+            total_investment_isin_accumulator[isin] += total_investment
+            total_return__isin_accumulator[isin] += total_return
             quantity_with_sign_isin_accumulator[isin] += q_sign
             value_at_cost_isin_accumulator[isin] += value_cost
             value_with_sign_isin_accumulator[isin] += v_sign
+            value_with_sign_key_accumulator[key] += v_sign
+            closing_value_key_accumulator[key] += closing_value
             # value_at_cost_isin_accumulator[isin] += flt(row.get("value_at_cost") or 0)
             # closing_value_isin_accumulator[isin] += closing_value
 
@@ -497,11 +517,15 @@ def execute(filters=None):
                 "value_with_sign": v_sign,
                 "closing_value": round(closing_value, 2),
                 "value_in_crores": round(value_in_crores),
-                "total_investment": round(total_investment, 2),
+                "total_investment": (round(total_investment, 2)),
                 "total_return": round(total_return, 2),
                 "avg_investment": round(avg_investment, 2),
+                "xirr": '',
                 "xirr_percent": "",
                 "pre_tax_return": "",
+                "pre_tax_return_pct": "",
+                "post_tax_return": "",
+                "post_tax_return_pct": "",
                 "ticker": row.ticker,
                 # "total_return_pre_tax": total_return_pre_tax,
                 # "total_return_pct": total_return_pct,
@@ -512,9 +536,10 @@ def execute(filters=None):
                 "unrealized_profit": "",
             #    "cost_basis": cost_basis,
                 "tax_liability": "",
-                "xirr_percent_isin": "",
-                "total_return_pct_isin": '',
-                "post_tax_return_pct_isin": ''
+                # "xirr_percent_isin": "",
+                "total_return_pct_isin": ''
+                # "post_tax_return_pct_isin": '',
+                
             }
             data.append(data_row)
             if is_last_row:
@@ -526,39 +551,96 @@ def execute(filters=None):
                 holding_days = (end_date - start_date).days
                 first_txn_date = avg_investment_accumulator.get(isin, today)
                 # holding_days1 = (today - (first_txn_date if isinstance(first_txn_date, datetime) else today)).days or 365
-                # frappe.log_error(title="Holding Days Debug", message=f"Holding Days for ISIN {isin}: {holding_days}")
-                 # Determine XIRR / special formula for closing row
                 gain_tax_rate = flt(row.get("gain_tax_rate") or 0) #0.1794
                 security_tax_rate = flt(row.get("security_tax_rate") or 0) #0.1794 #0.1794 1495# security_tax_rate_pct / 100 
-                entity_rate = flt(row.get("entity_rate") or 0) #0.3461 #0.3461 #entity_rate_pct / 100
+                entity_rate = flt(row.get("entity_rate") or 0)
+                entity_max_tax_rate = flt(row.get("entity_max_tax_rate") or 0) #0.3461 #0.3461 #entity_rate_pct / 100
                 unrealised_profit = closing_value_isin_map.get(row.isin, 0) - value_at_cost_isin_accumulator.get(row.isin, 0)
                 # frappe.log_error(title="Unrealized Profit Debug", message=f"ISIN: {row.isin}, Closing Value: {closing_value_isin_map.get(row.isin, 0)}, Value at Cost: {value_at_cost_isin_accumulator.get(row.isin, 0)}, Unrealized Profit: {unrealised_profit}")
                 # frappe.log_error(title="Unrealized Profit Debug", message=f"Unrealized Profit for ISIN {isin}: {unrealised_profit}")
                 unrealised_profit_isin_accumulator[isin] = unrealised_profit
                 tax_liability = unrealised_profit * gain_tax_rate if unrealised_profit > 0 else 0
                 tax_liability_isin_accumulator[isin] = tax_liability
-                if (row.get("new_mis") or "").upper() == "EQUITY" and holding_days < 367:
-                    total_investment = abs(total_investment_accumulator[isin]) #abs(value_with_sign_isin_accumulator[isin])
-                    total_return = closing_value_isin_map.get(row.isin, 0) + (value_with_sign_isin_accumulator[isin])
-                    # frappe.log_error(title="XIRR Calculation Debug", message=f"Calculating XIRR for ISIN {isin} with Total Investment: {total_investment} and Total Return: {total_return}")
-                    xirr_percent = ((total_return / total_investment) * 100) if total_investment else 0 #* (holding_days1/holding_days) if total_investment else 0 #* ((end_date - txn_date).days / holding_days) if total_investment else 0
-                    #* (end_date - txn_date).days / holding_days if total_investment else 0
-                    xirr_isin_results[isin] = xirr_percent / 100
-                    pre_tax_return = (xirr_isin_results.get(isin, 0) or 0) * avg_investment_accumulator[isin] * (1 - security_tax_rate) / (1 - entity_rate)
+                isin = row.isin
+                entity = row.entity
+                key = (isin, entity)
+                
+                # Step 1: Build mapping of ISIN -> list of entities
+                isin_entity_map = defaultdict(set)
+                for key in total_investment_accumulator.keys():
+                    if isinstance(key, tuple) and len(key) == 2:
+                        isin, entity = key
+                        isin_entity_map[isin].add(entity)
+                    else:
+                        isin_entity_map[key].add("ALL")
+                
+                xirr_ar = 0
+                xirra = 0
+                total_avg_investment = 0
+                xirr_percent = 0
+                if (row.get("new_mis") or "").upper() == "EQUITY" and holding_days < 367 and avgi_investment_accumulator[isin] != 0:
+                    # Step 2: Loop through each ISIN
+                    for isin, entities in isin_entity_map.items():
+                        xirr_ar = 0
+                        total_avg_investment = 0
+                        if len(entities) > 1:
+                            for entity in entities:
+                                key = (isin, entity)
+                                total_investment = abs(total_investment_accumulator.get(key, 0))
+                                # total_return = total_return_accumulator.get(key, 0)
+                                total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value_map.get(key, 0)
+                                # frappe.log_error(title="total return", message=f"total return {total_return}")
+                                avg_inv = avg_investment_accumulator.get(key, 0)
+                                abs_return_pct = (total_return / total_investment) if total_investment else 0
+                                xirra_local = abs_return_pct * avg_inv
+                                xirr_ar += xirra_local
+                                total_avg_investment += avg_inv
+                            xirr_percent = (xirr_ar / total_avg_investment) if total_avg_investment else 0
+                            
+                        else:
+                            # Single entity → calculate directly
+                            key = (isin, list(entities)[0])
+                            total_investment = abs(total_investment_accumulator.get(key, 0))
+                            # frappe.log_error(title="total investment", message=f"total investment {total_investment}")
+                            total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value_map.get(key, 0)
+                            # frappe.log_error(title="total return", message=f"total return {total_return}")
+                            avg_inv = avg_investment_accumulator.get(key, 0)
+                            abs_return_pct = (total_return / total_investment) if total_investment else 0
+                            xirra_local = abs_return_pct * avg_inv
+                            xirr_ar += xirra_local
+                            total_avg_investment += avg_inv
+                            xirr_percent = (xirr_ar / total_avg_investment) if total_avg_investment else 0
+                            
+                    xirra = xirr_ar
+                    xirr_accumulator[isin] = xirr_ar
+                    pre_tax_return = (xirr_percent) * avgi_investment_accumulator[isin] * (1 - security_tax_rate) / (1 - entity_rate)
                     pre_tax_return_accumulator[isin] += pre_tax_return
-                    pre_tax_return_pct  = (pre_tax_return / avg_investment_accumulator[isin] * 100) if avg_investment_accumulator[isin] else 0 
-                    post_tax_return = (xirr_isin_results.get(isin, 0) or 0) * avg_investment_accumulator[isin] * (1 - gain_tax_rate)
-                    post_tax_return_pct = (xirr_isin_results.get(isin, 0) or 0) * (1 - gain_tax_rate) * 100
+                    pre_tax_return_pct  = (pre_tax_return / avgi_investment_accumulator[isin] * 100) if avgi_investment_accumulator[isin] else 0 
+                    post_tax_return = pre_tax_return * (1 - entity_max_tax_rate)
+                    post_tax_return_pct = (post_tax_return / avgi_investment_accumulator[isin] * 100) if avgi_investment_accumulator[isin] else 0
                     post_tax_return_accumulator[isin] += post_tax_return
                 else:
-                    xirr_percent = xirr_isin_results.get(isin, 0) * 100
+                    xirr_percent = xirr_isin_results.get(isin, 0)
+                    xirra = xirr_percent * avgi_investment_accumulator[isin]
+                    # frappe.log_error(title="xirra Debug", message=f"Calculating XIRR for Non-Equity ISIN {isin}: XIRR %: {xirr_percent}, Avg Investment: {avg_investment_accumulator[isin]}, XIRRa: {xirra}")
+                    xirr_accumulator[isin] += xirra
                     # xirr_percent = xirr_results.get(key, 0)
-                    pre_tax_return = (xirr_isin_results.get(isin, 0) or 0) * avg_investment_accumulator[isin] * (1 - security_tax_rate) / (1 - entity_rate)
+                    pre_tax_return = (xirr_isin_results.get(isin, 0) or 0) * avgi_investment_accumulator[isin] * (1 - security_tax_rate) / (1 - entity_rate)
                     pre_tax_return_accumulator[isin] += pre_tax_return
-                    pre_tax_return_pct  = (pre_tax_return / avg_investment_accumulator[isin] * 100) if avg_investment_accumulator[isin] else 0 
-                    post_tax_return = (xirr_isin_results.get(isin, 0) or 0) * avg_investment_accumulator[isin] * (1 - security_tax_rate)
-                    post_tax_return_pct = (post_tax_return / avg_investment_accumulator[isin] * 100) if avg_investment_accumulator[isin] else 0
+                    pre_tax_return_pct  = (pre_tax_return / avgi_investment_accumulator[isin] * 100) if avgi_investment_accumulator[isin] else 0 
+                    post_tax_return = pre_tax_return * (1 - entity_max_tax_rate)
+                    post_tax_return_pct = (post_tax_return / avgi_investment_accumulator[isin] * 100) if avgi_investment_accumulator[isin] else 0
                     post_tax_return_accumulator[isin] += post_tax_return
+                
+                if ticker:
+                    closing_value = round(closing_value_isin_map.get(row.isin, 0),2)
+                    value_with_sign = value_with_sign_isin_accumulator[isin]
+                else:
+                    closing_value = round(sum(oi_price_map.get(fund_name, {}).get(end_date, {}).values()),2)
+                    # frappe.log_error(title="Closing Value Debug", message=f"Calculating Closing Value for Fund: {fund_name}, Date: {end_date}, Conc: {conc} gives Closing Value: {closing_value}")
+                    value_with_sign = round(sum(oi_price_map.get(fund_name, {}).get(end_date, {}).values()),2)
+                    # closing_value = round((oi_price_map.get(fund_name, {}).get(end_date, {}).get(conc, 0)),2)
+                    # value_with_sign = round((oi_price_map.get(fund_name, {}).get(end_date, {}).get(conc, 0)),2)
                 
                 closing_row = {
                     "isin": row.isin,
@@ -566,24 +648,26 @@ def execute(filters=None):
                     "fund_name": row.fund_name,
                     "transaction_date": end_date,
                     "quantity_with_sign": abs(quantity_with_sign_isin_accumulator[isin]),
-                    "value_with_sign": value_with_sign_isin_accumulator[isin],
-                    "closing_value": round(closing_value_isin_map.get(row.isin, 0),2),
+                    "value_with_sign": value_with_sign,#value_with_sign_isin_accumulator[isin],
+                    "closing_value": closing_value, #round(closing_value_isin_map.get(row.isin, 0),2),
                     "value_in_crores": round(closing_value_isin_map.get(row.isin, 0)/ 1e7),
                     # "closing_value_isin": closing_value_isin_map.get(row.isin, 0),
-                    "avg_investment": round(avg_investment_accumulator[isin], 2),
-                    "xirr_percent_isin": round(xirr_percent, 2),
+                    "avg_investment": round(avgi_investment_accumulator[isin], 2),
+                    "xirr": round(xirra, 2),
+                    "xirr_percent": round(xirr_percent * 100, 2),
                     "pre_tax_return": round(pre_tax_return, 2),
                     "pre_tax_return_pct": round(pre_tax_return_pct, 2),
+                    "post_tax_return": round(post_tax_return, 2),
+                    "post_tax_return_pct": round(post_tax_return_pct, 2),
                     # "total_return_pct_isin": round(
                     #     (total_return_accumulator[isin] / avg_investment_accumulator[isin]) * 100, 2
                     # ) if avg_investment_accumulator[isin] else 0,
                     "total_return_pct_isin": "",
                     "unrealized_profit": round(unrealised_profit_isin_accumulator[isin], 2),
-                    "post_tax_return_pct_isin": round(post_tax_return_pct, 2),
                     "transaction_type": "Closing",
                     # "total_investment": abs(value_with_sign_isin_accumulator[isin]),
-                    "total_investment": round(total_investment_accumulator[isin], 2),
-                    "total_return": round(total_return, 2),
+                    "total_investment": round(total_investment_isin_accumulator[isin], 2),
+                    "total_return": round(total_return__isin_accumulator[isin], 2),
                     # "total_return": closing_value_isin_map.get(row.isin, 0) + (value_with_sign_isin_accumulator[isin]),
                     "tax_liability": round(tax_liability_isin_accumulator[isin], 2),
                 }
@@ -594,12 +678,18 @@ def execute(filters=None):
         raise
     grand_total_quanity_with_sign = sum(quantity_with_sign_isin_accumulator.values())
     grand_total_value_with_sign = sum(value_with_sign_isin_accumulator.values())
-    grand_total_avg_investment = sum(avg_investment_accumulator.values())
+    grand_total_avg_investment = sum(avgi_investment_accumulator.values())
     grand_total_investment = sum(total_investment_accumulator.values())
     grand_total_unrealized_profit = sum(unrealised_profit_isin_accumulator.values())
     grand_total_tax_liability = sum(tax_liability_isin_accumulator.values())
     grand_total_closing_value = sum(closing_value_isin_map.values())
     grand_total_return = grand_total_closing_value + grand_total_value_with_sign
+    grand_total_post_tax_return = sum(post_tax_return_accumulator.values())
+    grand_total_pre_tax_return = sum(pre_tax_return_accumulator.values())
+    grand_total_xirr = sum(xirr_accumulator.values())
+    # frappe.log_error(title="XIRR Grand Total Debug",message=f"Grand Total XIRR: {grand_total_xirr:.4f}\n\nAll XIRRs:\n{xirr_accumulator}"   )
+    # frappe.log_error(title="grand_total_xirr Debug", message=f"Grand Total XIRR: {grand_total_xirr}, Grand Total Avg Investment: {grand_total_avg_investment}")
+       
     
         # TOTAL row XIRR: weighted by avg_investment_isin or total investment
     total_xirr_numerator = 0
@@ -611,6 +701,7 @@ def execute(filters=None):
     gain_tax_rate = flt(row.get("gain_tax_rate") or 0) #0.1794
     security_tax_rate = flt(row.get("security_tax_rate") or 0) #0.1794 #0.1794 1495# security_tax_rate_pct / 100 
     entity_rate = flt(row.get("entity_rate") or 0) #0.3461 #0.3461 #entity_rate_pct / 100
+    entity_max_tax_rate = 0.4274
     if(row.get("new_mis") or "").upper() == "EQUITY":
         xirr_isin_val = (grand_total_return / grand_total_investment) * 100 if grand_total_investment else 0
         total_xirr_percent_isin = xirr_isin_val / 100    
@@ -622,7 +713,8 @@ def execute(filters=None):
         # total_pre_tax_return += (xirr_isin_val * avg_investment) * (1 - security_tax_rate) / (1 - entity_rate)
         # total_post_tax_return += (xirr_isin_val) * (1 - gain_tax_rate)
         total_pre_tax_return_pct = (xirr_isin_val * grand_total_avg_investment) * (1 - security_tax_rate) / (1 - entity_rate)
-        total_post_tax_return_pct = (xirr_isin_val * grand_total_avg_investment) * (1 - gain_tax_rate)
+        total_post_tax_return_pct = (xirr_isin_val * grand_total_avg_investment) * (1 - entity_max_tax_rate)
+        
         # if total_xirr_denominator > 0:
         #     total_xirr_percent_isin = round(total_xirr_numerator / total_xirr_denominator, 2)
         # else:
@@ -636,7 +728,9 @@ def execute(filters=None):
             total_xirr_numerator += xirr_isin_val * avg_investment
             total_xirr_denominator += avg_investment
             total_pre_tax_return += (xirr_isin_val * avg_investment) * (1 - security_tax_rate) / (1 - entity_rate)
-            total_post_tax_return += (xirr_isin_val) * (1 - gain_tax_rate)
+            total_post_tax_return += (total_pre_tax_return) * (1 - entity_max_tax_rate)
+            
+            
             if total_xirr_denominator > 0:
                 total_xirr_percent_isin = round(total_xirr_numerator / total_xirr_denominator, 2)
             else:
@@ -645,6 +739,11 @@ def execute(filters=None):
             total_pre_tax_return_pct = (round(total_pre_tax_return / total_xirr_denominator, 2) if total_xirr_denominator else 0)
             total_post_tax_return_pct = (round(total_post_tax_return / total_xirr_denominator, 2) if total_xirr_denominator else 0)
         # Append grand total row
+    
+    total_xirr_percent_isin = grand_total_xirr / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
+    total_pre_tax_return_pct = grand_total_pre_tax_return / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
+    total_post_tax_return_pct = grand_total_post_tax_return / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
+    # frappe.log_error(title="Grand Total Debug", message=f"Grand Total Pre-Tax Return: {grand_total_pre_tax_return}, Grand Total Post-Tax Return: {grand_total_post_tax_return}, Grand Total Avg Investment: {grand_total_avg_investment}")
     total_row = {
         "isin": "TOTAL",
         "entity": "",
@@ -661,23 +760,23 @@ def execute(filters=None):
         "total_investment": round(grand_total_investment, 2),
         "total_return": round(grand_total_return, 2),
         "avg_investment": round(grand_total_avg_investment, 2),
-        "xirr_percent": "",  # You could compute weighted XIRR if needed
-        "ticker": "",
-        "pre_tax_return": "",
-        "xirr_per": "",
+        "xirr": round(grand_total_xirr, 2),
+        "xirr_percent": round(total_xirr_percent_isin, 2),
+        "pre_tax_return": round(grand_total_pre_tax_return, 2),
+        "pre_tax_return_pct": round(total_pre_tax_return_pct, 2),
+        "post_tax_return": round(grand_total_post_tax_return, 2),
+        "post_tax_return_pct": round(total_post_tax_return_pct, 2),
         "holding_days": "",
         "holding_years": "",
         "unrealized_profit": grand_total_unrealized_profit,
         "tax_liability": grand_total_tax_liability,
         "etr_pct": "",
-        "xirr_percent_isin": round(total_xirr_percent_isin, 2),
+        "ticker": "",
         "avg_investment_isin": "",
         "closing_value_isin": round(grand_total_closing_value, 2),
         # "quantity_with_sign_isin": grand_total_qty,
-        "total_return_pct_isin": "",
-        "post_tax_return_pct_isin": round(total_post_tax_return_pct, 2),
-        "pre_tax_return": round(total_pre_tax_return, 2),
-        "pre_tax_return_pct": round(total_pre_tax_return_pct, 2)
+        "total_return_pct_isin": ""
+        
     }
     
     data.append(total_row)
