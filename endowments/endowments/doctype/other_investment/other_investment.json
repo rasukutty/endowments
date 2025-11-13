@@ -25,6 +25,7 @@
    "fieldname": "isin",
    "fieldtype": "Data",
    "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "ISIN"
   },
   {
@@ -58,7 +59,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-05-01 20:29:16.181375",
+ "modified": "2025-11-12 16:59:10.974637",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Other investment",
