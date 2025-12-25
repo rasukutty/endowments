@@ -799,19 +799,19 @@ def execute(filters=None):
                 else:
                     total_avg_investment = 0
                     total_avg_return = 0
-                    if len(isin_entity_map[isin]) > 1:
-                        for entity in isin_entity_map[isin]:
+                    if len(entities) > 1:
+                        for entity in entities:
                             total_return = 0
                             key = (isin, entity)
                             isin_key = normalize_key(isin)
                             entity_key = normalize_key(entity)
-                            closing_value = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
-                            total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value
+                            closing_value1 = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
+                            total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value1
                             avg_inv = avg_investment_accumulator.get(key, 0)
                             avg_investment = avg_inv + (total_return/ 2)
                             total_avg_investment += abs(avg_investment)
-                            total_avg_return += abs(total_return/2)
-                            avg_investment_accumulator[key] += abs(total_avg_return)
+                            # total_avg_return += abs(total_return/2)
+                            # avg_investment_accumulator[key] += abs(total_avg_return)
                             # frappe.log_error(title="avg_investment_accumulator Debug", message=f"ISIN: {isin}, Entity: {entity}, Avg Investment Accumulator: {avg_investment_accumulator[key]}")
                         
                         if is_aif_pe:    
@@ -888,7 +888,7 @@ def execute(filters=None):
                     else:
                         if len(entities) == 1:
                                 xirr_percent = xirr_isin_results.get(isin, 0)
-                                frappe.log_error(title=">=367 1 en", message=f"ISIN: {isin}, XIRR Percent: {xirr_percent}")
+                                # frappe.log_error(title=">=367 1 en", message=f"ISIN: {isin}, XIRR Percent: {xirr_percent}")
                         else: 
                             for entity in entities:
                                 key = (isin, entity)
@@ -930,7 +930,7 @@ def execute(filters=None):
                             key = (isin, entity)
                             # xirr_entity = xirr_entity_nt_results.get(key, 0)
                             xirr_entity = xirr_isin_nt.get(isin, 0)
-                            frappe.log_error(title="nt XIRR Entity Debug", message=f"ISIN: {isin}, Entity: {entity}, XIRR Entity NT: {xirr_entity}")
+                            # frappe.log_error(title="nt XIRR Entity Debug", message=f"ISIN: {isin}, Entity: {entity}, XIRR Entity NT: {xirr_entity}")
                             avg_inv = avg_investment_accumulator.get(key, 0)
                             if avg_inv <= 0 or xirr_entity == 0:
                                 continue
@@ -947,7 +947,7 @@ def execute(filters=None):
                 else:
                     xirra = 0
                     xirr_percent = 0
-                    frappe.log_error(title="else out", message=f"ISIN: {isin}, Total Avg Investment: {total_avg_investment_accumulator.get(isin, 0)}")    
+                    # frappe.log_error(title="else out", message=f"ISIN: {isin}, Total Avg Investment: {total_avg_investment_accumulator.get(isin, 0)}")    
                     pre_tax_return = 0
                     pre_tax_return_pct = 0
                     post_tax_return = 0
