@@ -14,24 +14,30 @@
   {
    "fieldname": "aif",
    "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "AIF"
   },
   {
    "fieldname": "date",
    "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Date"
   },
   {
    "fieldname": "value",
    "fieldtype": "Float",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Value"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-05-02 06:37:17.112583",
- "modified_by": "Administrator",
+ "modified": "2025-12-24 09:50:57.702192",
+ "modified_by": "raju.srinivasan@azimpremjifoundation.org",
  "module": "endowments",
  "name": "AIF value",
  "naming_rule": "Autoincrement",

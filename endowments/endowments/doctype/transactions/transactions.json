@@ -79,6 +79,7 @@
    "fieldname": "conc",
    "fieldtype": "Data",
    "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Conc"
   },
   {
@@ -182,8 +183,8 @@
  "hide_toolbar": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-11-06 16:43:09.636198",
- "modified_by": "Administrator",
+ "modified": "2025-12-23 11:41:09.125019",
+ "modified_by": "raju.srinivasan@azimpremjifoundation.org",
  "module": "endowments",
  "name": "Transactions",
  "naming_rule": "By \"Naming Series\" field",
