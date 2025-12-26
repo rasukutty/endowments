@@ -2,6 +2,10 @@
 // For license information, please see license.txt
 
 frappe.query_reports["Transaction report"] = {
+    tree: true,
+    // name_field: "fund_name",
+    parent_field: "sub_cat",
+    initial_depth: 1,
     "filters": [
         {
             "fieldname": "fund_name",
@@ -34,13 +38,13 @@ frappe.query_reports["Transaction report"] = {
             "label": "End Date",
             "fieldtype": "Date",
             "reqd": 1
-        },
-        {
-            "fieldname": "show_closing_only",
-            "label": "Closing + Total Rows",
-            "fieldtype": "Check",
-            "default": 1
         }
+        // {
+        //     "fieldname": "show_closing_only",
+        //     "label": "Closing + Total Rows",
+        //     "fieldtype": "Check",
+        //     "default": 1
+        // }
     ]
     
 };
