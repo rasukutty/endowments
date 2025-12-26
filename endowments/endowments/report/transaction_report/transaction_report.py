@@ -861,7 +861,7 @@ def execute(filters=None):
                     if holding_days < 367:
                         if len(entities) == 1:
                                 key = (isin, list(entities)[0])
-                                total_investment = abs(total_investment_accumulator.get(key, 0))
+                                total_investment = abs(total_investment_accumulator.get(isin, 0))
                                 frappe.log_error(title="investment<367 1 en", message=f"ISIN: {isin}, Total Investment: {total_investment}")
                                 total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value_map.get(key, 0)
                                 frappe.log_error(title="return", message=f"total return {total_return}")
