@@ -91,8 +91,8 @@ def execute(filters=None):
     isin_filter_list = []
 
     # --- If both filters are empty, stop early or restrict scope ---
-    if not fund_name_filter_list and not sub_cat_filter_list:
-        frappe.msgprint("Please select at least one Fund Name or Sub Category before running the report.", indicator='red', title='Error')
+    # if not fund_name_filter_list and not sub_cat_filter_list:
+    #     frappe.msgprint("Please select at least one Fund Name or Sub Category before running the report.", indicator='red', title='Error')
     # --- Collect ISINs from Fund Name selections ---
     if fund_name_filter_list:
         isin_records = frappe.get_all(
@@ -859,6 +859,8 @@ def execute(filters=None):
                 xirra = 0
                 xirr_percent = 0
                 total_avg_investment = 0
+                total_investment = 0
+                total_return = 0
                 SPECIAL_ISINS = {"IN0020240126", "IN0020240019", "INE053F07629", "INE733E07JM3"}
 
                 if fund_name == "FIXED DEPOSIT HDFCAPT":
@@ -869,17 +871,17 @@ def execute(filters=None):
                                 entity = next(iter(entities))
                                 key = (isin, entity)
                                 total_investment = abs(investment_only_accumulator.get(key, 0))
-                                # frappe.log_error(title="investment<367 1 en", message=f"ISIN: {isin}, Total Investment: {total_investment}")
+                                frappe.log_error(title="investment<367 1 en", message=f"ISIN: {isin}, Total Investment: {total_investment}")
                                 total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value_map.get(key, 0)
-                                # frappe.log_error(title="return", message=f"total return {total_return}")
+                                frappe.log_error(title="return", message=f"total return {total_return}")
                                 avg_inv = total_avg_investment_accumulator.get(isin, 0)
-                                # frappe.log_error(title="avg inv", message=f"avg inv {avg_inv}")
+                                frappe.log_error(title="avg inv", message=f"avg inv {avg_inv}")
                                 abs_return_pct = (total_return / total_investment) if total_investment else 0
                                 xirra_local = abs_return_pct * avg_inv
                                 xirr_ar += xirra_local
                                 total_avg_investment += avg_inv
                                 xirr_percent = (xirr_ar / total_avg_investment) if total_avg_investment else 0
-                                # frappe.log_error(title="xirr <367 1 en", message=f"ISIN: {isin}, XIRR Percent: {xirr_percent}")
+                                frappe.log_error(title="xirr <367 1 en", message=f"ISIN: {isin}, XIRR Percent: {xirr_percent}")
                         else:
                                 for entity in entities:
                                     key = (isin, entity) 
