@@ -2,10 +2,7 @@
 // For license information, please see license.txt
 
 frappe.query_reports["Transaction report"] = {
-    tree: true,
-    // name_field: "fund_name",
-    parent_field: "sub_cat",
-    initial_depth: 1,
+   
     "filters": [
         {
             "fieldname": "fund_name",
@@ -45,7 +42,12 @@ frappe.query_reports["Transaction report"] = {
         //     "fieldtype": "Check",
         //     "default": 1
         // }
-    ]
+    ],
+    
+    tree: true,
+    parent_field: "sub_cat",
+    name_field: "fund_name",
+    initial_depth: 0,
     
 };
 
