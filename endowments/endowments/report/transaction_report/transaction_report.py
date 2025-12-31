@@ -871,7 +871,7 @@ def execute(filters=None):
                 # total_avg_investment = 0
                 # total_investment = 0
                 total_return = 0
-                SPECIAL_ISINS = {"IN0020240126", "IN0020240019", "INE053F07629", "INE733E07JM3"}
+                SPECIAL_ISINS = {"IN0020240126", "IN0020240019", "INE053F07629"} # Add special ISINs here, "INE733E07JM3"
 
                 if fund_name == "FIXED DEPOSIT HDFCAPT":
                     xirr_percent = 3.5 / 100
