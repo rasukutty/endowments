@@ -584,8 +584,8 @@ def execute(filters=None):
                         total_investment = quantity * (row.unit_cost if txn_date > start_date else price)
                     if txn_date > start_date:
                         v_sign = flt(row.get("total_cost") or 0)
-                        # if(sub_cat == "DIRECT"):
-                        #     total_investment = flt(row.get("total_cost") or 0)
+                        if(sub_cat == "DIRECT"):
+                            total_investment = flt(row.get("total_cost") or 0)
                     # value_cost = row.get("value_at_cost") or 0
                 else:
                     q_sign = quantity
@@ -760,13 +760,11 @@ def execute(filters=None):
                 isin = row.isin
                 entity = row.entity
                 key = (isin, entity)
-                
                 # Step 1: Build mapping of ISIN -> list of entities
-                
- 
-                
                 total_avg_investment = 0
                 total_return1 = 0
+                closing_value = 0
+                avg_investment = 0
                 
                 is_aif_pe = sub_cat in ("AIF", "PRIVATE EQUITY")
                 is_dsec_tf = sub_cat in ("Direct M2M - GSEC", "Taxfree")
@@ -800,60 +798,70 @@ def execute(filters=None):
                             closing_value_accumulator[isin] += closing_value
                             # value_with_sign_key_accumulator[key] += value_with_sign
                 else:
-                    # total_avg_investment = 0
-                    # total_avg_return = 0
-                    # if len(entities) > 1:
-                    #     for entity in entities:
-                    #         total_return = 0
-                    #         key = (isin, entity)
-                    #         isin_key = normalize_key(isin)
-                    #         entity_key = normalize_key(entity)
-                    #         closing_value1 = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
-                    #         total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value1
-                    #         avg_inv = avg_investment_accumulator.get(key, 0)
-                    #         avg_investment = avg_inv + (total_return/ 2)
-                    #         total_avg_investment += abs(avg_investment)
-                    #         # total_avg_return += abs(total_return/2)
-                    #         # avg_investment_accumulator[key] += abs(total_avg_return)
-                    #         # frappe.log_error(title="avg_investment_accumulator Debug", message=f"ISIN: {isin}, Entity: {entity}, Avg Investment Accumulator: {avg_investment_accumulator[key]}")
+                    total_avg_investment = 0
+                    total_avg_return = 0
+                    total_return_nt = 0
+                    if len(entities) > 1:
+                        for entity in entities:
+                            total_return_nt = 0
+                            closing_value1 = 0
+                            avg_investment = 0
+                            avg_inv = 0
+                            total_avg_return = 0
+                            key = (isin, entity)
+                            isin_key = normalize_key(isin)
+                            entity_key = normalize_key(entity)
+                            closing_value1 = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
+                            # frappe.log_error(title="closing_value1 Debug", message=f"ISIN: {isin}, Entity: {entity}, Closing Value1: {closing_value1}")
+                            total_return_nt = value_with_sign_key_accumulator.get(key, 0) + closing_value1
+                            # frappe.log_error(title="total_return_nt Debug", message=f"ISIN: {isin}, Entity: {entity}, Total Return NT: {total_return_nt}")
+                            avg_inv = avg_investment_accumulator.get(key, 0)
+                            # frappe.log_error(title="avg_inv Debug", message=f"ISIN: {isin}, Entity: {entity}, Avg Investment: {avg_inv}")
+                            # avg_investment = avg_investment_accumulator[key] + ((closing_value + value_with_sign_isin_accumulator[key]) / 2)
+                            avg_investment = avg_inv + (total_return_nt / 2)
+                            total_avg_investment += abs(avg_investment)
+                            total_avg_return += abs(total_return_nt / 2)
+                            avg_investment_accumulator[key] += total_avg_return
+                            # frappe.log_error(title="avg_investment_accumulator Debug", message=f"ISIN: {isin}, Entity: {entity}, Avg Investment Accumulator: {avg_investment_accumulator[key]}")
                         
-                    #     if is_aif_pe:    
-                    #         conc_key = normalize_key(row.conc)
-                    #         closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
-                    #     else:
-                    #         closing_value = round(sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values()),2)
+                        if is_aif_pe:    
+                            conc_key = normalize_key(row.conc)
+                            closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
+                        else:
+                            closing_value = round(sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values()),2)
                         
-                    #     closing_value_accumulator[isin] += closing_value
-                    #     value_with_sign = closing_value
-                    #     value_with_sign_accumulator[isin] += value_with_sign
-                    #     avg_investment = total_avg_investment
-                    #     avgi_investment_accumulator[isin] += avg_investment
-                    #     total_avg_investment_accumulator[isin] += avg_investment
-                    #     total_return1 = value_with_sign_isin_accumulator[isin] + value_with_sign
-                    #     total_return1_accumulator[isin] += total_return1
-                    # else:    
-                    # isin_key = normalize_key(row.isin)
-                    # entities = isin_active_entities.get(isin_key, set())
-                    # if len(entities) == 1:
-                    #     entity_key = normalize_key(row.entity)
-                    #     entity_key = next(iter(entities))
-                    #     closing_value = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
-                    # else:
-                    #     closing_value = round(sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values()),2)
-                    
-                    closing_value = round(sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values()),2)
-                    value_with_sign = closing_value
-                    value_with_sign_accumulator[isin] += value_with_sign
-                    avg_investment = avgi_investment_accumulator[isin] + ((sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values()) + value_with_sign_isin_accumulator[isin]) / 2)
-                    avgi_investment_accumulator[isin] += avg_investment
-                    total_avg_investment_accumulator[isin] += avg_investment
-                    total_avg_investment_key_accumulator[key] += avg_investment
-                    if is_aif_pe:    
-                        conc_key = normalize_key(row.conc)
-                        closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
-                    closing_value_accumulator[isin] += closing_value
-                    total_return1 = value_with_sign_isin_accumulator[isin] + value_with_sign
-                    total_return1_accumulator[isin] += total_return1
+                        closing_value_accumulator[isin] += closing_value
+                        value_with_sign = closing_value
+                        value_with_sign_accumulator[isin] += value_with_sign
+                        avg_investment = total_avg_investment
+                        avgi_investment_accumulator[isin] += avg_investment
+                        total_avg_investment_accumulator[isin] += avg_investment
+                        total_avg_investment_key_accumulator[key] += avg_investment
+                        total_return1 = value_with_sign_isin_accumulator[isin] + value_with_sign
+                        total_return1_accumulator[isin] += total_return1
+                    else:    
+                        # isin_key = normalize_key(row.isin)
+                        # entities = isin_active_entities.get(isin_key, set())
+                        # if len(entities) == 1:
+                        #     entity_key = normalize_key(row.entity)
+                        #     entity_key = next(iter(entities))
+                        #     closing_value = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
+                        # else:
+                        #     closing_value = round(sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values()),2)
+                        
+                        closing_value = sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values())
+                        value_with_sign = closing_value
+                        value_with_sign_accumulator[isin] += value_with_sign
+                        avg_investment = avgi_investment_accumulator[isin] + ((closing_value + value_with_sign_isin_accumulator[isin]) / 2)
+                        avgi_investment_accumulator[isin] += avg_investment
+                        total_avg_investment_accumulator[isin] += avg_investment
+                        total_avg_investment_key_accumulator[key] += avg_investment
+                        if is_aif_pe:    
+                            conc_key = normalize_key(row.conc)
+                            closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
+                        closing_value_accumulator[isin] += closing_value
+                        total_return1 = value_with_sign_isin_accumulator[isin] + value_with_sign
+                        total_return1_accumulator[isin] += total_return1
                         
                 is_equity = (row.get("new_mis") or "").upper() == "EQUITY"
                 is_non_equity = not is_equity
@@ -961,19 +969,24 @@ def execute(filters=None):
                                 xirr_val = calculate_xirr_nt(flows_sorted)
                                 xirr_entity_nt_results[key] = xirr_val
                         
+                        xirr_ar = 0.0
+                        total_avg_investment = 0.0
                         for entity in entities:
+                            xirr_entity = 0.0
                             key = (isin, entity)
                             isin_key = normalize_key(isin)
                             entity_key = normalize_key(entity)
                             xirr_entity = xirr_entity_nt_results.get(key, 0)
-                            total_return = 0
-                            closing_value1 = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
-                            total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value1
-                            avg_inv = avg_investment_accumulator.get(key, 0)
-                            avg_investment_nt = avg_inv + (total_return/ 2)
-                            xirra_entity = xirr_entity * avg_investment_nt
+                            # frappe.log_error(title="special isins xirr_entity", message=f"ISIN: {isin}, {key} XIRR Percent: {xirr_entity}")
+                            # closing_value1 = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
+                            # total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value1
+                            # avg_inv = avg_investment_accumulator.get(key, 0)
+                            # avg_investment_nt = avg_inv + (total_return/ 2)
+                            xirra_entity = xirr_entity * avg_investment_accumulator[key]
+                            # frappe.log_error(title="special isins xirra_entity", message=f"ISIN: {isin}, {key} xirra_entity: {xirra_entity}")
                             xirr_ar += xirra_entity
-                            total_avg_investment += avg_investment_nt
+                            total_avg_investment += avg_investment_accumulator[key]
+                            # frappe.log_error(title="special isins total_avg_investment", message=f"ISIN: {isin}, {key} total_avg_investment: {total_avg_investment}")
                         
                         if total_avg_investment > 0:
                             xirr_percent = xirr_ar / total_avg_investment      # decimal
@@ -981,22 +994,47 @@ def execute(filters=None):
                             xirr_percent = 0
                     else:
                         if len(entities) > 1:
+                            # for entity in entities:
+                            #     key = (isin, entity)
+                            #     if key in nt_cash_flows_map:  # Only if cash flows exist
+                            #         isin_key = normalize_key(isin)
+                            #         entity_key = normalize_key(entity)
+                            #         closing_price_nt = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
+                            #         closing_value_nt = closing_price_nt * 1  # Your quantity logic
+                            #         nt_cash_flows_map[key].append((end_date, closing_value_nt))
+
+                            # # STEP 2: Recalculate XIRR for these entities (CRITICAL!)
+                            # xirr_entity_nt_results1 = {}
+                            # for key, flows in nt_cash_flows_map.items():
+                            #     if isin in key[0]:  # Only this ISIN's entities
+                            #         flows_sorted = sorted(flows, key=lambda x: x[0])
+                            #         xirr_val = calculate_xirr_nt(flows_sorted)
+                            #         xirr_entity_nt_results1[key] = xirr_val
+                            xirr_ar = 0.0
+                            total_avg_investment = 0.0
                             for entity in entities:
                                 key = (isin, entity)
                                 xirr_entity = xirr_isin_nt.get(isin, 0)
+                                # frappe.log_error(title="nt xirr", message=f"ISIN: {isin}, {key} XIRR Percent: {xirr_entity}")
+                                # xirr_entity = xirr_entity_nt_results1.get(key, 0)
                                 avg_inv = avg_investment_accumulator.get(key, 0)
+                                # frappe.log_error(title="aver", message=f"ISIN: {isin}, {key} averag: {avg_inv}")
                                 if avg_inv <= 0 or xirr_entity == 0:
                                     continue
                                 xirra_entity = xirr_entity * avg_inv
+                                # frappe.log_error(title="xirra_entity", message=f"ISIN: {isin}, {key} xirra_entity: {xirra_entity}")
                                 xirr_ar += xirra_entity
+                                # frappe.log_error(title="xirr_ar", message=f"ISIN: {isin}, {key} xirr_ar: {xirr_ar}")
                                 total_avg_investment += avg_inv
-
+                                # frappe.log_error(title="total_avg_investment", message=f"ISIN: {isin}, {key} total_avg_investment: {total_avg_investment}") 
                             if total_avg_investment > 0:
                                 xirr_percent = xirr_ar / total_avg_investment      # decimal
+                                
                             else:
                                 xirr_percent = 0
                         else:
                             xirr_percent = xirr_isin_nt.get(isin, 0)
+                            # frappe.log_error(title="nt single xirr", message=f"ISIN: {isin}, XIRR Percent: {xirr_percent}")
                                                         
                 else:
                     xirra = 0
@@ -1026,7 +1064,7 @@ def execute(filters=None):
                     "transaction_date": end_date,
                     "quantity_with_sign": abs(quantity_with_sign_isin_accumulator[isin]),
                     "value_with_sign": value_with_sign,#value_with_sign_isin_accumulator[isin],
-                    "closing_value": closing_value, #round(closing_value_isin_map.get(row.isin, 0),2),
+                    "closing_value": round(closing_value, 2), #round(closing_value_isin_map.get(row.isin, 0),2),
                     "value_in_crores": round(closing_value_isin_map.get(row.isin, 0)/ 1e7),
                     # "closing_value_isin": closing_value_isin_map.get(row.isin, 0),
                     "avg_investment": avg_investment,
