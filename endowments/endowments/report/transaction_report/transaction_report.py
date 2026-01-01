@@ -584,7 +584,7 @@ def execute(filters=None):
                         total_investment = quantity * (row.unit_cost if txn_date > start_date else price)
                     if txn_date > start_date:
                         v_sign = flt(row.get("total_cost") or 0)
-                        if(sub_cat == "DIRECT"):
+                        if ttype not in ["SELL"]:
                             total_investment = flt(row.get("total_cost") or 0)
                     # value_cost = row.get("value_at_cost") or 0
                 else:
@@ -997,22 +997,6 @@ def execute(filters=None):
                             xirr_percent = 0
                     else:
                         if len(entities) > 1:
-                            # for entity in entities:
-                            #     key = (isin, entity)
-                            #     if key in nt_cash_flows_map:  # Only if cash flows exist
-                            #         isin_key = normalize_key(isin)
-                            #         entity_key = normalize_key(entity)
-                            #         closing_price_nt = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
-                            #         closing_value_nt = closing_price_nt * 1  # Your quantity logic
-                            #         nt_cash_flows_map[key].append((end_date, closing_value_nt))
-
-                            # # STEP 2: Recalculate XIRR for these entities (CRITICAL!)
-                            # xirr_entity_nt_results1 = {}
-                            # for key, flows in nt_cash_flows_map.items():
-                            #     if isin in key[0]:  # Only this ISIN's entities
-                            #         flows_sorted = sorted(flows, key=lambda x: x[0])
-                            #         xirr_val = calculate_xirr_nt(flows_sorted)
-                            #         xirr_entity_nt_results1[key] = xirr_val
                             xirr_ar = 0.0
                             total_avg_investment = 0.0
                             for entity in entities:
