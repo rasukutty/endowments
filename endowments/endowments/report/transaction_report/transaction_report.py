@@ -744,7 +744,8 @@ def execute(filters=None):
             if is_last_row:
                 today = datetime.today().date()
                 filter_date = start_date if txn_date < start_date else txn_date
-                holding_days = (end_date - start_date).days
+                holding_days = (end_date - filter_date).days
+                # frappe.log_error(title="Holding Days Debug", message=f"ISIN: {isin}, Holding Days: {holding_days}")
                 first_txn_date = avg_investment_accumulator.get(isin, today)
                 # holding_days1 = (today - (first_txn_date if isinstance(first_txn_date, datetime) else today)).days or 365
                 gain_tax_rate = flt(row.get("gain_tax_rate") or 0) #0.1794
@@ -881,12 +882,14 @@ def execute(filters=None):
                                 entity = next(iter(entities))
                                 key = (isin, entity)
                                 total_investment = abs(investment_only_accumulator.get(key, 0))
+                                # frappe.log_error(title="investment<367 1 en", message=f"ISIN: {isin}, Total Investment: {total_investment}")
                                 # total_investment1 = abs(investment_only_accumulator.get(key, 0))
                                 # frappe.log_error(title="investment<367 1 en", message=f"ISIN: {isin}, Total Investment1: {total_investment1}")
                                 # total_investment1 = value_with_sign_key_accumulator.get(key, 0)
                                 # frappe.log_error(title="investment<367 1 en", message=f"ISIN: {isin}, Total Investment1: {total_investment1}")
                                 # frappe.log_error(title="investment<367 1 en", message=f"ISIN: {isin}, Total Investment: {total_investment}")
                                 total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value_map.get(key, 0)
+                                # frappe.log_error(title="value_with_sign_key_accumulator", message=f"ISIN: {isin}, Value with Sign: {value_with_sign_key_accumulator.get(key, 0)} {closing_value_map.get(key, 0)} {total_return}")
                                 # frappe.log_error(title="return", message=f"total return {total_return}")
                                 avg_inv = total_avg_investment_accumulator.get(isin, 0)
                                 # frappe.log_error(title="avg inv", message=f"avg inv {avg_inv}")
