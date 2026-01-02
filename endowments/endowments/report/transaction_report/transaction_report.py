@@ -745,7 +745,7 @@ def execute(filters=None):
                 today = datetime.today().date()
                 filter_date = start_date if txn_date < start_date else txn_date
                 holding_days = (end_date - start_date).days
-                if row.isin in ["INF174K014P6", "INF846K01W98", "INF0S5R01042"]:
+                if row.isin in ["AJANTA INDIA FUND I", "INF174K014P6", "INF846K01W98", "INF0S5R01042", "DSIF II-Siana Capital","IRON PILLAR INDIA FUND II", "Singularity Growth Opportunities Fund 2","Unitary II"]:
                     holding_days = (end_date - txn_date).days
                 # frappe.log_error(title="Holding Days Debug", message=f"ISIN: {isin}, Holding Days: {holding_days}")
                 first_txn_date = avg_investment_accumulator.get(isin, today)
