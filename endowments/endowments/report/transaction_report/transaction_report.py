@@ -877,8 +877,6 @@ def execute(filters=None):
                 total_return = 0
                 SPECIAL_ISINS = {"IN0020240126", "IN0020240019", "INE053F07629"} # Add special ISINs here, "INE733E07JM3"
 
-                if fund_name == "FIXED DEPOSIT HDFCAPT":
-                    xirr_percent = 3.5 / 100
                 if is_equity and total_avg_investment_accumulator.get(isin, 0) > 100:
                     if holding_days < 367:
                         if len(entities) == 1:
@@ -1035,11 +1033,15 @@ def execute(filters=None):
                     post_tax_return = 0
                     post_tax_return_pct = 0
 
+
+                if isin == "Fixed Deposit HDFC":
+                    xirr_percent = 0.035  # 7.5% for Fixed Deposit HDFC
+
                 xirra = xirr_percent * total_avg_investment_accumulator.get(isin, 0)
                 xirr_accumulator[isin] += xirra
                 pre_tax_return = (xirr_percent) * total_avg_investment_accumulator.get(isin, 0) * (1 - security_tax_rate) / (1 - entity_rate)
                 pre_tax_return_accumulator[isin] += pre_tax_return
-                pre_tax_return_pct  = (pre_tax_return / total_avg_investment_accumulator.get(isin, 0) * 100) if total_avg_investment_accumulator.get(isin, 0) else 0 
+                pre_tax_return_pct = (pre_tax_return / total_avg_investment_accumulator.get(isin, 0) * 100) if total_avg_investment_accumulator.get(isin, 0) else 0 
                 post_tax_return = pre_tax_return * (1 - entity_max_tax_rate)
                 post_tax_return_pct = (post_tax_return / total_avg_investment_accumulator.get(isin, 0) * 100) if total_avg_investment_accumulator.get(isin, 0) else 0
                 post_tax_return_accumulator[isin] += post_tax_return
