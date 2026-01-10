@@ -853,16 +853,19 @@ def execute(filters=None):
                         # else:
                         #     closing_value = round(sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values()),2)
                         
-                        closing_value = sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values())
+                        if is_aif_pe:    
+                            conc_key = normalize_key(row.conc)
+                            closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
+                        else:
+                            closing_value = sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values())
+                        
                         value_with_sign = closing_value
                         value_with_sign_accumulator[isin] += value_with_sign
                         avg_investment = avgi_investment_accumulator[isin] + ((closing_value + value_with_sign_isin_accumulator[isin]) / 2)
                         avgi_investment_accumulator[isin] += avg_investment
                         total_avg_investment_accumulator[isin] += avg_investment
                         total_avg_investment_key_accumulator[key] += avg_investment
-                        if is_aif_pe:    
-                            conc_key = normalize_key(row.conc)
-                            closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
+                        
                         closing_value_accumulator[isin] += closing_value
                         total_return1 = value_with_sign_isin_accumulator[isin] + value_with_sign
                         total_return1_accumulator[isin] += total_return1
