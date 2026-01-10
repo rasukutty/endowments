@@ -126,6 +126,7 @@ def execute(filters=None):
     columns = [
         {"label": "Sub-cat", "fieldname": "sub_cat", "fieldtype": "Data", "width": 180, "tree": True},
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
+        {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
         {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "XIRR", "fieldname": "xirr_percent", "fieldtype": "Percent", "width": 100},
@@ -135,7 +136,6 @@ def execute(filters=None):
         # {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
         # {"label": "Post-Tax Return", "fieldname": "post_tax_return_pct_isin", "fieldtype": "Percent"},
         # {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "float","width": 140},
-    #     {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
     #     {"label": "ISIN", "fieldname": "isin", "fieldtype": "Data"},
     #     # {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data"},
     #     {"label": "T Date", "fieldname": "transaction_date", "fieldtype": "Date"},
@@ -309,17 +309,17 @@ def execute(filters=None):
                 v_sign = 0
         
         if abs(v_sign) > 0.01:
-            cash_flow_entries.append({
-                "key": key,
-                "transaction_type": ttype,
-                "transaction_date": str(txn_date),
-                "xirr_date": str(xirr_date),
-                "quantity": quantity,
-                "unit_cost": unit_cost,
-                "ticker": ticker,
-                "fund_name": row.get("fund_name"),
-                "v_sign": v_sign,
-            })
+            # cash_flow_entries.append({
+            #     "key": key,
+            #     "transaction_type": ttype,
+            #     "transaction_date": str(txn_date),
+            #     "xirr_date": str(xirr_date),
+            #     "quantity": quantity,
+            #     "unit_cost": unit_cost,
+            #     "ticker": ticker,
+            #     "fund_name": row.get("fund_name"),
+            #     "v_sign": v_sign,
+            # })
             cash_flows_map[key].append((xirr_date, v_sign))
     
     # if cash_flow_entries:
@@ -1053,7 +1053,7 @@ def execute(filters=None):
                 total_closing_value_accumulator[isin] += closing_value
                 closing_row = {
                     "isin": row.isin,
-                    "entity": row.entity,
+                    "entity": "",
                     "sub_cat": row.sub_cat,
                     "fund_name": row.fund_name,
                     "transaction_date": end_date,
