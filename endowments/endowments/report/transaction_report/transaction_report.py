@@ -80,8 +80,10 @@ def calculate_xirr_nt(cash_flows):
     except Exception:
         return 0
 
+
 def execute(filters=None):
     filters = filters or {}
+    view_type = (filters.get("view_type") or "Detailed").strip()
     start_date = to_date(getdate(filters.get("start_date")))
     end_date = to_date(getdate(filters.get("end_date")))
     show_closing_only = filters.get("show_closing_only") or 0
@@ -127,25 +129,26 @@ def execute(filters=None):
         {"label": "Sub-cat", "fieldname": "sub_cat", "fieldtype": "Data", "width": 180, "tree": True},
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
         {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
+        {"label": "New MIS", "fieldname": "new_mis", "fieldtype": "Data"},
         {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "XIRR", "fieldname": "xirr_percent", "fieldtype": "Percent", "width": 100},
         {"label": "Pre-Tax Return% ", "fieldname": "pre_tax_return_pct", "fieldtype": "Percent", "width": 140},
         {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float", "precision": 2, "width": 140},
-        {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "Float", "precision": 2, "width": 140}
+        {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},
         # {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
         # {"label": "Post-Tax Return", "fieldname": "post_tax_return_pct_isin", "fieldtype": "Percent"},
         # {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "float","width": 140},
     #     {"label": "ISIN", "fieldname": "isin", "fieldtype": "Data"},
     #     # {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data"},
-    #     {"label": "T Date", "fieldname": "transaction_date", "fieldtype": "Date"},
+        {"label": "T Date", "fieldname": "transaction_date", "fieldtype": "Date"},
     #     # {"label": "Quantity", "fieldname": "quantity", "fieldtype": "Float", "precision": 2},
     #     # {"label": "Unit Cost", "fieldname": "unit_cost", "fieldtype": "Currency"},
     #     # {"label": "Total Cost", "fieldname": "total_cost", "fieldtype": "Currency"},
     #     # {"label": "Holding Days", "fieldname": "holding_days", "fieldtype": "Int"},
     #     # {"label": "Holding Years", "fieldname": "holding_years", "fieldtype": "Float", "precision": 2},
-    #     {"label": "T Type", "fieldname": "transaction_type", "fieldtype": "Data"},
-        # {"label": "Signed QTY", "fieldname": "quantity_with_sign", "fieldtype": "Float", "precision": 2},
+        # {"label": "T Type", "fieldname": "transaction_type", "fieldtype": "Data"},
+        {"label": "Signed QTY", "fieldname": "quantity_with_sign", "fieldtype": "Float", "precision": 2},
     #     # {"label": "Signed QTY_ISIN", "fieldname": "quantity_with_sign_isin", "fieldtype": "Float", "precision": 2},
     #     # {"label": "Closing Value-ISIN", "fieldname": "closing_value_isin", "fieldtype": "Currency"},
     #     # {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float"},
@@ -161,11 +164,11 @@ def execute(filters=None):
         # {"label": "Unrealized profit", "fieldname": "unrealized_profit", "fieldtype": "Float", "precision": 2},
     #    # {"label": "Cost basis", "fieldname": "cost_basis", "fieldtype": "Currency"},
         # {"label": "Tax Liability", "fieldname": "tax_liability", "fieldtype": "Float", "precision": 2},
-        # {"label": "Signed Value", "fieldname": "value_with_sign", "fieldtype": "Currency"},
+        {"label": "Signed Value", "fieldname": "value_with_sign", "fieldtype": "Currency"},
     #     # {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float", "precision": 2, "width": 140},
     #     {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "float", "width": 140},
-        # {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
-        # {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"}
+        {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
+        {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"}
     #     # {"label": "ETR%", "fieldname": "etr_pct", "fieldtype": "Percent"},
     #     {"label": "ticker", "fieldname": "ticker", "fieldtype": "Data"}
     ]
@@ -525,6 +528,7 @@ def execute(filters=None):
     total_return_accumulator = defaultdict(float)
     quantity_with_sign_isin_accumulator = defaultdict(float)
     quantity_with_sign_key_accumulator = defaultdict(float)
+    total_quantity_with_sign_accumulator = defaultdict(float)
     value_with_sign_isin_accumulator = defaultdict(float)
     value_with_sign_key_accumulator = defaultdict(float)
     pre_tax_return_accumulator = defaultdict(float)
@@ -556,6 +560,7 @@ def execute(filters=None):
     try:
         for idx, row in enumerate(rows):
             sub_cat = (row.get("sub_cat") or "").upper()
+            new_mis = (row.get("new_mis") or "").upper()
             ttype = (row.transaction_type or "").strip().upper()
             fund_name_raw = row.get("fund_name") or ""
             fund_name = normalize_key(fund_name_raw)
@@ -604,7 +609,7 @@ def execute(filters=None):
                 # q_sign = quantity if row.transaction_type in ["Sell", "Interest", "TDS", "Expenses", "Application of funds"] else -quantity
                 # v_sign = flt(row.get("value_at_cost") or 0)
                 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
-                    q_sign = -quantity
+                    q_sign = quantity
                     # value_cost = row.get("value_at_cost") or 0
                     if key != previous_key:
                         if txn_date > start_date:
@@ -624,12 +629,13 @@ def execute(filters=None):
                         q_sign = quantity
                         total_investment = 0
                 elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
-                    q_sign = quantity
+                    q_sign = -quantity
                     if txn_date < start_date:
                         v_sign = 0
                     if txn_date > start_date:
                         v_sign = flt(row.get("total_cost") or 0)
-                        total_investment = flt(row.get("total_cost") or 0)  
+                        if ttype not in ["SELL"]:
+                            total_investment = flt(row.get("total_cost") or 0)
                 else:
                     q_sign = quantity
                     v_sign = 0
@@ -638,8 +644,8 @@ def execute(filters=None):
             value_cost = row.get("value_at_cost") or 0
             v_sign = flt(v_sign)
             # closing_value = closing_value_map.get(key, 0)
-            total_return = closing_value + v_sign
-            value_in_crores = round(closing_value / 1e7, 2) if closing_value else 0
+            # total_return = closing_value + v_sign
+            # value_in_crores = round(closing_value / 1e7, 2) if closing_value else 0
             
 
             if ticker:
@@ -659,13 +665,13 @@ def execute(filters=None):
             else:
                 avg_investment = -v_sign * (end_date - filter_date).days / ((end_date - start_date).days or 1)
                 
-            
+            # avg_investment = flt(avg_investment, 1)
             key = (row.isin, row.entity)
             avg_investment_accumulator[key] += avg_investment
             avgi_investment_accumulator[isin] += avg_investment
             total_investment_accumulator[key] += total_investment
             investment_only_accumulator[key] += total_investment
-            total_return_accumulator[key] += total_return
+            # total_return_accumulator[key] += total_return
             total_investment_isin_accumulator[isin] += total_investment
             total_return_isin_accumulator[isin] += total_return
             quantity_with_sign_isin_accumulator[isin] += q_sign
@@ -713,6 +719,7 @@ def execute(filters=None):
             data_row = {
                 "isin": row.isin,
                 "entity": row.entity,
+                "new_mis": new_mis,
                 "sub_cat": row.sub_cat,
                 "fund_name": fund_name_raw,
                 "transaction_date": txn_date,
@@ -722,11 +729,11 @@ def execute(filters=None):
                 "transaction_type": row.transaction_type,
                 "quantity_with_sign": q_sign,
                 "value_with_sign": v_sign,
-                "closing_value": round(closing_value, 2),
-                "value_in_crores": round(value_in_crores),
-                "total_investment": (round(total_investment, 2)),
-                "total_return": round(total_return, 2),
-                "avg_investment": round(avg_investment, 2),
+                "closing_value": "",
+                "value_in_crores": "",
+                "total_investment": "",
+                "total_return": "",
+                "avg_investment": avg_investment,
                 "xirr": '',
                 "xirr_percent": "",
                 "pre_tax_return": "",
@@ -771,10 +778,10 @@ def execute(filters=None):
                 key = (isin, entity)
                 # Step 1: Build mapping of ISIN -> list of entities
                 total_avg_investment = 0
-                total_return1 = 0
                 closing_value = 0
                 avg_investment = 0
                 value_with_sign = 0
+                total_return = 0
                 
                 is_aif_pe = sub_cat in ("AIF", "PRIVATE EQUITY")
                 is_dsec_tf = sub_cat in ("Direct M2M - GSEC", "Taxfree")
@@ -787,59 +794,52 @@ def execute(filters=None):
                         conc_key = normalize_key(row.conc)
                         closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
                         closing_value_accumulator[key] += closing_value                            
-                        value_with_sign = closing_value_map.get(row.key, 0)
+                        value_with_sign = closing_value_map.get(key, 0)
                         value_with_sign_accumulator[key] += value_with_sign
-                        # frappe.log_error(title="AIF/PE Closing Value Debug", message=f"ISIN: {isin}, Entity: {entity}, Closing Value: {closing_value}, Value with Sign: {value_with_sign}")
-                        value_with_sign = value_with_sign_isin_accumulator[key] + value_with_sign
-                        total_return1 = value_with_sign_isin_accumulator[key] + value_with_sign
-                        # frappe.log_error(title="AIF/PE Total Return1 Debug", message=f"ISIN: {isin}, Entity: {entity}, Total Return1: {total_return1}")
+                        total_return = value_with_sign_key_accumulator[key] + closing_value_map.get(key, 0)
                         avg_investment = avg_investment_accumulator[key]
                         total_avg_investment_accumulator[key] += avg_investment
-                        total_return1_accumulator[key] = total_return1
-                        # frappe.log_error(title="total_return1_accumulator Debug", message=f"ISIN: {isin}, Entity: {entity}, Total Return1 Accumulator: {total_return1_accumulator[key]}")   
                         
                     else:
                         closing_value = closing_value_map.get(key, 0)
-                        value_with_sign = value_with_sign_isin_accumulator[key]
+                        value_with_sign = closing_value_map.get(key, 0)
+                        value_with_sign_accumulator[key] += value_with_sign
                         avg_investment = avg_investment_accumulator[key]
                         total_avg_investment_accumulator[key] += avg_investment
-                        total_return1 = value_with_sign_isin_accumulator[key] + value_with_sign
-                        total_return1_accumulator[key] += total_return1
-                        value_with_sign_key_accumulator[key] += value_with_sign
                         closing_value_accumulator[key] += closing_value
-                            # value_with_sign_key_accumulator[key] += value_with_sign
+                        total_return = value_with_sign_key_accumulator[key] + closing_value_map.get(key, 0)
                 else:
                     closing_value = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
-                    value_with_sign_key_accumulator[key] += closing_value
-                    avg_investment = avg_investment_accumulator[key] + ((value_with_sign_key_accumulator[key]) / 2)
+                    value_with_sign = closing_value
+                    value_with_sign_key_accumulator[key] += value_with_sign
+                    avg_investment = avg_investment_accumulator[key] + (value_with_sign_key_accumulator[key] / 2)
                     avg_investment_accumulator[key] += avg_investment
                     total_avg_investment_accumulator[key] += avg_investment
-                    total_avg_investment_key_accumulator[key] += avg_investment
+                    total_return = value_with_sign_key_accumulator[key]
                     if is_aif_pe:    
                         conc_key = normalize_key(row.conc)
                         closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
                     closing_value_accumulator[key] += closing_value
-                    total_return1 = value_with_sign_isin_accumulator[key] + value_with_sign
-                    total_return1_accumulator[key] += total_return1
                         
                 is_equity = (row.get("new_mis") or "").upper() == "EQUITY"
                 is_non_equity = not is_equity
                 xirr_ar = 0
                 xirra = 0
+                total_investment1 = 0
+                total_return1 = 0
                 xirr_percent = 0
                 # total_avg_investment = 0
                 # total_investment = 0
-                total_return = 0
                 SPECIAL_ISINS = {"IN0020240126", "IN0020240019", "INE053F07629"} # Add special ISINs here, "INE733E07JM3"
+
 
                 if is_equity and total_avg_investment_accumulator.get(key, 0) > 100:
                     if holding_days < 367:
-                        total_investment = abs(investment_only_accumulator.get(key, 0))
-                        total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value_map.get(key, 0)
-                        xirr_percent = (total_return / total_investment) if total_investment else 0
+                        total_investment1 = abs(investment_only_accumulator.get(key, 0))
+                        total_return1 = value_with_sign_key_accumulator.get(key, 0) + closing_value_map.get(key, 0)
+                        xirr_percent = (total_return1 / total_investment1) if total_investment1 else 0
                     else:
                         xirr_percent = xirr_entity_results.get(key, 0)
-                        
                 elif has_ticker and total_avg_investment_accumulator.get(key, 0) > 100:
                     xirr_percent = xirr_entity_results.get(key, 0)
                 elif not has_ticker and total_avg_investment_accumulator.get(key, 0) > 100:
@@ -879,22 +879,27 @@ def execute(filters=None):
                 post_tax_return_pct = (post_tax_return / total_avg_investment_accumulator.get(key, 0) * 100) if total_avg_investment_accumulator.get(key, 0) else 0
                 post_tax_return_accumulator[key] += post_tax_return
 
+                
                 total_closing_value_accumulator[key] += closing_value
+                # total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value
+                total_return_accumulator[key] += total_return
+                total_quantity_with_sign_accumulator[key] += quantity_with_sign_key_accumulator[key]
 
-                unrealised_profit = closing_value_isin_map.get(row.isin, 0) - value_at_cost_isin_accumulator.get(row.isin, 0)
+                unrealised_profit = closing_value_map.get(key, 0) - value_at_cost_key_accumulator.get(key, 0)
                 unrealised_profit_isin_accumulator[key] = unrealised_profit
                 tax_liability = unrealised_profit * gain_tax_rate if unrealised_profit > 0 else 0
                 tax_liability_isin_accumulator[key] = tax_liability
                 closing_row = {
                     "isin": row.isin,
                     "entity": row.entity,
+                    "new_mis": new_mis,
                     "sub_cat": row.sub_cat,
                     "fund_name": row.fund_name,
                     "transaction_date": end_date,
-                    "quantity_with_sign": abs(quantity_with_sign_isin_accumulator[isin]),
-                    "value_with_sign": value_with_sign,#value_with_sign_isin_accumulator[isin],
+                    "quantity_with_sign": abs(quantity_with_sign_key_accumulator[key]),
+                    "value_with_sign": round(value_with_sign, 2),
                     "closing_value": round(closing_value, 2), #round(closing_value_isin_map.get(row.isin, 0),2),
-                    "value_in_crores": round(closing_value_isin_map.get(row.isin, 0)/ 1e7),
+                    "value_in_crores": round(closing_value / 1e7),
                     # "closing_value_isin": closing_value_isin_map.get(row.isin, 0),
                     "avg_investment": avg_investment,
                     "xirr": round(xirra, 2),
@@ -907,13 +912,13 @@ def execute(filters=None):
                     #     (total_return_accumulator[isin] / avg_investment_accumulator[isin]) * 100, 2
                     # ) if avg_investment_accumulator[isin] else 0,
                     "total_return_pct_isin": "",
-                    "unrealized_profit": round(unrealised_profit_isin_accumulator[isin], 2),
+                    "unrealized_profit": round(unrealised_profit, 2),
                     "transaction_type": "Closing",
                     # "total_investment": abs(value_with_sign_isin_accumulator[isin]),
-                    "total_investment": round(total_investment_isin_accumulator[isin], 2),
-                    "total_return": round(total_return_isin_accumulator[isin], 2),
+                    "total_investment": round(abs(investment_only_accumulator[key]), 2),
+                    "total_return": round(total_return, 2),
                     # "total_return": closing_value_isin_map.get(row.isin, 0) + (value_with_sign_isin_accumulator[isin]),
-                    "tax_liability": round(tax_liability_isin_accumulator[isin], 2),
+                    "tax_liability": round(tax_liability, 2),
                     "ticker": ticker
                 }
                 # data.append(closing_row)
@@ -986,23 +991,21 @@ def execute(filters=None):
                     "is_group": 0
                 })
                 final_data.append(dr)
-    grand_total_quanity_with_sign = sum(quantity_with_sign_isin_accumulator.values())
-    grand_total_value_with_sign = sum(value_with_sign_isin_accumulator.values())
-    grand_total_avg_investment = sum(avgi_investment_accumulator.values())
-    grand_total_investment = sum(total_investment_accumulator.values())
+    grand_total_quanity_with_sign = sum(total_quantity_with_sign_accumulator.values())
+    grand_total_value_with_sign = sum(value_with_sign_accumulator.values())
+    grand_total_investment = abs(sum(total_investment_accumulator.values()))
     grand_total_unrealized_profit = sum(unrealised_profit_isin_accumulator.values())
     grand_total_tax_liability = sum(tax_liability_isin_accumulator.values())
-    grand_total_closing_value = sum(closing_value_isin_map.values()) + sum(closing_value_accumulator.values())
-    grand_total_return = grand_total_closing_value + grand_total_value_with_sign
+    grand_total_return = sum(total_return_accumulator.values())
     grand_total_post_tax_return = sum(post_tax_return_accumulator.values())
     grand_total_pre_tax_return = sum(pre_tax_return_accumulator.values())
     grand_total_xirr = sum(xirr_accumulator.values())
-    grand_total_avg_investment1 = sum(total_avg_investment_accumulator.values())
-    grand_total_closing_value1 = sum(total_closing_value_accumulator.values())
+    grand_total_avg_investment = sum(total_avg_investment_accumulator.values())
+    grand_total_closing_value = sum(total_closing_value_accumulator.values())
 
-    total_xirr_percent_isin = grand_total_xirr / grand_total_avg_investment1 * 100 if grand_total_avg_investment1 else 0
-    total_pre_tax_return_pct = grand_total_pre_tax_return / grand_total_avg_investment1 * 100 if grand_total_avg_investment1 else 0
-    total_post_tax_return_pct = grand_total_post_tax_return / grand_total_avg_investment1 * 100 if grand_total_avg_investment1 else 0
+    total_xirr_percent_isin = grand_total_xirr / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
+    total_pre_tax_return_pct = grand_total_pre_tax_return / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
+    total_post_tax_return_pct = grand_total_post_tax_return / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
     # frappe.log_error(title="Grand Total Debug", message=f"Grand Total Pre-Tax Return: {grand_total_pre_tax_return}, Grand Total Post-Tax Return: {grand_total_post_tax_return}, Grand Total Avg Investment: {grand_total_avg_investment}")
     total_row = {
         "isin": "TOTAL",
@@ -1015,11 +1018,11 @@ def execute(filters=None):
         "transaction_type": "",
         "quantity_with_sign": abs(grand_total_quanity_with_sign),
         "value_with_sign": round(grand_total_value_with_sign, 2),
-        "closing_value": round(grand_total_closing_value1, 2),
+        "closing_value": round(grand_total_closing_value, 2),
         "value_in_crores": round(grand_total_closing_value / 1e7),
         "total_investment": round(grand_total_investment, 2),
         "total_return": round(grand_total_return, 2),
-        "avg_investment": round(grand_total_avg_investment1, 2),
+        "avg_investment": round(grand_total_avg_investment, 0),
         "xirr": round(grand_total_xirr, 2),
         "xirr_percent": round(total_xirr_percent_isin, 2),
         "pre_tax_return": round(grand_total_pre_tax_return, 2),
@@ -1044,4 +1047,115 @@ def execute(filters=None):
     # if show_closing_only:
     #     data = [d for d in data if (d.get("transaction_type")).upper() == "CLOSING" or (d.get("isin") == "TOTAL")]
     # return columns, data
-    return columns, final_data
+    if view_type == "Entity Pivot":
+        return build_entity_pivot_view(grouped)
+    else:
+        return columns, final_data
+
+def build_entity_pivot_view(grouped):
+    from collections import defaultdict
+
+    # --- Collect closing rows ---
+    closing_rows = []
+    for sub_cat, items in grouped.items():
+        for block in items:
+            closing_rows.append(block["closing"])
+
+    # --- Entities (columns) ---
+    entities = sorted({r["entity"] for r in closing_rows if r.get("entity")})
+
+    # --- Pivot aggregation ---
+    pivot = defaultdict(lambda: defaultdict(lambda: defaultdict(float)))
+    # pivot[new_mis][sub_cat][entity]
+
+    for r in closing_rows:
+        new_mis = (r.get("new_mis") or "OTHERS").upper()
+        sub_cat = (r.get("sub_cat") or "OTHERS").upper()
+        entity = r.get("entity")
+        value = r.get("closing_value", 0)
+
+        pivot[new_mis][sub_cat][entity] += value
+
+    # --- Columns ---
+    columns = [
+        {"label": "New MIS", "fieldname": "new_mis", "fieldtype": "Data", "tree": True, "width": 160},
+        {"label": "Sub Category", "fieldname": "sub_cat", "fieldtype": "Data", "width": 180},
+    ]
+
+    for e in entities:
+        columns.append({
+            "label": e,
+            "fieldname": e,
+            "fieldtype": "Currency",
+            "precision": 2,
+            "width": 150
+        })
+
+    columns.append({
+        "label": "Total",
+        "fieldname": "total",
+        "fieldtype": "Currency",
+        "precision": 2,
+        "width": 160
+    })
+
+    data = []
+    grand_total = defaultdict(float)
+
+    # --- Build rows ---
+    for new_mis in sorted(pivot.keys()):
+        new_mis_total = defaultdict(float)
+
+        # 🔽 New_MIS subtotal row (collapsed parent)
+        parent_row = {
+            "new_mis": f"{new_mis} TOTAL",
+            "sub_cat": "",
+            "indent": 0,
+            "is_group": 1,
+            "collapsed": 1
+        }
+
+        for e in entities:
+            parent_row[e] = 0
+        parent_row["total"] = 0
+
+        data.append(parent_row)
+
+        # --- Sub_cat rows ---
+        for sub_cat in sorted(pivot[new_mis].keys()):
+            row = {
+                "new_mis": "",
+                "sub_cat": sub_cat,
+                "indent": 1,
+                "is_group": 0,
+                "total": 0
+            }
+
+            for e in entities:
+                val = round(pivot[new_mis][sub_cat].get(e, 0), 2)
+                row[e] = val
+                row["total"] += val
+
+                parent_row[e] += val
+                parent_row["total"] += val
+                grand_total[e] += val
+                grand_total["total"] += val
+
+            data.append(row)
+
+    # --- Grand Total ---
+    total_row = {
+        "new_mis": "GRAND TOTAL",
+        "sub_cat": "",
+        "indent": 0,
+        "is_group": 1,
+        "collapsed": 0,
+        "total": grand_total["total"]
+    }
+
+    for e in entities:
+        total_row[e] = grand_total[e]
+
+    data.append(total_row)
+
+    return columns, data

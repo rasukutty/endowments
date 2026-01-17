@@ -35,6 +35,17 @@ frappe.query_reports["Transaction report"] = {
             "label": "End Date",
             "fieldtype": "Date",
             "reqd": 1
+        },
+        {
+            "fieldname": "view_type",
+            "label": "View Type",
+            "fieldtype": "Select",
+            "options": [
+                "Detailed",
+                "Entity Pivot"
+            ],
+            "default": "Detailed",
+            "reqd": 1
         }
         // {
         //     "fieldname": "show_closing_only",
