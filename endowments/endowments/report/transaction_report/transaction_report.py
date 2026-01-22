@@ -130,9 +130,9 @@ def execute(filters=None):
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
         {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
         {"label": "New MIS", "fieldname": "new_mis", "fieldtype": "Data"},
-        {"label": "Cost_investment", "fieldname": "value_at_cost", "fieldtype": "Float", "precision": 2},
-        {"label": "Unrealized profit", "fieldname": "unrealized_profit", "fieldtype": "Float", "precision": 2},
-        {"label": "Tax Liability", "fieldname": "tax_liability", "fieldtype": "Float", "precision": 2},
+        # {"label": "Cost_investment", "fieldname": "value_at_cost", "fieldtype": "Float", "precision": 2},
+        # {"label": "Unrealized profit", "fieldname": "unrealized_profit", "fieldtype": "Float", "precision": 2},
+        # {"label": "Tax Liability", "fieldname": "tax_liability", "fieldtype": "Float", "precision": 2},
         {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "XIRR", "fieldname": "xirr_percent", "fieldtype": "Percent", "width": 100},
@@ -496,7 +496,7 @@ def execute(filters=None):
     xirr_entity_nt_results = {}
     for key, flows in nt_cash_flows_map.items():
         flows_sorted = sorted(flows, key=lambda x: x[0])
-        frappe.log_error(title="flows_sorted", message=f"Calculating NT XIRR for Key {key} with Flows: {flows_sorted}") 
+        # frappe.log_error(title="flows_sorted", message=f"Calculating NT XIRR for Key {key} with Flows: {flows_sorted}") 
         xirr_val = calculate_xirr_nt(flows_sorted)
         xirr_entity_nt_results[key] = xirr_val
 
@@ -534,6 +534,17 @@ def execute(filters=None):
     isin_entity_map = defaultdict(set)
     for row in rows:
         isin_entity_map[row.isin].add(row.entity)
+    
+    first_txn_date_map = {}
+    for row in rows:
+        key = (row.isin, row.entity)
+        txn_date = to_date(getdate(row.transaction_date))
+
+        if key not in first_txn_date_map:
+            first_txn_date_map[key] = txn_date
+        else:
+            first_txn_date_map[key] = min(first_txn_date_map[key], txn_date)
+
     # 5. Build report data rows
     grouped = defaultdict(list)   # sub_cat → closing rows
     data_rows_map = {}
@@ -742,13 +753,33 @@ def execute(filters=None):
             # entity = normalize_key(row.entity)
             # isin_active_entities[isin].add(entity)
             if is_last_row:
-                today = datetime.today().date()
-                filter_date = start_date if txn_date < start_date else txn_date
-                holding_days = (end_date - filter_date).days
+                key = (isin, entity)
+                # --- Excel VLOOKUP(G,...) equivalent ---
+                first_txn_date = first_txn_date_map.get(key)
+                # --- Normalize first txn date like Excel O column ---
+                if first_txn_date:
+                    if first_txn_date < start_date:
+                        effective_first_date = start_date
+                    elif first_txn_date > end_date:
+                        effective_first_date = None
+                    else:
+                        effective_first_date = first_txn_date
+                else:
+                    effective_first_date = None
+                # --- Holding period for return decision ---
+                total_holding_days = (
+                    (end_date - effective_first_date).days
+                    if effective_first_date else 0
+                )
+
+                is_short_term = total_holding_days < 367
+                # today = datetime.today().date()
+                # filter_date = start_date if txn_date < start_date else txn_date
+                # holding_days = (end_date - filter_date).days
                 # if row.isin in ["AJANTA INDIA FUND I", "INF174K014P6", "INF846K01W98", "INF0S5R01042", "DSIF II-Siana Capital","IRON PILLAR INDIA FUND II", "Singularity Growth Opportunities Fund 2","Unitary II"]:
                 #     holding_days = (end_date - txn_date).days
                 # frappe.log_error(title="Holding Days Debug", message=f"ISIN: {isin}, Holding Days: {holding_days}")
-                first_txn_date = avg_investment_accumulator.get(isin, today)
+                # first_txn_date = avg_investment_accumulator.get(isin, today)
                 # holding_days1 = (today - (first_txn_date if isinstance(first_txn_date, datetime) else today)).days or 365
                 gain_tax_rate = flt(row.get("gain_tax_rate") or 0) #0.1794
                 security_tax_rate = flt(row.get("security_tax_rate") or 0) #0.1794 #0.1794 1495# security_tax_rate_pct / 100 
@@ -825,7 +856,7 @@ def execute(filters=None):
 
 
                 if is_equity and total_avg_investment_accumulator.get(key, 0) > 100:
-                    if holding_days < 367:
+                    if is_short_term:
                         total_investment1 = abs(investment_only_accumulator.get(key, 0))
                         total_return1 = value_with_sign_key_accumulator.get(key, 0) + closing_value_map.get(key, 0)
                         xirr_percent = (total_return1 / total_investment1) if total_investment1 else 0
@@ -838,7 +869,7 @@ def execute(filters=None):
                 else:
                     xirra = 0
                     xirr_percent = 0
-                    frappe.log_error(title="else out", message=f"ISIN: {key}, Total Avg Investment: {total_avg_investment_accumulator.get(isin, 0)}")    
+                    # frappe.log_error(title="else out", message=f"ISIN: {key}, Total Avg Investment: {total_avg_investment_accumulator.get(isin, 0)}")    
                     pre_tax_return = 0
                     pre_tax_return_pct = 0
                     post_tax_return = 0
