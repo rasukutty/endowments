@@ -506,6 +506,7 @@ def execute(filters=None):
     total_avg_investment_key_accumulator = defaultdict(float)
     avgi_investment_accumulator = defaultdict(float)
     total_investment_accumulator = defaultdict(float)
+    total_investment_key_accumulator = defaultdict(float)
     total_return1_accumulator = defaultdict(float)
     total_investment_isin_accumulator = defaultdict(float)
     total_return_isin_accumulator = defaultdict(float)
@@ -664,7 +665,7 @@ def execute(filters=None):
             key = (row.isin, row.entity)
             avg_investment_accumulator[key] += avg_investment
             avgi_investment_accumulator[isin] += avg_investment
-            total_investment_accumulator[key] += total_investment
+            total_investment_key_accumulator[key] += total_investment
             investment_only_accumulator[key] += total_investment
             # total_return_accumulator[key] += total_return
             total_investment_isin_accumulator[isin] += total_investment
@@ -910,6 +911,7 @@ def execute(filters=None):
                 # total_return = value_with_sign_key_accumulator.get(key, 0) + closing_value
                 total_return_accumulator[key] += total_return
                 total_quantity_with_sign_accumulator[key] += quantity_with_sign_key_accumulator[key]
+                # total_investment_accumulator[key] += abs(investment_only_accumulator.get(key, 0))
 
                 unrealised_profit = closing_value_map.get(key, 0) + value_at_cost_key_accumulator.get(key, 0)
                 unrealised_profit_key_accumulator[key] = unrealised_profit
@@ -941,7 +943,7 @@ def execute(filters=None):
                     "unrealized_profit": round(unrealised_profit, 2),
                     "transaction_type": "Closing",
                     # "total_investment": abs(value_with_sign_isin_accumulator[isin]),
-                    "total_investment": round(abs(investment_only_accumulator[key]), 2),
+                    "total_investment": round(-(investment_only_accumulator[key]), 2),
                     "total_return": round(total_return, 2),
                     # "total_return": closing_value_isin_map.get(row.isin, 0) + (value_with_sign_isin_accumulator[isin]),
                     "tax_liability": round(tax_liability, 2),
@@ -1029,7 +1031,7 @@ def execute(filters=None):
 
     # grand_total_quanity_with_sign = sum(total_quantity_with_sign_accumulator.values())
     # grand_total_value_with_sign = sum(value_with_sign_accumulator.values())
-    grand_total_investment = abs(sum(total_investment_accumulator.values()))
+    grand_total_investment = abs(sum(investment_only_accumulator.values()))
     grand_total_unrealized_profit = sum(unrealised_profit_key_accumulator.values())
     grand_total_tax_liability = sum(tax_liability_key_accumulator.values())
     grand_total_return = sum(total_return_accumulator.values())
