@@ -1019,8 +1019,16 @@ def execute(filters=None):
                     "is_group": 0
                 })
                 final_data.append(dr)
-    grand_total_quanity_with_sign = sum(total_quantity_with_sign_accumulator.values())
-    grand_total_value_with_sign = sum(value_with_sign_accumulator.values())
+    grand_total_quanity_with_sign = 0
+    grand_total_value_with_sign = 0
+    for sub_cat, items in grouped.items():
+        for block in items:
+            closing = block["closing"]
+            grand_total_quanity_with_sign += closing.get("quantity_with_sign", 0)
+            grand_total_value_with_sign += closing.get("value_with_sign", 0)
+
+    # grand_total_quanity_with_sign = sum(total_quantity_with_sign_accumulator.values())
+    # grand_total_value_with_sign = sum(value_with_sign_accumulator.values())
     grand_total_investment = abs(sum(total_investment_accumulator.values()))
     grand_total_unrealized_profit = sum(unrealised_profit_key_accumulator.values())
     grand_total_tax_liability = sum(tax_liability_key_accumulator.values())
