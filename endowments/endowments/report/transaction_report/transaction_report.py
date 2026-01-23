@@ -387,7 +387,12 @@ def execute(filters=None):
     #     frappe.log_error(title="NT Cash Flow Summary", message="\n".join(debug_lines))
 
     # 2. Calculate closing price per (ISIN, Entity) at end_date
-    for key in cash_flows_map:
+    all_keys = set()
+
+    for row in rows:
+        all_keys.add((row.isin, row.entity))
+
+    for key in all_keys:
         isin, entity = key
         fund = None
         for row in rows:
@@ -576,7 +581,7 @@ def execute(filters=None):
             filter_date = start_date if txn_date < start_date else txn_date
             if ticker:
                 price = price_map.get(ticker, {}).get(filter_date, 0)
-                closing_value = closing_value_map.get(key, 0)
+                # closing_value = closing_value_map.get(key, 0)
                 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
                     q_sign = -quantity
                     v_sign = -quantity * price
