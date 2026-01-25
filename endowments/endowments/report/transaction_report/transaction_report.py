@@ -139,8 +139,8 @@ def execute(filters=None):
         {"label": "Pre-Tax Return% ", "fieldname": "pre_tax_return_pct", "fieldtype": "Percent", "width": 140},
         {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float", "precision": 2, "width": 140},
         {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},
-        {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
-        {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},
+        # {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
+        # {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},
     #     {"label": "ISIN", "fieldname": "isin", "fieldtype": "Data"},
         {"label": "T Date", "fieldname": "transaction_date", "fieldtype": "Date"},
     #     # {"label": "Quantity", "fieldname": "quantity", "fieldtype": "Float", "precision": 2},
@@ -268,7 +268,7 @@ def execute(filters=None):
             if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
                 v_sign = -quantity * (row.unit_cost if xirr_date > start_date else price)
                 if txn_date > start_date:
-                    v_sign = row.get("value_at_cost") or 0
+                    v_sign = -row.get("total_cost") or 0
                 # v_sign = row.get("value_at_cost")
                 holding_qty_map[key] += quantity
                 # Add purchase lot for FIFO
@@ -298,29 +298,29 @@ def execute(filters=None):
                 v_sign = 0
         
         if abs(v_sign) > 0.01:
-            # cash_flow_entries.append({
-            #     "key": key,
-            #     "transaction_type": ttype,
-            #     "transaction_date": str(txn_date),
-            #     "xirr_date": str(xirr_date),
-            #     "quantity": quantity,
-            #     "unit_cost": unit_cost,
-            #     "ticker": ticker,
-            #     "fund_name": row.get("fund_name"),
-            #     "v_sign": v_sign,
-            # })
+            cash_flow_entries.append({
+                "key": key,
+                "transaction_type": ttype,
+                "transaction_date": str(txn_date),
+                "xirr_date": str(xirr_date),
+                "quantity": quantity,
+                "unit_cost": unit_cost,
+                "ticker": ticker,
+                "fund_name": row.get("fund_name"),
+                "v_sign": v_sign,
+            })
             cash_flows_map[key].append((xirr_date, v_sign))
     
-    # if cash_flow_entries:
-    #     frappe.log_error(title="Cash Flow", message=cash_flow_entries)
-    #     debug_lines = []
-    #     for key, flows in cash_flows_map.items():
-    #         isin, entity = key
-    #         debug_lines.append(f"ISIN: {isin}, Entity: {entity}")
-    #         for dt, amt in sorted(flows, key=lambda x: x[0]):
-    #             debug_lines.append(f"   {dt} -> {amt:,.2f}")
-    #         debug_lines.append("-" * 60)
-        # frappe.log_error(title="Cash Flow Summary", message="\n".join(debug_lines))
+    if cash_flow_entries:
+        frappe.log_error(title="Cash Flow", message=cash_flow_entries)
+        debug_lines = []
+        for key, flows in cash_flows_map.items():
+            isin, entity = key
+            debug_lines.append(f"ISIN: {isin}, Entity: {entity}")
+            for dt, amt in sorted(flows, key=lambda x: x[0]):
+                debug_lines.append(f"   {dt} -> {amt:,.2f}")
+            debug_lines.append("-" * 60)
+        frappe.log_error(title="Cash Flow Summary", message="\n".join(debug_lines))
 
     previous_key = (None, None)
     for row in rows:
@@ -341,14 +341,14 @@ def execute(filters=None):
                 q_sign = -quantity
                 if key != previous_key:
                     if txn_date > start_date:
-                        v_sign = row.get("value_at_cost") or 0
+                        v_sign = -row.get("total_cost") or 0
                     else:
                         # price = oi_isin_price_map.get(isin, {}).get(start_date, {}).get(conc, 0)
                         price = oi_price_map.get(conc, {}).get(start_date, 0)
                         v_sign = -price
                         previous_key = key
                 elif txn_date > start_date:
-                            v_sign = row.get("value_at_cost") or 0
+                            v_sign = -row.get("total_cost") or 0
                 else:
                     v_sign = 0
                     q_sign = quantity
@@ -406,11 +406,13 @@ def execute(filters=None):
             if price_dates_sorted:
                 latest_price = price_dates[price_dates_sorted[-1]]
         closing_prices[key] = latest_price
+        # frappe.log_error(title="Closing Price Debug", message=f"ISIN: {isin}, Entity: {entity}, Fund: {fund}, Closing Price: {latest_price}")
 
     # 3. Add closing value as last cash flow if there are remaining units # Closing value as CF
     for key in cash_flows_map:
         qty_left = holding_qty_map[key]
         closing_price = closing_prices.get(key, 0)
+        # frappe.log_error(title="Closing Value Calculation Debug", message=f"ISIN: {key[0]}, Entity: {key[1]}, Qty Left: {qty_left}, Closing Price: {closing_price}")
         if qty_left > 0 and closing_price > 0:
             closing_value = qty_left * closing_price
             cash_flows_map[key].append((end_date, closing_value))
@@ -454,6 +456,7 @@ def execute(filters=None):
         qty = holding_qty_map.get(key, 0)
         price = closing_prices.get(key, 0)
         closing_value_map[key] = qty * price
+        # frappe.log_error(title="Closing Value Map Debug", message=f"ISIN: {key[0]}, Entity: {key[1]}, Qty: {qty}, Price: {price}, Closing Value: {closing_value_map[key]}")
     
     closing_value_isin_map = defaultdict(float)
     for (isin, entity), closing_value in closing_value_map.items():
@@ -581,15 +584,13 @@ def execute(filters=None):
             filter_date = start_date if txn_date < start_date else txn_date
             if ticker:
                 price = price_map.get(ticker, {}).get(filter_date, 0)
-                # closing_value = closing_value_map.get(key, 0)
                 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
                     q_sign = -quantity
                     v_sign = -quantity * price
                     total_investment = -quantity * price
                     if txn_date > start_date:
-                        v_sign = row.get("value_at_cost") or 0
-                        total_investment = row.get("value_at_cost") or 0
-
+                        v_sign = -row.get("total_cost") or 0
+                        total_investment = -row.get("total_cost") or 0
                 elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
                     q_sign = quantity
                     v_sign = quantity * (row.unit_cost if txn_date > start_date else price)
@@ -599,32 +600,25 @@ def execute(filters=None):
                         v_sign = flt(row.get("total_cost") or 0)
                         if ttype not in ["SELL"]:
                             total_investment = flt(row.get("total_cost") or 0)
-                    # value_cost = row.get("value_at_cost") or 0
                 else:
                     q_sign = quantity
                     v_sign = 0
                     total_investment = 0
-                    # value_cost = row.get("value_at_cost") or 0
             else:
-                # price = oi_price_map.get(fund_name, {}).get(filter_date, 0)
-                # q_sign = quantity if row.transaction_type in ["Sell", "Interest", "TDS", "Expenses", "Application of funds"] else -quantity
-                # v_sign = flt(row.get("value_at_cost") or 0)
                 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
                     q_sign = quantity
-                    # value_cost = row.get("value_at_cost") or 0
                     if key != previous_key:
                         if txn_date > start_date:
-                            v_sign = row.get("value_at_cost") or 0
-                            total_investment = row.get("value_at_cost") or 0
+                            v_sign = -row.get("total_cost") or 0
+                            total_investment = -row.get("total_cost") or 0
                         else:
                             price = oi_price_map.get(conc, {}).get(start_date, 0)
-                            # frappe.log_error(title="Price Lookup Debug", message=f"Looking up price for Fund: {fund_name}, Date: {start_date}, Conc: {conc} gives Price: {price}")
                             v_sign = -price
                             total_investment = -price
                             previous_key = key
                     elif txn_date > start_date:
-                        v_sign = row.get("value_at_cost") or 0
-                        total_investment = row.get("value_at_cost") or 0
+                        v_sign = -row.get("total_cost") or 0
+                        total_investment = -row.get("total_cost") or 0
                     else:
                         v_sign = 0
                         q_sign = quantity
