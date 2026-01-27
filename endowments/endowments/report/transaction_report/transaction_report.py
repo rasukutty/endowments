@@ -254,6 +254,7 @@ def execute(filters=None):
         txn_date = to_date(getdate(row.transaction_date))
         quantity = flt(row.get("quantity") or 0)
         unit_cost = flt(row.get("unit_cost") or 0)
+        total_cost = flt(row.get("total_cost") or 0)
         isin = row.isin
         entity = row.entity
         key = (isin, entity)
@@ -263,21 +264,21 @@ def execute(filters=None):
         # Get price for this transaction date
         price = price_map.get(ticker, {}).get(xirr_date, row.unit_cost)
         v_sign = 0.0
-        # if txt_date < start_date:
         if ticker:
             if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
-                v_sign = -quantity * (row.unit_cost if xirr_date > start_date else price)
                 if txn_date > start_date:
-                    v_sign = -row.get("total_cost") or 0
-                # v_sign = row.get("value_at_cost")
+                    v_sign = -total_cost
+                else:
+                    v_sign = -quantity * price                 
+                
                 holding_qty_map[key] += quantity
                 # Add purchase lot for FIFO
                 fifo_lots_map[key].append([quantity, flt(row.unit_cost)])
             elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
-                v_sign = quantity * (row.unit_cost if xirr_date > start_date else price)
                 if txn_date > start_date:
-                    v_sign = flt(row.get("total_cost") or 0) # v_sign = row.get("value_at_cost")
-                
+                    v_sign = total_cost
+                else:
+                    v_sign = quantity * price                
                 holding_qty_map[key] -= quantity
                 # Consume sell quantity from FIFO lots (oldest first)
                 remaining_sell_qty = quantity
@@ -298,29 +299,29 @@ def execute(filters=None):
                 v_sign = 0
         
         if abs(v_sign) > 0.01:
-            cash_flow_entries.append({
-                "key": key,
-                "transaction_type": ttype,
-                "transaction_date": str(txn_date),
-                "xirr_date": str(xirr_date),
-                "quantity": quantity,
-                "unit_cost": unit_cost,
-                "ticker": ticker,
-                "fund_name": row.get("fund_name"),
-                "v_sign": v_sign,
-            })
+            # cash_flow_entries.append({
+            #     "key": key,
+            #     "transaction_type": ttype,
+            #     "transaction_date": str(txn_date),
+            #     "xirr_date": str(xirr_date),
+            #     "quantity": quantity,
+            #     "unit_cost": unit_cost,
+            #     "ticker": ticker,
+            #     "fund_name": row.get("fund_name"),
+            #     "v_sign": v_sign,
+            # })
             cash_flows_map[key].append((xirr_date, v_sign))
     
-    if cash_flow_entries:
-        frappe.log_error(title="Cash Flow", message=cash_flow_entries)
-        debug_lines = []
-        for key, flows in cash_flows_map.items():
-            isin, entity = key
-            debug_lines.append(f"ISIN: {isin}, Entity: {entity}")
-            for dt, amt in sorted(flows, key=lambda x: x[0]):
-                debug_lines.append(f"   {dt} -> {amt:,.2f}")
-            debug_lines.append("-" * 60)
-        frappe.log_error(title="Cash Flow Summary", message="\n".join(debug_lines))
+    # if cash_flow_entries:
+    #     frappe.log_error(title="Cash Flow", message=cash_flow_entries)
+    #     debug_lines = []
+    #     for key, flows in cash_flows_map.items():
+    #         isin, entity = key
+    #         debug_lines.append(f"ISIN: {isin}, Entity: {entity}")
+    #         for dt, amt in sorted(flows, key=lambda x: x[0]):
+    #             debug_lines.append(f"   {dt} -> {amt:,.2f}")
+    #         debug_lines.append("-" * 60)
+    #     frappe.log_error(title="Cash Flow Summary", message="\n".join(debug_lines))
 
     previous_key = (None, None)
     for row in rows:
@@ -334,6 +335,7 @@ def execute(filters=None):
         ticker = normalize_key(row.get("ticker")) 
         fund_name = normalize_key(row.get("fund_name") or "")
         conc = normalize_key(row.get("conc") or "")
+        total_cost = flt(row.get("total_cost") or 0)
         xirr_date = start_date if txn_date < start_date else txn_date
         v_sign = 0.0
         if not ticker:
@@ -341,14 +343,14 @@ def execute(filters=None):
                 q_sign = -quantity
                 if key != previous_key:
                     if txn_date > start_date:
-                        v_sign = -row.get("total_cost") or 0
+                        v_sign = -total_cost
                     else:
                         # price = oi_isin_price_map.get(isin, {}).get(start_date, {}).get(conc, 0)
                         price = oi_price_map.get(conc, {}).get(start_date, 0)
                         v_sign = -price
                         previous_key = key
                 elif txn_date > start_date:
-                            v_sign = -row.get("total_cost") or 0
+                            v_sign = -total_cost
                 else:
                     v_sign = 0
                     q_sign = quantity
@@ -357,7 +359,7 @@ def execute(filters=None):
                         if txn_date < start_date:
                             v_sign = 0
                         if txn_date > start_date:
-                            v_sign = flt(row.get("total_cost") or 0)
+                            v_sign = total_cost
             else:
                 v_sign = 0
 
@@ -573,6 +575,7 @@ def execute(filters=None):
             days_diff = (end_date - start_date).days or 1
             quantity = flt(row.get("quantity") or 0)
             closing_value = flt(row.get("value_at_cost") or 0)
+            total_cost = flt(row.get("total_cost") or 0)
             txn_date = to_date(getdate(row.transaction_date))
             conc_raw = row.get("conc") or ""
             conc = normalize_key(conc_raw)
@@ -581,25 +584,27 @@ def execute(filters=None):
             key = (isin, entity)
             total_investment = 0
             total_return = 0
+            
             filter_date = start_date if txn_date < start_date else txn_date
             if ticker:
                 price = price_map.get(ticker, {}).get(filter_date, 0)
                 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
                     q_sign = -quantity
-                    v_sign = -quantity * price
-                    total_investment = -quantity * price
                     if txn_date > start_date:
-                        v_sign = -row.get("total_cost") or 0
-                        total_investment = -row.get("total_cost") or 0
+                        v_sign = -total_cost
+                        total_investment = -total_cost
+                    else:
+                        v_sign = -quantity * price
+                        total_investment = v_sign
                 elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
                     q_sign = quantity
-                    v_sign = quantity * (row.unit_cost if txn_date > start_date else price)
-                    if txn_date < start_date:
-                        total_investment = quantity * (row.unit_cost if txn_date > start_date else price)
                     if txn_date > start_date:
-                        v_sign = flt(row.get("total_cost") or 0)
+                        v_sign = total_cost
                         if ttype not in ["SELL"]:
-                            total_investment = flt(row.get("total_cost") or 0)
+                            total_investment = total_cost
+                    else:
+                        v_sign = quantity * price
+                        total_investment = v_sign                    
                 else:
                     q_sign = quantity
                     v_sign = 0
@@ -609,16 +614,16 @@ def execute(filters=None):
                     q_sign = quantity
                     if key != previous_key:
                         if txn_date > start_date:
-                            v_sign = -row.get("total_cost") or 0
-                            total_investment = -row.get("total_cost") or 0
+                            v_sign = -total_cost
+                            total_investment = -total_cost
                         else:
                             price = oi_price_map.get(conc, {}).get(start_date, 0)
                             v_sign = -price
                             total_investment = -price
                             previous_key = key
                     elif txn_date > start_date:
-                        v_sign = -row.get("total_cost") or 0
-                        total_investment = -row.get("total_cost") or 0
+                        v_sign = -total_cost
+                        total_investment = -total_cost
                     else:
                         v_sign = 0
                         q_sign = quantity
@@ -628,9 +633,9 @@ def execute(filters=None):
                     if txn_date < start_date:
                         v_sign = 0
                     if txn_date > start_date:
-                        v_sign = flt(row.get("total_cost") or 0)
+                        v_sign = total_cost
                         if ttype not in ["SELL"]:
-                            total_investment = flt(row.get("total_cost") or 0)
+                            total_investment = total_cost
                 else:
                     q_sign = quantity
                     v_sign = 0
@@ -879,7 +884,12 @@ def execute(filters=None):
                 if isin == "Fixed Deposit HDFC":
                     xirr_percent = 0.035  # 7.5% for Fixed Deposit HDFC
 
-                xirra = xirr_percent * total_avg_investment_accumulator.get(key, 0)
+                if xirr_percent != 0 and total_avg_investment_accumulator.get(key, 0) > 100:
+                    xirra = xirr_percent * total_avg_investment_accumulator.get(key, 0)
+                else:
+                    xirra = total_return
+                    xirr_percent = xirra / total_avg_investment_accumulator.get(key, 0) if total_avg_investment_accumulator.get(key, 0) else 0
+
                 xirr_accumulator[key] += xirra
                 if xirra > 0:
                     pre_tax_return = (xirr_percent) * total_avg_investment_accumulator.get(key, 0) * (1 - security_tax_rate) / (1 - entity_rate)
