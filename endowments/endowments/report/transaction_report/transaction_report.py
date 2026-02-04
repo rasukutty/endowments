@@ -7,6 +7,7 @@ import math
 from datetime import datetime, time
 from decimal import Decimal, getcontext
 from babel.numbers import format_currency, format_decimal
+from collections import defaultdict, deque
 getcontext().prec = 12  # High precision for XIRR
 
 def normalize_key(s):
@@ -79,6 +80,7 @@ def calculate_xirr_nt(cash_flows):
         return result if result is not None else 0
     except Exception:
         return 0
+    
 
 
 def execute(filters=None):
@@ -130,6 +132,7 @@ def execute(filters=None):
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
         {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
         {"label": "New MIS", "fieldname": "new_mis", "fieldtype": "Data"},
+        # {"label": "fifo", "fieldname": "fifo_securities", "fieldtype": "Float", "precision": 2},
         # {"label": "Cost_investment", "fieldname": "value_at_cost", "fieldtype": "Float", "precision": 2},
         # {"label": "Unrealized profit", "fieldname": "unrealized_profit", "fieldtype": "Float", "precision": 2},
         # {"label": "Tax Liability", "fieldname": "tax_liability", "fieldtype": "Float", "precision": 2},
@@ -260,41 +263,42 @@ def execute(filters=None):
         key = (isin, entity)
         ticker = normalize_key(row.get("ticker")) 
                             #    or row.get("fund_name") or "")
-        xirr_date = start_date if txn_date < start_date else txn_date
+        xirr_date = start_date if txn_date <= start_date else txn_date
+        is_opening_or_start = txn_date <= start_date
         # Get price for this transaction date
         price = price_map.get(ticker, {}).get(xirr_date, row.unit_cost)
         v_sign = 0.0
         if ticker:
             if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
-                if txn_date > start_date:
-                    v_sign = -total_cost
+                if is_opening_or_start:
+                    v_sign = -quantity * price
                 else:
-                    v_sign = -quantity * price                 
+                    v_sign = -total_cost
                 
                 holding_qty_map[key] += quantity
                 # Add purchase lot for FIFO
                 fifo_lots_map[key].append([quantity, flt(row.unit_cost)])
             elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
-                if txn_date > start_date:
-                    v_sign = total_cost
+                if is_opening_or_start:
+                    v_sign = quantity * price
                 else:
-                    v_sign = quantity * price                
+                    v_sign = total_cost                
                 holding_qty_map[key] -= quantity
                 # Consume sell quantity from FIFO lots (oldest first)
-                remaining_sell_qty = quantity
-                lots = fifo_lots_map.get(key, [])
-                i = 0
-                while remaining_sell_qty > 0 and i < len(lots):
-                    lot_qty, lot_cost = lots[i]
-                    if lot_qty <= remaining_sell_qty:
-                        remaining_sell_qty -= lot_qty
-                        lots[i][0] = 0
-                        i += 1
-                    else:
-                        lots[i][0] = lot_qty - remaining_sell_qty
-                        remaining_sell_qty = 0
-                # Remove fully consumed lots
-                fifo_lots_map[key] = [lot for lot in lots if lot[0] > 0]
+                # remaining_sell_qty = quantity
+                # lots = fifo_lots_map.get(key, [])
+                # i = 0
+                # while remaining_sell_qty > 0 and i < len(lots):
+                #     lot_qty, lot_cost = lots[i]
+                #     if lot_qty <= remaining_sell_qty:
+                #         remaining_sell_qty -= lot_qty
+                #         lots[i][0] = 0
+                #         i += 1
+                #     else:
+                #         lots[i][0] = lot_qty - remaining_sell_qty
+                #         remaining_sell_qty = 0
+                # # Remove fully consumed lots
+                # fifo_lots_map[key] = [lot for lot in lots if lot[0] > 0]
             else:
                 v_sign = 0
         
@@ -336,19 +340,20 @@ def execute(filters=None):
         fund_name = normalize_key(row.get("fund_name") or "")
         conc = normalize_key(row.get("conc") or "")
         total_cost = flt(row.get("total_cost") or 0)
-        xirr_date = start_date if txn_date < start_date else txn_date
+        xirr_date = start_date if txn_date <= start_date else txn_date
+        is_opening_or_start = txn_date <= start_date
         v_sign = 0.0
         if not ticker:
             if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
                 q_sign = -quantity
                 if key != previous_key:
-                    if txn_date > start_date:
-                        v_sign = -total_cost
-                    else:
+                    if is_opening_or_start:
                         # price = oi_isin_price_map.get(isin, {}).get(start_date, {}).get(conc, 0)
                         price = oi_price_map.get(conc, {}).get(start_date, 0)
                         v_sign = -price
                         previous_key = key
+                    else:
+                        v_sign = -total_cost
                 elif txn_date > start_date:
                             v_sign = -total_cost
                 else:
@@ -356,9 +361,9 @@ def execute(filters=None):
                     q_sign = quantity
             elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
                         q_sign = quantity
-                        if txn_date < start_date:
+                        if is_opening_or_start:
                             v_sign = 0
-                        if txn_date > start_date:
+                        else:
                             v_sign = total_cost
             else:
                 v_sign = 0
@@ -429,8 +434,8 @@ def execute(filters=None):
         isin_key = normalize_key(isin)
         entity_key = normalize_key(entity)
         closing_value = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
-        if not closing_value:
-            continue
+        # if not closing_value:
+        #     continue
 
         # 🔒 Prevent duplicate closing rows
         # if not any(dt == end_date for dt, _ in flows):
@@ -540,7 +545,21 @@ def execute(filters=None):
     xirr_accumulator = defaultdict(float)
     closing_value_accumulator = defaultdict(float)
     value_with_sign_accumulator = defaultdict(float)
+    fifo_securities_accumulator = defaultdict(float)
     # avg_investment_counts = defaultdict(int)
+    
+
+    # FIFO queues
+    fifo_qty_queue = defaultdict(deque)     # for Equity / MF
+    fifo_cost_queue = defaultdict(deque)    # for AIF / PE / Bank
+
+    # # Accumulators
+    # value_at_cost_accumulator = defaultdict(float)
+    # realised_profit_accumulator = defaultdict(float)
+    # unrealised_profit_accumulator = defaultdict(float)
+    # tax_liability_accumulator = defaultdict(float)
+    # post_tax_cashflow_accumulator = defaultdict(float)
+
 
     isin_entity_map = defaultdict(set)
     for row in rows:
@@ -574,7 +593,7 @@ def execute(filters=None):
             ticker = normalize_key(ticker_raw)
             days_diff = (end_date - start_date).days or 1
             quantity = flt(row.get("quantity") or 0)
-            closing_value = flt(row.get("value_at_cost") or 0)
+            value_at_cost = flt(row.get("value_at_cost") or 0)
             total_cost = flt(row.get("total_cost") or 0)
             txn_date = to_date(getdate(row.transaction_date))
             conc_raw = row.get("conc") or ""
@@ -585,26 +604,26 @@ def execute(filters=None):
             total_investment = 0
             total_return = 0
             
-            filter_date = start_date if txn_date < start_date else txn_date
+            filter_date = start_date if txn_date <= start_date else txn_date
+            is_opening_or_start = txn_date <= start_date
             if ticker:
                 price = price_map.get(ticker, {}).get(filter_date, 0)
                 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
                     q_sign = -quantity
-                    if txn_date > start_date:
+                    if is_opening_or_start:
+                        v_sign = -quantity * price
+                        total_investment = -quantity * price
+                    else:
                         v_sign = -total_cost
                         total_investment = -total_cost
-                    else:
-                        v_sign = -quantity * price
-                        total_investment = v_sign
                 elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
                     q_sign = quantity
-                    if txn_date > start_date:
-                        v_sign = total_cost
-                        if ttype not in ["SELL"]:
-                            total_investment = total_cost
-                    else:
+                    if is_opening_or_start:
                         v_sign = quantity * price
-                        total_investment = v_sign                    
+                        total_investment = v_sign
+                    else:
+                        v_sign = total_cost
+                        total_investment = 0 if ttype == "SELL" else total_cost
                 else:
                     q_sign = quantity
                     v_sign = 0
@@ -613,14 +632,14 @@ def execute(filters=None):
                 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
                     q_sign = quantity
                     if key != previous_key:
-                        if txn_date > start_date:
-                            v_sign = -total_cost
-                            total_investment = -total_cost
-                        else:
+                        if is_opening_or_start:
                             price = oi_price_map.get(conc, {}).get(start_date, 0)
                             v_sign = -price
                             total_investment = -price
-                            previous_key = key
+                        else:
+                            v_sign = -total_cost
+                            total_investment = -total_cost
+                        previous_key = key
                     elif txn_date > start_date:
                         v_sign = -total_cost
                         total_investment = -total_cost
@@ -630,18 +649,17 @@ def execute(filters=None):
                         total_investment = 0
                 elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
                     q_sign = -quantity
-                    if txn_date < start_date:
+                    if is_opening_or_start:
                         v_sign = 0
-                    if txn_date > start_date:
+                        total_investment = 0
+                    else:
                         v_sign = total_cost
-                        if ttype not in ["SELL"]:
-                            total_investment = total_cost
+                        total_investment = 0 if ttype == "SELL" else total_cost
                 else:
                     q_sign = quantity
                     v_sign = 0
                     total_investment = 0
                 
-            value_at_cost = row.get("value_at_cost") or 0
             v_sign = flt(v_sign)
             # closing_value = closing_value_map.get(key, 0)
             # total_return = closing_value + v_sign
@@ -665,6 +683,7 @@ def execute(filters=None):
             else:
                 avg_investment = -v_sign * (end_date - filter_date).days / ((end_date - start_date).days or 1)
                 
+            
             # avg_investment = flt(avg_investment, 1)
             key = (row.isin, row.entity)
             avg_investment_accumulator[key] += avg_investment
@@ -680,6 +699,7 @@ def execute(filters=None):
             value_with_sign_isin_accumulator[isin] += v_sign
             value_with_sign_key_accumulator[key] += v_sign
             closing_value_key_accumulator[key] += closing_value
+            # fifo_securities_accumulator[key] += fifo_securities
             # value_at_cost_isin_accumulator[isin] += flt(row.get("value_at_cost") or 0)
             # closing_value_isin_accumulator[isin] += closing_value
 
@@ -723,6 +743,7 @@ def execute(filters=None):
                 "sub_cat": row.sub_cat,
                 "fund_name": fund_name_raw,
                 "transaction_date": txn_date,
+                # "fifo_securities": fifo_securities,
                 "quantity": quantity,
                 "unit_cost": row.unit_cost,
                 "total_cost": row.total_cost,
@@ -869,8 +890,9 @@ def execute(filters=None):
                         xirr_percent = xirr_entity_results.get(key, 0)
                 elif has_ticker and total_avg_investment_accumulator.get(key, 0) > 100:
                     xirr_percent = xirr_entity_results.get(key, 0)
-                elif not has_ticker and total_avg_investment_accumulator.get(key, 0) > 100:
+                elif not has_ticker and total_avg_investment_accumulator.get(key, 0) != 0:
                     xirr_percent = xirr_entity_nt_results.get(key, 0)
+                    # frappe.log_error("title:xirr", message=f"{xirr_percent}")
                 else:
                     xirra = 0
                     xirr_percent = 0
@@ -884,7 +906,7 @@ def execute(filters=None):
                 if isin == "Fixed Deposit HDFC":
                     xirr_percent = 0.035  # 7.5% for Fixed Deposit HDFC
 
-                if xirr_percent != 0 and total_avg_investment_accumulator.get(key, 0) > 100:
+                if xirr_percent != 0 and total_avg_investment_accumulator.get(key, 0) != 0:
                     xirra = xirr_percent * total_avg_investment_accumulator.get(key, 0)
                 else:
                     xirra = total_return
@@ -933,6 +955,7 @@ def execute(filters=None):
                     "sub_cat": row.sub_cat,
                     "fund_name": row.fund_name,
                     "transaction_date": end_date,
+                    # "fifo_securities": round(fifo_securities_accumulator[key], 2),
                     "quantity_with_sign": abs(quantity_with_sign_key_accumulator[key]),
                     "value_with_sign": round(value_with_sign, 2),
                     "closing_value": round(closing_value, 2), #round(closing_value_isin_map.get(row.isin, 0),2),
@@ -981,6 +1004,7 @@ def execute(filters=None):
             "sub_cat": sub_cat,
             "fund_name": f"{sub_cat} TOTAL",
             "transaction_date": "",
+            # "fifo_securities": sum(r["fifo_securities"] for r in closing_rows),
             "quantity_with_sign": sum(r["quantity_with_sign"] for r in closing_rows),
             "value_with_sign": sum(r["value_with_sign"] for r in closing_rows),
             "closing_value": sum(r["closing_value"] for r in closing_rows),
@@ -1050,6 +1074,7 @@ def execute(filters=None):
     grand_total_avg_investment = sum(total_avg_investment_accumulator.values())
     grand_total_closing_value = sum(total_closing_value_accumulator.values())
     grand_total_value_at_cost = sum(value_at_cost_key_accumulator.values())
+    # grand_total_fifo_securities = sum(fifo_securities_accumulator.values())
 
     total_xirr_percent_isin = grand_total_xirr / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
     total_pre_tax_return_pct = grand_total_pre_tax_return / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
@@ -1063,7 +1088,8 @@ def execute(filters=None):
         "quantity": "",
         "unit_cost": "",
         "total_cost": "",
-        "transaction_type": "",
+        "transaction_type": "TOTAL",
+        # "fifo_securities": round(grand_total_fifo_securities, 2),
         "quantity_with_sign": abs(grand_total_quanity_with_sign),
         "value_with_sign": round(grand_total_value_with_sign, 2),
         "closing_value": round(grand_total_closing_value, 2),
