@@ -42,7 +42,10 @@ frappe.query_reports["Transaction report"] = {
             "fieldtype": "Select",
             "options": [
                 "Detailed",
-                "Entity Pivot"
+                "Entity Pivot",
+                "MIS1 Summary",
+                "MIS1 → Sub Category",
+                "MIS1 → Entity"
             ],
             "default": "Detailed",
             "reqd": 1

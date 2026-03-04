@@ -8,6 +8,7 @@
   "transaction_section",
   "entity",
   "type",
+  "new_mis1",
   "new_mis",
   "sub_cat",
   "fund_name",
@@ -177,14 +178,21 @@
    "fieldname": "fund_benchmark",
    "fieldtype": "Data",
    "label": "Fund Benchmark"
+  },
+  {
+   "fieldname": "new_mis1",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "New MIS1"
   }
  ],
  "grid_page_length": 50,
  "hide_toolbar": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-12-23 11:41:09.125019",
- "modified_by": "raju.srinivasan@azimpremjifoundation.org",
+ "modified": "2026-03-01 17:12:14.505192",
+ "modified_by": "Administrator",
  "module": "endowments",
  "name": "Transactions",
  "naming_rule": "By \"Naming Series\" field",

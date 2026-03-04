@@ -132,6 +132,7 @@ def execute(filters=None):
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
         {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
         {"label": "New MIS", "fieldname": "new_mis", "fieldtype": "Data"},
+        {"label": "New MIS1", "fieldname": "new_mis1", "fieldtype": "Data"},
         # {"label": "fifo", "fieldname": "fifo_securities", "fieldtype": "Float", "precision": 2},
         # {"label": "Cost_investment", "fieldname": "value_at_cost", "fieldtype": "Float", "precision": 2},
         # {"label": "Unrealized profit", "fieldname": "unrealized_profit", "fieldtype": "Float", "precision": 2},
@@ -740,6 +741,7 @@ def execute(filters=None):
                 "isin": row.isin,
                 "entity": row.entity,
                 "new_mis": new_mis,
+                "new_mis1": row.new_mis1,
                 "sub_cat": row.sub_cat,
                 "fund_name": fund_name_raw,
                 "transaction_date": txn_date,
@@ -952,6 +954,7 @@ def execute(filters=None):
                     "isin": row.isin,
                     "entity": row.entity,
                     "new_mis": new_mis,
+                    "new_mis1": row.new_mis1,
                     "sub_cat": row.sub_cat,
                     "fund_name": row.fund_name,
                     "transaction_date": end_date,
@@ -1001,6 +1004,7 @@ def execute(filters=None):
         subtotal = {
             "isin": "",
             "entity": "",
+            "new_mis1": "",
             "sub_cat": sub_cat,
             "fund_name": f"{sub_cat} TOTAL",
             "transaction_date": "",
@@ -1122,11 +1126,152 @@ def execute(filters=None):
     # if show_closing_only:
     #     data = [d for d in data if (d.get("transaction_type")).upper() == "CLOSING" or (d.get("isin") == "TOTAL")]
     # return columns, data
+    # if view_type == "Entity Pivot":
+    #     return build_entity_pivot_view(grouped)
+    # else:
+    #     return columns, final_data
+    pivot_map = {
+    "MIS1 Summary": ["new_mis1"],
+    "MIS1 → Sub Category": ["new_mis1", "sub_cat"],
+    "MIS1 → Entity": ["new_mis1", "entity"],
+    }
+
     if view_type == "Entity Pivot":
         return build_entity_pivot_view(grouped)
+
+    elif view_type in pivot_map:
+        return build_pivot_view(grouped, pivot_map[view_type])
+
     else:
         return columns, final_data
 
+def build_pivot_view(grouped, group_fields):
+    from collections import defaultdict
+
+    # --- Collect closing rows ---
+    closing_rows = []
+    for sub_cat, items in grouped.items():
+        for block in items:
+            closing_rows.append(block["closing"])
+
+    # --- Aggregation ---
+    grouped_data = defaultdict(lambda: {
+        "closing_value": 0,
+        "avg_investment": 0,
+        "pre_tax_return": 0
+    })
+
+    for r in closing_rows:
+        key = tuple((r.get(f) or "OTHERS") for f in group_fields)
+
+        grouped_data[key]["closing_value"] += r.get("closing_value", 0)
+        grouped_data[key]["avg_investment"] += r.get("avg_investment", 0)
+        grouped_data[key]["pre_tax_return"] += r.get("pre_tax_return", 0)
+
+    total_closing = sum(v["closing_value"] for v in grouped_data.values())
+    total_avg = sum(v["avg_investment"] for v in grouped_data.values())
+    total_pre_tax = sum(v["pre_tax_return"] for v in grouped_data.values())
+
+    # --- Columns ---
+    columns = []
+
+    for f in group_fields:
+        columns.append({
+            "label": f.replace("_", " ").title(),
+            "fieldname": f,
+            "fieldtype": "Data",
+            "width": 180
+        })
+
+    columns += [
+        {
+            "label": "Value in Crores",
+            "fieldname": "closing_value_cr",
+            "fieldtype": "Float",
+            "precision": 2,
+            "width": 180
+        },
+        {
+            "label": "Average Investment %",
+            "fieldname": "avg_investment_pct",
+            "fieldtype": "Percent",
+            "width": 180
+        },
+        {
+            "label": "Pre Tax Return %",
+            "fieldname": "pre_tax_return_pct",
+            "fieldtype": "Percent",
+            "width": 180
+        }
+    ]
+
+    # --- Build hierarchical tree ---
+    tree = defaultdict(list)
+
+    for key, vals in grouped_data.items():
+        parent = key[0]
+        tree[parent].append((key, vals))
+
+    data = []
+
+    for parent in sorted(tree.keys()):
+
+        parent_closing = sum(v["closing_value"] for _, v in tree[parent])
+        parent_avg = sum(v["avg_investment"] for _, v in tree[parent])
+        parent_pre_tax = sum(v["pre_tax_return"] for _, v in tree[parent])
+
+        parent_row = {
+            group_fields[0]: f"{parent} TOTAL",
+            "indent": 0,
+            "is_group": 1,
+            "collapsed": 1,
+            "closing_value_cr": round(parent_closing / 1e7, 2),
+            "avg_investment_pct": round((parent_avg / total_avg * 100), 2) if total_avg else 0,
+            "pre_tax_return_pct": round((parent_pre_tax / parent_avg * 100), 2) if parent_avg else 0
+        }
+
+        data.append(parent_row)
+
+        for key, vals in sorted(tree[parent]):
+
+            row = {
+                "indent": 1,
+                "is_group": 0
+            }
+
+            for i, f in enumerate(group_fields):
+                row[f] = key[i]
+
+            closing_cr = vals["closing_value"] / 1e7
+            avg_pct = (vals["avg_investment"] / total_avg * 100) if total_avg else 0
+            pre_tax_pct = (
+                vals["pre_tax_return"] / vals["avg_investment"] * 100
+                if vals["avg_investment"] else 0
+            )
+
+            row.update({
+                "closing_value_cr": round(closing_cr, 2),
+                "avg_investment_pct": round(avg_pct, 2),
+                "pre_tax_return_pct": round(pre_tax_pct, 2)
+            })
+
+            data.append(row)
+
+    # --- Grand Total ---
+    total_row = {f: "" for f in group_fields}
+    total_row[group_fields[0]] = "Grand Total"
+
+    total_row.update({
+        "closing_value_cr": round(total_closing / 1e7, 2),
+        "avg_investment_pct": 100,
+        "pre_tax_return_pct": round(
+            (total_pre_tax / total_avg * 100), 2
+        ) if total_avg else 0
+    })
+
+    data.append(total_row)
+
+    return columns, data
 def build_entity_pivot_view(grouped):
     from collections import defaultdict
 
