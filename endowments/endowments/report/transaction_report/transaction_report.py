@@ -1140,138 +1140,251 @@ def execute(filters=None):
         return build_entity_pivot_view(grouped)
 
     elif view_type in pivot_map:
-        return build_pivot_view(grouped, pivot_map[view_type])
+        return build_pivot_view(grouped, pivot_map[view_type], filters)
 
     else:
         return columns, final_data
 
-def build_pivot_view(grouped, group_fields):
+def get_nearest_value(doctype, target_date):
+    row = frappe.db.sql(f"""
+        SELECT value, date
+        FROM `tab{doctype}`
+        WHERE date <= %s
+        ORDER BY date DESC
+        LIMIT 1
+    """, (target_date,), as_dict=True)
+
+    return row[0]["value"] if row else None
+def build_pivot_view(grouped, group_fields, filters=None):
     from collections import defaultdict
 
-    # --- Collect closing rows ---
-    closing_rows = []
-    for sub_cat, items in grouped.items():
-        for block in items:
-            closing_rows.append(block["closing"])
+    try:
+        filters = filters or {}
 
-    # --- Aggregation ---
-    grouped_data = defaultdict(lambda: {
-        "closing_value": 0,
-        "avg_investment": 0,
-        "pre_tax_return": 0
-    })
+        start_date = to_date(getdate(filters.get("start_date")))
+        end_date = to_date(getdate(filters.get("end_date")))
 
-    for r in closing_rows:
-        key = tuple((r.get(f) or "OTHERS") for f in group_fields)
+        # 🔴 HARD VALIDATION
+        if not start_date or not end_date:
+            frappe.throw("Start Date and End Date are required")
 
-        grouped_data[key]["closing_value"] += r.get("closing_value", 0)
-        grouped_data[key]["avg_investment"] += r.get("avg_investment", 0)
-        grouped_data[key]["pre_tax_return"] += r.get("pre_tax_return", 0)
+        frappe.log_error("DEBUG START", f"{start_date} → {end_date}")
 
-    total_closing = sum(v["closing_value"] for v in grouped_data.values())
-    total_avg = sum(v["avg_investment"] for v in grouped_data.values())
-    total_pre_tax = sum(v["pre_tax_return"] for v in grouped_data.values())
+        is_single_level = len(group_fields) == 1
 
-    # --- Columns ---
-    columns = []
+        # ---------------------------
+        # Collect closing rows
+        # ---------------------------
+        closing_rows = []
+        for sub_cat, items in grouped.items():
+            for block in items:
+                closing_rows.append(block["closing"])
 
-    for f in group_fields:
-        columns.append({
-            "label": f.replace("_", " ").title(),
-            "fieldname": f,
-            "fieldtype": "Data",
-            "width": 180
+        frappe.log_error("STEP 1", f"Closing rows: {len(closing_rows)}")
+
+        # ---------------------------
+        # Aggregate
+        # ---------------------------
+        grouped_data = defaultdict(lambda: {
+            "closing_value": 0,
+            "avg_investment": 0,
+            "pre_tax_return": 0
         })
 
-    columns += [
-        {
-            "label": "Value in Crores",
-            "fieldname": "closing_value_cr",
-            "fieldtype": "Float",
-            "precision": 2,
-            "width": 180
-        },
-        {
-            "label": "Average Investment %",
-            "fieldname": "avg_investment_pct",
-            "fieldtype": "Percent",
-            "width": 180
-        },
-        {
-            "label": "Pre Tax Return %",
-            "fieldname": "pre_tax_return_pct",
-            "fieldtype": "Percent",
-            "width": 180
-        }
-    ]
+        for r in closing_rows:
+            key = tuple((r.get(f) or "OTHERS") for f in group_fields)
 
-    # --- Build hierarchical tree ---
-    tree = defaultdict(list)
+            grouped_data[key]["closing_value"] += r.get("closing_value", 0)
+            grouped_data[key]["avg_investment"] += r.get("avg_investment", 0)
+            grouped_data[key]["pre_tax_return"] += r.get("pre_tax_return", 0)
 
-    for key, vals in grouped_data.items():
-        parent = key[0]
-        tree[parent].append((key, vals))
+        frappe.log_error("STEP 2", f"Grouped keys: {len(grouped_data)}")
 
-    data = []
+        total_closing = sum(v["closing_value"] for v in grouped_data.values())
+        total_avg = sum(v["avg_investment"] for v in grouped_data.values())
+        total_pre_tax = sum(v["pre_tax_return"] for v in grouped_data.values())
 
-    for parent in sorted(tree.keys()):
+        # ---------------------------
+        # BENCHMARK ENGINE (SAFE FALLBACK)
+        # ---------------------------
+        benchmark_map = {}
 
-        parent_closing = sum(v["closing_value"] for _, v in tree[parent])
-        parent_avg = sum(v["avg_investment"] for _, v in tree[parent])
-        parent_pre_tax = sum(v["pre_tax_return"] for _, v in tree[parent])
+        # --- Equity (SensexTR)
+        sensex_start = get_nearest_value("Sensextr", start_date)
+        sensex_end = get_nearest_value("Sensextr", end_date)
 
-        parent_row = {
-            group_fields[0]: f"{parent} TOTAL",
-            "indent": 0,
-            "is_group": 1,
-            "collapsed": 1,
-            "closing_value_cr": round(parent_closing / 1e7, 2),
-            "avg_investment_pct": round((parent_avg / total_avg * 100), 2) if total_avg else 0,
-            "pre_tax_return_pct": round((parent_pre_tax / parent_avg * 100), 2) if parent_avg else 0
-        }
+        if sensex_start and sensex_end and sensex_start != 0:
+            benchmark_map["EQUITY"] = (sensex_end / sensex_start) - 1
+        else:
+            benchmark_map["EQUITY"] = 0
+            frappe.log_error("Benchmark Missing", f"Sensex fallback used or missing {start_date} → {end_date}")
 
-        data.append(parent_row)
+        # --- Long Term Debt (CBI CAGR)
+        bond_start = get_nearest_value("CBI", start_date)
+        bond_end = get_nearest_value("CBI", end_date)
 
-        for key, vals in sorted(tree[parent]):
+        if bond_start and bond_end and bond_start != 0:
+            days = (end_date - start_date).days or 1
+            benchmark_map["LONG TERM DEBT"] = (bond_end / bond_start) ** (365 / days) - 1
+        else:
+            benchmark_map["LONG TERM DEBT"] = 0
+            frappe.log_error("Benchmark Missing", f"CBI fallback used or missing {start_date} → {end_date}")
 
-            row = {
-                "indent": 1,
-                "is_group": 0
-            }
+        # --- Short Term Debt (MIBOR AVG SAFE)
+        benchmark_map["SHORT TERM DEBT"] = 0
 
-            for i, f in enumerate(group_fields):
-                row[f] = key[i]
-
-            closing_cr = vals["closing_value"] / 1e7
-            avg_pct = (vals["avg_investment"] / total_avg * 100) if total_avg else 0
-            pre_tax_pct = (
-                vals["pre_tax_return"] / vals["avg_investment"] * 100
-                if vals["avg_investment"] else 0
+        if frappe.db.exists("DocType", "MIBOR"):
+            mibor = frappe.get_all(
+                "MIBOR",
+                filters={"date": ["between", [start_date, end_date]]},
+                fields=["value"]
             )
 
-            row.update({
-                "closing_value_cr": round(closing_cr, 2),
-                "avg_investment_pct": round(avg_pct, 2),
-                "pre_tax_return_pct": round(pre_tax_pct, 2)
+            if mibor:
+                avg_mibor = sum(r["value"] for r in mibor) / len(mibor)
+                benchmark_map["SHORT TERM DEBT"] = avg_mibor / 100
+            else:
+                frappe.log_error("Benchmark Missing", "MIBOR data empty")
+        else:
+            frappe.log_error("Benchmark Missing", "MIBOR DocType not found")
+
+        # ---------------------------
+        # Columns
+        # ---------------------------
+        columns = []
+
+        for f in group_fields:
+            columns.append({
+                "label": f.replace("_", " ").title(),
+                "fieldname": f,
+                "fieldtype": "Data",
+                "width": 180
             })
 
-            data.append(row)
+        columns += [
+            {"label": "Value in Crores", "fieldname": "closing_value_cr", "fieldtype": "Float", "precision": 2},
+            {"label": "% to Total", "fieldname": "avg_investment_pct", "fieldtype": "Percent"},
+            {"label": "Annualized Return %", "fieldname": "pre_tax_return_pct", "fieldtype": "Percent"},
+            {"label": "Benchmark %", "fieldname": "benchmark", "fieldtype": "Percent"}
+        ]
 
-    # --- Grand Total ---
-    total_row = {f: "" for f in group_fields}
-    total_row[group_fields[0]] = "Grand Total"
+        # ---------------------------
+        # Build tree
+        # ---------------------------
+        if is_single_level:
+            tree = {k[0]: [(k, v)] for k, v in grouped_data.items()}
+        else:
+            tree = defaultdict(list)
+            for key, vals in grouped_data.items():
+                tree[key[0]].append((key, vals))
 
-    total_row.update({
-        "closing_value_cr": round(total_closing / 1e7, 2),
-        "avg_investment_pct": 100,
-        "pre_tax_return_pct": round(
-            (total_pre_tax / total_avg * 100), 2
-        ) if total_avg else 0
-    })
+        frappe.log_error("STEP 4", f"Tree Keys Sample: {list(tree.keys())[:5]}")
 
-    data.append(total_row)
+        data = []
 
-    return columns, data
+        # ---------------------------
+        # Build rows
+        # ---------------------------
+        for parent in sorted(tree.keys()):
+            frappe.log_error("STEP 5", f"Processing: {parent}")
+
+            # ---------- SINGLE LEVEL
+            if is_single_level:
+                vals = tree[parent][0][1]
+
+                closing_cr = vals["closing_value"] / 1e7
+                avg_pct = (vals["avg_investment"] / total_avg * 100) if total_avg else 0
+                pre_tax_pct = (
+                    vals["pre_tax_return"] / vals["avg_investment"] * 100
+                    if vals["avg_investment"] else 0
+                )
+
+                benchmark = benchmark_map.get((parent or "").upper(), 0)
+
+                data.append({
+                    group_fields[0]: parent,
+                    "closing_value_cr": round(closing_cr, 2),
+                    "avg_investment_pct": round(avg_pct, 2),
+                    "pre_tax_return_pct": round(pre_tax_pct, 2),
+                    "benchmark": round(benchmark * 100, 2)
+                })
+                continue
+
+            # ---------- MULTI LEVEL
+            parent_closing = sum(v["closing_value"] for _, v in tree[parent])
+            parent_avg = sum(v["avg_investment"] for _, v in tree[parent])
+            parent_pre_tax = sum(v["pre_tax_return"] for _, v in tree[parent])
+
+            parent_row = {
+                group_fields[0]: f"{parent} TOTAL",
+                "indent": 0,
+                "is_group": 1,
+                "collapsed": 1,
+                "closing_value_cr": round(parent_closing / 1e7, 2),
+                "avg_investment_pct": round((parent_avg / total_avg * 100), 2) if total_avg else 0,
+                "pre_tax_return_pct": round((parent_pre_tax / parent_avg * 100), 2) if parent_avg else 0,
+                "benchmark": round(benchmark_map.get((parent or "").upper(), 0) * 100, 2)
+            }
+
+            data.append(parent_row)
+
+            for key, vals in tree[parent]:
+                row = {"indent": 1}
+
+                for i, f in enumerate(group_fields):
+                    row[f] = key[i]
+
+                closing_cr = vals["closing_value"] / 1e7
+                avg_pct = (vals["avg_investment"] / total_avg * 100) if total_avg else 0
+                pre_tax_pct = (
+                    vals["pre_tax_return"] / vals["avg_investment"] * 100
+                    if vals["avg_investment"] else 0
+                )
+
+                benchmark = benchmark_map.get((row[group_fields[0]] or "").upper(), 0)
+
+                row.update({
+                    "closing_value_cr": round(closing_cr, 2),
+                    "avg_investment_pct": round(avg_pct, 2),
+                    "pre_tax_return_pct": round(pre_tax_pct, 2),
+                    "benchmark": round(benchmark * 100, 2)
+                })
+
+                data.append(row)
+
+        # ---------------------------
+        # GRAND TOTAL
+        # ---------------------------
+        weighted_benchmark = 0
+        for key, vals in grouped_data.items():
+            mis = (key[0] or "").upper()
+            bench = benchmark_map.get(mis, 0)
+            weight = vals["closing_value"] / total_closing if total_closing else 0
+            weighted_benchmark += bench * weight
+
+        total_row = {f: "" for f in group_fields}
+        total_row[group_fields[0]] = "Grand Total"
+
+        total_row.update({
+            "closing_value_cr": round(total_closing / 1e7, 2),
+            "avg_investment_pct": 100,
+            "pre_tax_return_pct": round((total_pre_tax / total_avg * 100), 2) if total_avg else 0,
+            "benchmark": round(weighted_benchmark * 100, 2)
+        })
+
+        data.append(total_row)
+
+        frappe.log_error("STEP 6", f"Final rows: {len(data)}")
+
+        return columns, data
+
+    except Exception:
+        frappe.log_error(
+            title="PIVOT CRASH",
+            message=frappe.get_traceback()
+        )
+        raise
+    
 def build_entity_pivot_view(grouped):
     from collections import defaultdict
 
@@ -1381,32 +1494,75 @@ def build_entity_pivot_view(grouped):
     return columns, data
 
 # 🔓 WHITELISTED METHOD
-@frappe.whitelist()
-def get_transaction_totals(start_date=None, end_date=None):
-    """
-    Returns only TOTAL row values for dashboard / number cards
-    """
+import frappe
+from frappe.utils import getdate, flt
 
-    # Defensive parsing
+@frappe.whitelist()
+def get_transaction_totals(start_date=None, end_date=None, fund_name=None, sub_cat=None):
+
     start_date = getdate(start_date) if start_date else None
     end_date = getdate(end_date) if end_date else None
+
+    # ✅ Robust normalize (handles all cases)
+    import json
+    def normalize_multiselect(value):
+        if not value:
+            return []
+
+        # ✅ If already list
+        if isinstance(value, list):
+            return [str(v).strip() for v in value if v]
+
+        # ✅ If string → try JSON parse FIRST
+        if isinstance(value, str):
+            value = value.strip()
+
+            # Try JSON decode
+            try:
+                parsed = json.loads(value)
+                if isinstance(parsed, list):
+                    return [str(v).strip() for v in parsed if v]
+            except Exception:
+                pass
+
+            # Fallback → comma/newline split
+            parts = value.replace("\n", ",").split(",")
+            return [p.strip() for p in parts if p.strip()]
+
+        return []
+
+    fund_name_list = normalize_multiselect(fund_name)
+    sub_cat_list = normalize_multiselect(sub_cat)
+
+    # 🔍 Debug (TEMP — remove later)
+    frappe.log_error(
+        title="Dashboard Filters",
+        message=f"fund_name={fund_name_list}, sub_cat={sub_cat_list}"
+    )
 
     filters = {
         "start_date": start_date,
         "end_date": end_date,
-        "show_closing_only": 0
+        "show_closing_only": 0,
+        "fund_name": fund_name_list,
+        "sub_cat": sub_cat_list
     }
 
-    # 🔁 Reuse existing report logic
+    # 🔁 Execute report
     columns, data = execute(filters)
 
-    # Find TOTAL row
+    # 🔍 Debug if no data
+    if not data:
+        frappe.log_error(
+            title="No Data Returned",
+            message=str(filters)
+        )
+
     total_row = next(
         (row for row in data if row.get("isin") == "TOTAL"),
         {}
     )
 
-    # Return only what dashboard needs
     return {
         "closing_value": flt(total_row.get("closing_value") / 10000000, 2),
         "avg_investment": flt(total_row.get("avg_investment") / 10000000, 2),
@@ -1424,3 +1580,32 @@ def get_transaction_totals(start_date=None, end_date=None):
         "tax_liability": flt(total_row.get("tax_liability") / 10000000, 2),
         "value_in_crores": flt(total_row.get("value_in_crores")),
     }
+
+@frappe.whitelist()
+def get_closing_rows(start_date=None, end_date=None, fund_name=None, sub_cat=None, metric=None):
+
+    import json
+    from frappe.utils import getdate
+
+    def normalize(val):
+        if not val:
+            return []
+        if isinstance(val, str):
+            try:
+                return json.loads(val)
+            except:
+                return [v.strip() for v in val.split(",") if v.strip()]
+        return val
+
+    filters = {
+        "start_date": getdate(start_date),
+        "end_date": getdate(end_date),
+        "fund_name": normalize(fund_name),
+        "sub_cat": normalize(sub_cat)
+    }
+
+    columns, data = execute(filters)
+
+    # ❗ remove TOTAL only
+    return [d for d in data if d.get("isin") != "TOTAL"]
+
