@@ -5,24 +5,51 @@ frappe.query_reports["Transaction report"] = {
    
     "filters": [
         {
-            "fieldname": "fund_name",
-            "label": "Fund Name",
-            "fieldtype": "MultiSelectList",
-            "reqd": 1,
+            fieldname: "fund_name",
+            label: "Fund Name",
+            fieldtype: "MultiSelectList",
+            reqd: 1,
             options: "fund name",
-            get_data: function (txt) {
-                return frappe.db.get_link_options("fund name", txt);
-            },
-        },
+
+            get_data: function(txt) {
+
+                return frappe.call({
+                    method: "frappe.desk.search.search_link",
+                    args: {
+                        doctype: "fund name",
+                        txt: txt,
+                        page_length: 20,
+                        filters: {},
+                        ignore_user_permissions: 0
+                    }
+                }).then(r => {
+                    return r.message || [];
+                });
+
+            }
+        },    
         {
             "fieldname": "sub_cat",
             "label": "Sub-Cat",
             "fieldtype": "MultiSelectList",
             "reqd": 1,
             options: "sub category",
-            get_data: function (txt) {
-                return frappe.db.get_link_options("sub category", txt);
-            },
+            get_data: function(txt) {
+
+                return frappe.call({
+                    method: "frappe.desk.search.search_link",
+                    args: {
+                        doctype: "sub category",
+                        txt: txt,
+                        page_length: 20,
+                        filters: {},
+                        ignore_user_permissions: 0
+                    }
+                }).then(r => {
+                    return r.message || [];
+                });
+
+            }
         },
         {
             "fieldname": "start_date",
