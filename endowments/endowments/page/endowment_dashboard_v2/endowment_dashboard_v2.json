@@ -1,0 +1,19 @@
+{
+ "content": null,
+ "creation": "2026-05-08 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 1,
+ "modified": "2026-05-08 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "endowment-dashboard-v2",
+ "owner": "Administrator",
+ "page_name": "endowment-dashboard-v2",
+ "roles": [{"role": "System Manager"}],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 1,
+ "title": "Endowment Dashboard V2"
+}
