@@ -1,11 +1,5 @@
 frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
-    // ============================================================
-    //  ENDOWMENT DASHBOARD
-    //  Aesthetic: Institutional finance terminal
-    //  Inspired by: Bloomberg Terminal, Addepar, BlackRock Aladdin
-    // ============================================================
-
     // ================= FONTS =================
     if (!document.getElementById('endow-fonts')) {
         const link = document.createElement('link');
@@ -2076,13 +2070,13 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
     const start_date = page.add_field({
         label: 'Start Date',
         fieldtype: 'Date',
-        default: '2024-03-31'
+        default: '2025-03-31'
     });
 
     const end_date = page.add_field({
         label: 'End Date',
         fieldtype: 'Date',
-        default: '2025-01-31'
+        default: '2026-03-31'
     });
 
     // Apply month-end-only restriction
