@@ -182,7 +182,14 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             50% { box-shadow: 0 0 0 6px rgba(22,163,74,0); }
         }
 
-        /* ================= FILTER BAR ================= */
+        /* ================= FILTER BAR =================
+           All filters render in ONE row.
+
+           Important: we deliberately do NOT use overflow-x:auto on the
+           filter bar — that would clip the MultiSelectList dropdown
+           popups (which render below their inputs). On viewports too
+           narrow to fit all filters, the row overflows; the page itself
+           handles horizontal scroll if needed. */
         .page-head .page-form,
         .page-form {
             background: var(--bg-1) !important;
@@ -192,18 +199,95 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             padding: 12px 24px !important;
             margin: 0 !important;
             display: flex !important;
-            flex-wrap: wrap !important;
-            gap: 12px !important;
+            flex-wrap: nowrap !important;
+            gap: 10px !important;
             align-items: flex-end !important;
             box-shadow: none !important;
+            overflow: visible !important;
         }
 
         .page-form .frappe-control {
             margin: 0 !important;
-            flex: 1 1 180px;
-            min-width: 160px;
+            flex: 0 0 135px;          /* fixed compact width — no grow, no shrink */
+            min-width: 135px;
+            max-width: 135px;
             display: flex !important;
             flex-direction: column !important;
+            position: relative !important;  /* anchor for the dropdown popup */
+        }
+
+        /* Date fields can be a touch narrower since DD-MM-YYYY is short */
+        .page-form .frappe-control[data-fieldtype="Date"] {
+            flex: 0 0 120px;
+            min-width: 120px;
+            max-width: 120px;
+        }
+
+        /* ----- MultiSelectList dropdown popup =====
+           Frappe renders the autocomplete dropdown as a child of the
+           field's wrapper. With the compact field width, the dropdown
+           inherits 135px which is too narrow to read. Force a wider
+           popup that breaks out of the field's bounds. */
+        .page-form .frappe-control .awesomplete > ul {
+            min-width: 240px !important;
+            max-width: 360px !important;
+            z-index: 1000 !important;
+            background: var(--bg-1) !important;
+            border: 1px solid var(--line-2) !important;
+            border-radius: 4px !important;
+            box-shadow: var(--shadow-lg, 0 10px 30px rgba(15,23,42,0.12)) !important;
+            font-family: var(--mono) !important;
+            font-size: 12px !important;
+            padding: 4px !important;
+        }
+
+        .page-form .frappe-control .awesomplete > ul > li {
+            padding: 6px 10px !important;
+            border-radius: 3px !important;
+            color: var(--fg-0) !important;
+            cursor: pointer;
+        }
+
+        .page-form .frappe-control .awesomplete > ul > li:hover,
+        .page-form .frappe-control .awesomplete > ul > li[aria-selected="true"] {
+            background: var(--brand-soft) !important;
+            color: var(--brand-2) !important;
+        }
+
+        .page-form .frappe-control .awesomplete mark {
+            background: transparent !important;
+            color: var(--brand) !important;
+            font-weight: 700 !important;
+            text-decoration: none !important;
+        }
+
+        /* ----- Custom "Select All" button, injected into MultiSelectList
+           dropdowns next to the existing "Clear All" button. Uses Frappe's
+           own .btn .btn-xs classes to inherit geometry, then we override
+           only the colors here. */
+        button.endow-select-all-btn,
+        .endow-select-all-btn {
+            background: #2563eb !important;
+            background-color: #2563eb !important;
+            color: #ffffff !important;
+            border: 1px solid #2563eb !important;
+            transition: background .12s, transform .1s !important;
+        }
+        button.endow-select-all-btn:hover,
+        .endow-select-all-btn:hover,
+        button.endow-select-all-btn:focus,
+        .endow-select-all-btn:focus {
+            background: #1d4ed8 !important;
+            background-color: #1d4ed8 !important;
+            border-color: #1d4ed8 !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+            outline: none !important;
+        }
+        button.endow-select-all-btn:active,
+        .endow-select-all-btn:active {
+            transform: translateY(1px);
+            background-color: #1e40af !important;
         }
 
         .page-form .frappe-control .control-label,
@@ -235,11 +319,11 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             border-radius: 4px !important;
             background: var(--bg-1) !important;
             font-family: var(--mono) !important;
-            font-size: 12.5px !important;
+            font-size: 11.5px !important;
             color: var(--fg-0) !important;
-            padding: 7px 10px !important;
+            padding: 6px 8px !important;
             height: auto !important;
-            min-height: 34px !important;
+            min-height: 32px !important;
             width: 100% !important;
             box-shadow: var(--shadow-sm) !important;
             transition: border-color .12s, box-shadow .12s;
@@ -258,8 +342,8 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             border: 1px solid var(--line) !important;
             background: var(--bg-1) !important;
             border-radius: 4px !important;
-            min-height: 34px !important;
-            padding: 3px 6px !important;
+            min-height: 32px !important;
+            padding: 2px 5px !important;
             box-shadow: var(--shadow-sm) !important;
         }
 
@@ -285,13 +369,14 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             border: 1px solid var(--brand) !important;
             border-radius: 4px !important;
             font-family: var(--sans) !important;
-            font-size: 11.5px !important;
+            font-size: 11px !important;
             font-weight: 600 !important;
             letter-spacing: 0.04em !important;
             text-transform: none !important;
-            padding: 8px 18px !important;
+            padding: 6px 16px !important;
             height: auto !important;
-            min-height: 34px !important;
+            min-height: 32px !important;
+            white-space: nowrap !important;
             cursor: pointer;
             transition: background .12s, transform .1s;
         }
@@ -349,7 +434,8 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         /* ================= AUM HEADLINE ROW ================= */
         .headline-row {
             display: grid;
-            grid-template-columns: minmax(360px, 1.4fr) repeat(2, 1fr);
+            /* 4-card layout: wide AUM card + 3 narrower KPI cards */
+            grid-template-columns: minmax(340px, 1.5fr) repeat(3, 1fr);
             gap: 12px;
         }
 
@@ -408,7 +494,9 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
         .aum-card .value {
             font-family: var(--mono);
-            font-size: 44px;
+            /* Reduced from 44px to balance against the 3 narrower KPI
+               cards next to it in the 4-card headline row */
+            font-size: 36px;
             font-weight: 500;
             line-height: 1;
             letter-spacing: -0.025em;
@@ -420,7 +508,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         }
 
         .aum-card .value .ccy {
-            font-size: 22px;
+            font-size: 20px;
             color: var(--fg-2);
             font-weight: 400;
         }
@@ -534,6 +622,77 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             color: var(--brand);
             transform: translate(2px,-2px);
         }
+
+        /* New headline card with foot row showing vs Bench / alpha bps.
+           Used in Performance view's Portfolio Overview. Visually similar
+           to .side-card but with an extra row at the bottom. */
+        .kpi-card-perf {
+            background: var(--bg-1);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: var(--shadow-sm);
+            transition: border-color .15s, box-shadow .15s;
+        }
+        .kpi-card-perf:hover {
+            border-color: var(--line-2);
+            box-shadow: var(--shadow);
+        }
+        .kpi-card-perf .label {
+            font-family: var(--mono);
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--fg-2);
+            margin-bottom: 12px;
+        }
+        .kpi-card-perf .value {
+            font-family: var(--mono);
+            font-size: 28px;
+            font-weight: 500;
+            line-height: 1;
+            letter-spacing: -0.02em;
+            color: var(--fg-0);
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+            font-variant-numeric: tabular-nums;
+        }
+        .kpi-card-perf .value.pos { color: var(--positive); }
+        .kpi-card-perf .value.neg { color: var(--negative); }
+        .kpi-card-perf .value .unit {
+            font-family: var(--sans);
+            font-size: 11px;
+            color: var(--fg-1);
+            font-weight: 500;
+            margin-left: 2px;
+        }
+        .kpi-card-perf .foot {
+            margin-top: 12px;
+            font-family: var(--mono);
+            font-size: 10.5px;
+            color: var(--fg-2);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .kpi-card-perf .foot .vs {
+            padding: 1px 6px;
+            border-radius: 3px;
+            background: var(--bg-3);
+            color: var(--fg-1);
+            font-size: 10px;
+            letter-spacing: 0.06em;
+        }
+        .kpi-card-perf .foot .alpha.pos { color: var(--positive); }
+        .kpi-card-perf .foot .alpha.neg { color: var(--negative); }
 
         /* ================= KPI GRID ================= */
         .kpi-grid {
@@ -915,6 +1074,38 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             background: var(--bg-3) !important;
         }
 
+        /* ----- TOTAL row, appended by backend with _is_total = 1.
+           Tagged via .endow-total-row class after DataTable renders.
+           Sticky to the bottom of the scroll container so totals stay
+           visible as the user scrolls through detail rows. */
+        .dt-row.endow-total-row {
+            position: sticky !important;
+            bottom: 0 !important;
+            z-index: 5 !important;
+        }
+        .dt-row.endow-total-row,
+        .dt-row.endow-total-row .dt-cell,
+        .dt-row.endow-total-row .dt-cell__content {
+            background: var(--brand-soft, #eff6ff) !important;
+            color: var(--brand-2, #1d4ed8) !important;
+            font-family: var(--mono) !important;
+            font-weight: 700 !important;
+            border-top: 2px solid var(--brand, #2563eb) !important;
+        }
+        .dt-row.endow-total-row:hover,
+        .dt-row.endow-total-row:hover .dt-cell {
+            background: var(--brand-soft, #eff6ff) !important;
+        }
+
+        /* Inline span used inside the TOTAL row's first cell. The Σ glyph
+           and bold mono treatment make the row read as a footer summary. */
+        .dt-grand-total {
+            color: var(--brand-2, #1d4ed8) !important;
+            font-weight: 700 !important;
+            font-family: var(--mono) !important;
+            letter-spacing: 0.02em !important;
+        }
+
         .dt-cell {
             background: var(--bg-1) !important;
             border-right: 1px solid var(--line) !important;
@@ -943,7 +1134,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             font-variant-numeric: tabular-nums;
         }
 
-        .dt-row { height: 38px !important; }
+        .dt-row { height: 32px !important; }
 
         .dt-group-l1 {
             font-family: var(--sans) !important;
@@ -1079,7 +1270,10 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         .endow-statusbar .dot.amber { background: var(--neutral); }
 
         /* ================= RESPONSIVE ================= */
-        @media (max-width: 1180px) {
+        /* Below 1380px, 4 cards in one row gets too squeezed.
+           Switch to a 2x2 grid: AUM spans both top columns,
+           KPI cards arrange 2-and-1 below it. */
+        @media (max-width: 1380px) {
             .headline-row { grid-template-columns: 1fr 1fr; }
             .aum-card { grid-column: 1 / -1; }
             .kpi-grid { grid-template-columns: repeat(2, 1fr); }
@@ -1093,6 +1287,432 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             .aum-card .value { font-size: 32px; }
             .aum-card .value .ccy { font-size: 16px; }
             .kpi-grid { grid-template-columns: 1fr; }
+        }
+
+
+        /* ============================================================
+           TAB NAVIGATION  ·  switches between Performance and MIS views
+           ============================================================ */
+        .endow-tabs {
+            display: flex;
+            gap: 0;
+            background: var(--bg-1);
+            border-bottom: 1px solid var(--line);
+            padding: 0 28px;
+        }
+        .endow-tab {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 12px 18px;
+            margin-bottom: -1px;
+            font-family: var(--sans);
+            font-size: 12.5px;
+            font-weight: 600;
+            letter-spacing: -0.005em;
+            color: var(--fg-2);
+            cursor: pointer;
+            transition: color .12s, border-color .12s, background .12s;
+            position: relative;
+        }
+        .endow-tab:hover {
+            color: var(--fg-0);
+            background: var(--bg-2);
+        }
+        .endow-tab.active {
+            color: var(--brand-2);
+            border-bottom-color: var(--brand);
+        }
+        .endow-tab .tab-icon {
+            font-size: 14px;
+            color: var(--fg-3);
+            transition: color .12s;
+        }
+        .endow-tab.active .tab-icon { color: var(--brand); }
+
+
+        /* ============================================================
+           MIS VIEW  ·  5-panel summary layout
+           Scoped to .mis-wrap so styles don't leak into Performance view
+           ============================================================ */
+        .mis-wrap {
+            background: var(--bg-0);
+            color: var(--fg-0);
+            font-family: var(--sans);
+            -webkit-font-smoothing: antialiased;
+            line-height: 1.45;
+        }
+        .mis-wrap *, .mis-wrap *::before, .mis-wrap *::after { box-sizing: border-box; }
+
+        .mis-wrap #mis-content {
+            padding: 20px 28px 30px;
+            max-width: 1640px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        /* MIS section title (matches Performance section-title exactly) */
+        .mis-wrap .section-title {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; margin-bottom: 4px;
+        }
+        .mis-wrap .section-title .lhs {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 13px; font-weight: 600; color: var(--fg-1);
+        }
+        .mis-wrap .section-title .lhs::before {
+            content: ""; width: 3px; height: 14px;
+            background: var(--brand); border-radius: 2px;
+        }
+        .mis-wrap .section-title .rhs {
+            font-family: var(--mono); font-size: 10px; color: var(--fg-2);
+            text-transform: uppercase; letter-spacing: 0.1em;
+        }
+
+        /* Headline row */
+        .mis-wrap .headline-row {
+            display: grid;
+            grid-template-columns: minmax(380px, 1.6fr) repeat(3, 1fr);
+            gap: 12px;
+        }
+        .mis-wrap .aum-card {
+            background: var(--bg-1); border: 1px solid var(--line);
+            border-left: 3px solid var(--brand);
+            border-radius: var(--radius);
+            padding: 22px 26px; position: relative; overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+        .mis-wrap .aum-card::before {
+            content: ""; position: absolute; inset: 0;
+            background: radial-gradient(ellipse at top right, rgba(37,99,235,0.06) 0%, transparent 55%);
+            pointer-events: none;
+        }
+        .mis-wrap .aum-card .label {
+            font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+            letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-2);
+            margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+        }
+        .mis-wrap .aum-card .label .badge {
+            padding: 2px 7px; border-radius: 3px;
+            background: var(--brand-soft); border: 1px solid rgba(37,99,235,0.2);
+            color: var(--brand-2); font-size: 9px; letter-spacing: 0.08em; font-weight: 700;
+        }
+        .mis-wrap .aum-card .value {
+            font-family: var(--mono); font-size: 44px; font-weight: 500;
+            line-height: 1; letter-spacing: -0.025em;
+            display: flex; align-items: baseline; gap: 6px;
+            font-variant-numeric: tabular-nums; color: var(--fg-0);
+        }
+        .mis-wrap .aum-card .value .ccy { font-size: 22px; color: var(--fg-2); font-weight: 400; }
+        .mis-wrap .aum-card .value .unit { font-family: var(--sans); font-size: 13px; color: var(--fg-1); font-weight: 500; }
+        .mis-wrap .aum-card .meta {
+            margin-top: 16px; display: flex; gap: 22px; flex-wrap: wrap;
+            font-family: var(--mono); font-size: 11px; color: var(--fg-2);
+        }
+        .mis-wrap .aum-card .meta .delta.pos { color: var(--positive); }
+        .mis-wrap .aum-card .meta .delta.neg { color: var(--negative); }
+        .mis-wrap .aum-card .meta .delta::before { content: "▲"; margin-right: 4px; font-size: 9px; }
+        .mis-wrap .aum-card .meta .delta.neg::before { content: "▼"; }
+
+        .mis-wrap .kpi-card {
+            background: var(--bg-1); border: 1px solid var(--line);
+            border-radius: var(--radius);
+            padding: 18px 20px; box-shadow: var(--shadow-sm);
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .mis-wrap .kpi-card .label {
+            font-family: var(--mono); font-size: 10px; font-weight: 600;
+            letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-2);
+            margin-bottom: 12px;
+        }
+        .mis-wrap .kpi-card .value {
+            font-family: var(--mono); font-size: 28px; font-weight: 500;
+            line-height: 1; letter-spacing: -0.02em;
+            display: flex; align-items: baseline; gap: 4px;
+            font-variant-numeric: tabular-nums; color: var(--fg-0);
+        }
+        .mis-wrap .kpi-card .value .unit {
+            font-family: var(--sans); font-size: 11px; color: var(--fg-1);
+            font-weight: 500; margin-left: 2px;
+        }
+        .mis-wrap .kpi-card .value.pos { color: var(--positive); }
+        .mis-wrap .kpi-card .value.neg { color: var(--negative); }
+        .mis-wrap .kpi-card .foot {
+            margin-top: 12px; font-family: var(--mono); font-size: 10.5px;
+            color: var(--fg-2); text-transform: uppercase; letter-spacing: 0.06em;
+            display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+        }
+        .mis-wrap .kpi-card .foot .vs {
+            padding: 1px 6px; border-radius: 3px;
+            background: var(--bg-3); color: var(--fg-1);
+            font-size: 10px; letter-spacing: 0.06em;
+        }
+        .mis-wrap .kpi-card .foot .alpha.pos { color: var(--positive); }
+        .mis-wrap .kpi-card .foot .alpha.neg { color: var(--negative); }
+
+        /* Cards & layout grids */
+        .mis-wrap .allocation-row { display: grid; grid-template-columns: 1.1fr 1fr; gap: 12px; }
+        .mis-wrap .split-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        /* New 4-panel MIS layout — 2x2 grid of cards */
+        .mis-wrap .mis-grid-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        /* Header strip at top of MIS view: title left, total AUM right */
+        .mis-wrap .mis-header-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-1);
+            border: 1px solid var(--line);
+            border-left: 3px solid var(--brand);
+            border-radius: var(--radius);
+            padding: 18px 24px;
+            box-shadow: var(--shadow-sm);
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+        .mis-wrap .mis-header-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--fg-0);
+            letter-spacing: -0.01em;
+        }
+        .mis-wrap .mis-header-sub {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--fg-2);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-top: 4px;
+        }
+        .mis-wrap .mis-aum-label {
+            font-family: var(--mono);
+            font-size: 9.5px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--fg-2);
+            margin-bottom: 4px;
+            text-align: right;
+        }
+        .mis-wrap .mis-aum-value {
+            font-family: var(--mono);
+            font-size: 28px;
+            font-weight: 500;
+            line-height: 1;
+            letter-spacing: -0.02em;
+            color: var(--fg-0);
+            font-variant-numeric: tabular-nums;
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+            justify-content: flex-end;
+        }
+        .mis-wrap .mis-aum-value .ccy {
+            font-size: 16px;
+            color: var(--fg-2);
+            font-weight: 400;
+        }
+        .mis-wrap .mis-aum-value .unit {
+            font-family: var(--sans);
+            font-size: 12px;
+            color: var(--fg-1);
+            font-weight: 500;
+            margin-left: 2px;
+        }
+        .mis-wrap .card {
+            background: var(--bg-1); border: 1px solid var(--line);
+            border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden;
+        }
+        .mis-wrap .card .card-head {
+            padding: 14px 18px; border-bottom: 1px solid var(--line);
+            display: flex; align-items: center; justify-content: space-between;
+            background: var(--bg-2);
+        }
+        .mis-wrap .card .card-head .title { font-size: 13px; font-weight: 600; color: var(--fg-0); }
+        .mis-wrap .card .card-head .sub {
+            font-family: var(--mono); font-size: 10px;
+            color: var(--fg-2); text-transform: uppercase; letter-spacing: 0.08em;
+        }
+        .mis-wrap .card .card-body { padding: 18px; }
+
+        /* Allocation bars */
+        .mis-wrap .alloc-bar-wrap { display: flex; flex-direction: column; gap: 14px; }
+        .mis-wrap .alloc-row {
+            display: grid; grid-template-columns: 130px 1fr auto;
+            gap: 14px; align-items: center;
+        }
+        .mis-wrap .alloc-row .name {
+            font-size: 12.5px; font-weight: 500; color: var(--fg-0);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .mis-wrap .alloc-row .name .swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+        .mis-wrap .alloc-row .bar {
+            height: 22px; background: var(--bg-3);
+            border-radius: 3px; position: relative; overflow: hidden;
+        }
+        .mis-wrap .alloc-row .bar .fill {
+            position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px;
+            display: flex; align-items: center; padding: 0 8px;
+            color: #fff; font-family: var(--mono); font-size: 11px;
+            font-weight: 600; font-variant-numeric: tabular-nums;
+            transition: width 0.6s cubic-bezier(.2,.8,.2,1);
+        }
+        .mis-wrap .alloc-row .vals {
+            font-family: var(--mono); font-size: 11.5px;
+            color: var(--fg-1); display: flex; flex-direction: column;
+            align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums;
+        }
+        .mis-wrap .alloc-row .vals .aum { color: var(--fg-0); font-weight: 600; }
+        .mis-wrap .alloc-row .vals .pct { color: var(--fg-2); font-size: 10.5px; }
+
+        /* Donut */
+        .mis-wrap .donut-wrap { display: flex; align-items: center; gap: 22px; padding: 8px; }
+        .mis-wrap .donut-canvas-wrap { position: relative; width: 220px; height: 220px; flex-shrink: 0; }
+        .mis-wrap .donut-center {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            pointer-events: none;
+        }
+        .mis-wrap .donut-center .total-label {
+            font-family: var(--mono); font-size: 9.5px;
+            color: var(--fg-2); text-transform: uppercase;
+            letter-spacing: 0.12em; font-weight: 600; margin-bottom: 4px;
+        }
+        .mis-wrap .donut-center .total-value {
+            font-family: var(--mono); font-size: 26px;
+            font-weight: 500; color: var(--fg-0);
+            letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+        }
+        .mis-wrap .donut-center .total-unit { font-size: 11px; color: var(--fg-2); margin-top: 2px; }
+        .mis-wrap .donut-legend { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+        .mis-wrap .donut-legend .legend-item {
+            display: grid; grid-template-columns: 14px 1fr auto;
+            gap: 10px; align-items: center;
+            padding: 8px 0; border-bottom: 1px solid var(--line);
+        }
+        .mis-wrap .donut-legend .legend-item:last-child { border-bottom: none; }
+        .mis-wrap .donut-legend .legend-item .swatch { width: 10px; height: 10px; border-radius: 2px; }
+        .mis-wrap .donut-legend .legend-item .lbl { font-size: 12px; color: var(--fg-1); font-weight: 500; }
+        .mis-wrap .donut-legend .legend-item .num {
+            font-family: var(--mono); font-size: 11.5px; color: var(--fg-0);
+            font-weight: 600; font-variant-numeric: tabular-nums; text-align: right;
+        }
+        .mis-wrap .donut-legend .legend-item .num small {
+            font-weight: 400; color: var(--fg-2); font-size: 10px; margin-left: 4px;
+        }
+
+        /* Tables (MIS view) */
+        .mis-wrap .table-card { padding: 0; }
+        .mis-wrap .tbl { width: 100%; border-collapse: collapse; font-family: var(--sans); }
+
+        /* Embedded table — used when a table sits inside a card that
+           also has card-body content above it (e.g., Portfolio Mix has
+           bars on top and this table below). Adds a top divider and
+           inherits the card's bottom radius. */
+        .mis-wrap .tbl-embedded {
+            border-top: 1px solid var(--line);
+        }
+        .mis-wrap .tbl-embedded thead th {
+            background: var(--bg-2);
+        }
+        .mis-wrap .tbl thead th {
+            padding: 11px 14px; background: var(--bg-2);
+            border-bottom: 1px solid var(--line-2);
+            font-family: var(--mono);
+            font-size: 9.5px; font-weight: 700;
+            letter-spacing: 0.12em; text-transform: uppercase;
+            color: var(--fg-2); text-align: left;
+        }
+        .mis-wrap .tbl thead th.num { text-align: right; }
+        .mis-wrap .tbl tbody td {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--line);
+            font-size: 12.5px; color: var(--fg-0); vertical-align: middle;
+        }
+        .mis-wrap .tbl tbody tr:hover td { background: var(--bg-2); }
+        .mis-wrap .tbl tbody tr.subtotal td {
+            background: var(--bg-3); font-weight: 600;
+            border-bottom: 1px solid var(--line-2);
+        }
+        .mis-wrap .tbl tbody tr.total td {
+            background: var(--brand-soft);
+            border-top: 2px solid var(--brand);
+            border-bottom: none;
+            font-weight: 700; color: var(--brand-2);
+        }
+        .mis-wrap .tbl td.num {
+            text-align: right; font-family: var(--mono);
+            font-variant-numeric: tabular-nums; font-size: 12px;
+        }
+        .mis-wrap .tbl td.cat { display: flex; align-items: center; gap: 8px; }
+        .mis-wrap .tbl td.cat .swatch { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+        .mis-wrap .tbl td .pct-bar {
+            display: inline-block; width: 60px; height: 4px;
+            background: var(--bg-3); border-radius: 2px; overflow: hidden;
+            margin-right: 8px; vertical-align: middle;
+        }
+        .mis-wrap .tbl td .pct-bar .fill { height: 100%; background: var(--brand); border-radius: 2px; }
+        .mis-wrap .tbl td .ret-pos { color: var(--positive); }
+        .mis-wrap .tbl td .ret-neg { color: var(--negative); }
+        .mis-wrap .tbl td .ret-pos::before, .mis-wrap .tbl td .ret-neg::before {
+            font-size: 9px; margin-right: 3px;
+        }
+        .mis-wrap .tbl td .ret-pos::before { content: "▲"; }
+        .mis-wrap .tbl td .ret-neg::before { content: "▼"; }
+        .mis-wrap .tbl td .bench-pill {
+            display: inline-block; padding: 2px 7px; border-radius: 3px;
+            font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+        }
+        .mis-wrap .tbl td .bench-pill.beat { background: var(--positive-soft); color: var(--positive); }
+        .mis-wrap .tbl td .bench-pill.miss { background: var(--negative-soft); color: var(--negative); }
+        .mis-wrap .tbl td .bench-pill.flat { background: var(--bg-3); color: var(--fg-2); }
+
+        /* MIS loading and error states */
+        .mis-wrap .state-overlay {
+            padding: 60px 20px;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; gap: 14px;
+            color: var(--fg-2);
+        }
+        .mis-wrap .state-overlay .spinner {
+            width: 32px; height: 32px;
+            border: 2px solid var(--line); border-top-color: var(--brand);
+            border-radius: 50%; animation: mis-spin 0.8s linear infinite;
+        }
+        @keyframes mis-spin { to { transform: rotate(360deg); } }
+        .mis-wrap .state-overlay .label {
+            font-family: var(--mono); font-size: 11.5px;
+            text-transform: uppercase; letter-spacing: 0.08em;
+        }
+        .mis-wrap .state-overlay.error { color: var(--negative); }
+        .mis-wrap .state-overlay.error .glyph { font-size: 28px; }
+
+        /* MIS responsive overrides */
+        @media (max-width: 1280px) {
+            .mis-wrap .headline-row { grid-template-columns: 1fr 1fr; }
+            .mis-wrap .aum-card { grid-column: 1 / -1; }
+            .mis-wrap .allocation-row, .mis-wrap .split-row { grid-template-columns: 1fr; }
+            .mis-wrap .mis-grid-row { grid-template-columns: 1fr; }
+            .mis-wrap .mis-header-strip { flex-direction: column; align-items: flex-start; }
+            .mis-wrap .mis-aum-value { justify-content: flex-start; }
+        }
+        @media (max-width: 720px) {
+            .mis-wrap #mis-content { padding: 16px 14px 30px; }
+            .mis-wrap .headline-row { grid-template-columns: 1fr; }
+            .mis-wrap .aum-card .value { font-size: 32px; }
+            .mis-wrap .donut-wrap { flex-direction: column; align-items: stretch; }
+            .mis-wrap .donut-canvas-wrap { width: 180px; height: 180px; margin: 0 auto; }
         }
 
     `).appendTo('head');
@@ -1292,58 +1912,231 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         });
     }
 
+    // ================= FILTERS =================
+
+    // Helper: returns a get_data fn that pulls distinct values from
+    // Transactions for the given column, narrowed by other current selections.
+    function distinctFromTransactions(fieldname) {
+        return function(txt) {
+            // Snapshot the current values from sibling filters so the query
+            // returns only options that are still consistent with them.
+            const currentFilters = {};
+            if (typeof category !== "undefined")   currentFilters.new_mis1 = category.get_value();
+            if (typeof entity !== "undefined")     currentFilters.entity   = entity.get_value();
+            if (typeof type_field !== "undefined") currentFilters.type     = type_field.get_value();
+            if (typeof new_mis !== "undefined")    currentFilters.new_mis  = new_mis.get_value();
+            if (typeof sub_cat !== "undefined")    currentFilters.sub_cat  = sub_cat.get_value();
+            if (typeof fund_name !== "undefined")  currentFilters.fund_name = fund_name.get_value();
+
+            return frappe.call({
+                method: "endowments.endowments.report.transaction_report.transaction_report.get_distinct_transaction_values",
+                args: {
+                    fieldname: fieldname,
+                    txt: txt,
+                    page_length: 20,
+                    filters: JSON.stringify(currentFilters),
+                }
+            }).then(r => r.message || []);
+        };
+    }
+
+    // Helper: adds a "Select All" button next to the existing "Clear All"
+    // button inside a MultiSelectList field's dropdown popup. Clicking it
+    // selects every option currently visible — useful for typeahead matches
+    // like all "Kotak" funds in one click.
+    //
+    // Strategy: find the field's existing "Clear All" button (Frappe renders
+    // one in every MultiSelectList popup) and inject our Select All button
+    // as a sibling. This sidesteps Frappe version differences in popup
+    // class names — wherever Clear All lives, Select All sits beside it.
+    // Helper: adds a "Select All" button to a MultiSelectList field's
+    // dropdown popup. Logs popup structure to console so we can see what
+    // Frappe's actual DOM looks like on this site.
+    //
+    // To debug: open browser DevTools (F12) → Console tab. Then click
+    // into any filter dropdown. You'll see logs like:
+    //   [SelectAll] popup found: .dropdown-menu, items: 8
+    //   [SelectAll] Clear All found: .clear-multiselect
+    //   [SelectAll] button injected
+    // Helper: adds a "Select All" pill next to the existing "Clear All"
+    // inside a MultiSelectList field's dropdown popup.
+    //
+    // Frappe's MultiSelectList (per DOM inspection on this site) renders:
+    //   .multiselect-list.dropdown
+    //     └─ ul.dropdown-menu.show
+    //         ├─ li.dropdown-input-wrapper       (search input)
+    //         ├─ div.selectable-items             (the actual options)
+    //         │    └─ li (one per option)
+    //         └─ li.text-right                    (← Clear All sits here)
+    //              └─ <span/a> Clear All          (← we insert before this)
+    //
+    // We inject our Select All as a SIBLING of the Clear All span,
+    // INSIDE li.text-right. Same parent element = same Frappe styling
+    // context = guaranteed visible.
+    //
+    // No MutationObserver — that caused page hangs in earlier versions
+    // due to Frappe's heavy DOM churn. Just a few timed retries + event
+    // hooks, idempotent.
+    function addSelectAllButton(field) {
+        if (!field || !field.$wrapper) return;
+
+        const $wrapper = field.$wrapper;
+        const $input = field.$input;
+        if (!$input || !$input.length) return;
+
+        const ensureButton = () => {
+            // 1. Find this field's popup. Frappe uses .multiselect-list
+            //    as the wrapper, .dropdown-menu as the inner ul.
+            const $popup = $wrapper.find(".multiselect-list .dropdown-menu, .dropdown-menu").first();
+            if (!$popup.length) return false;
+
+            // Idempotent — don't add twice
+            if ($popup.find(".endow-select-all-btn").length) return true;
+
+            // 2. Locate the Clear All <li class="text-right">
+            const $clearLi = $popup.find("li.text-right").first();
+            if (!$clearLi.length) return false;
+
+            // 3. Find the Clear All span/button INSIDE the li (Frappe
+            //    typically renders it as a span or anchor with the text)
+            const $clearAllInner = $clearLi.find("> *").first();
+            if (!$clearAllInner.length) return false;
+
+            // 4. Build the Select All button. Use the EXACT same Frappe
+            //    Bootstrap classes as Clear All so we inherit all the
+            //    geometry, padding, font, and hover states for free.
+            //    Then our .endow-select-all-btn class overrides only the
+            //    color (Frappe's btn-primary is green; we want brand blue).
+            const $btn = $(`
+                <button type="button"
+                        class="btn btn-xs text-nowrap endow-select-all-btn"
+                        style="margin-right: 6px;">
+                    Select All
+                </button>
+            `);
+
+            $btn.on("mousedown", function (e) {
+                // Prevent default so input doesn't lose focus and close popup
+                e.preventDefault();
+                e.stopPropagation();
+            });
+
+            $btn.on("click", function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                // Walk every option <li> inside .selectable-items.
+                // Skip the search input wrapper and the Clear All row.
+                const $items = $popup.find(".selectable-items li");
+                if (!$items.length) return;
+
+                const valuesToAdd = [];
+                $items.each(function () {
+                    const $opt = $(this);
+                    let val = $opt.attr("data-value")
+                              || $opt.find("[data-value]").attr("data-value")
+                              || $opt.find(".tooltip-content").text().trim()
+                              || $opt.find("span").first().text().trim()
+                              || $opt.text().trim();
+                    if (val) {
+                        val = val.replace(/[✓✔︎\u2713\u2714]/g, "").trim();
+                        if (val) valuesToAdd.push(val);
+                    }
+                });
+
+                if (!valuesToAdd.length) return;
+
+                // Merge with existing selection (dedup via Set)
+                const existing = field.get_value() || [];
+                const existingSet = new Set(
+                    existing.map(v => (typeof v === "object" ? v.value : v))
+                );
+                valuesToAdd.forEach(v => existingSet.add(v));
+
+                field.set_value(Array.from(existingSet));
+
+                // Clear search input so user can immediately type another query
+                $input.val("").trigger("input");
+            });
+
+            // Insert as sibling to Clear All inside li.text-right
+            $clearAllInner.before($btn);
+            return true;
+        };
+
+        // Trigger injection on every interaction with the input.
+        // Idempotent, so multiple calls are safe.
+        $input.on("focus click input keyup", () => {
+            requestAnimationFrame(ensureButton);
+            setTimeout(ensureButton, 100);
+            setTimeout(ensureButton, 300);
+        });
+    }
+
     const start_date = page.add_field({
         label: 'Start Date',
         fieldtype: 'Date',
-        default: '2025-03-31'
+        default: '2024-03-31'
     });
 
     const end_date = page.add_field({
         label: 'End Date',
         fieldtype: 'Date',
-        default: '2026-03-31'
+        default: '2025-01-31'
     });
 
     // Apply month-end-only restriction
     restrictToMonthEnds(start_date);
     restrictToMonthEnds(end_date);
 
-    const fund_name = page.add_field({
-        fieldname: "fund_name",
-        label: "Fund Name",
+    const category = page.add_field({
+        fieldname: "category",
+        label: "Category",
         fieldtype: "MultiSelectList",
-        reqd: 1,
-        options: "fund name",
-        get_data: function(txt) {
-            return frappe.call({
-                method: "frappe.desk.search.search_link",
-                args: {
-                    doctype: "fund name",
-                    txt: txt,
-                    page_length: 20,
-                    filters: {},
-                    ignore_user_permissions: 0
-                }
-            }).then(r => r.message || []);
-        }
+        get_data: distinctFromTransactions("new_mis1"),
+    });
+
+    const entity = page.add_field({
+        fieldname: "entity",
+        label: "Entity",
+        fieldtype: "MultiSelectList",
+        get_data: distinctFromTransactions("entity"),
+    });
+
+    // Note: `type` is a reserved-ish word in JS — using `type_field` as the
+    // local variable name to avoid any shadowing surprises.
+    const type_field = page.add_field({
+        fieldname: "type",
+        label: "Type",
+        fieldtype: "MultiSelectList",
+        get_data: distinctFromTransactions("type"),
+    });
+
+    const new_mis = page.add_field({
+        fieldname: "new_mis",
+        label: "New MIS",
+        fieldtype: "MultiSelectList",
+        get_data: distinctFromTransactions("new_mis"),
     });
 
     const sub_cat = page.add_field({
         fieldname: "sub_cat",
         label: "Sub Category",
         fieldtype: "MultiSelectList",
-        options: "sub category",
-        get_data: function(txt) {
-            return frappe.call({
-                method: "frappe.desk.search.search_link",
-                args: {
-                    doctype: "sub category",
-                    txt: txt,
-                    page_length: 20
-                }
-            }).then(r => r.message || []);
-        }
+        get_data: distinctFromTransactions("sub_cat"),
     });
+
+    const fund_name = page.add_field({
+        fieldname: "fund_name",
+        label: "Fund Name",
+        fieldtype: "MultiSelectList",
+        get_data: distinctFromTransactions("fund_name"),
+    });
+
+    // Inject "Select All" button into every multiselect dropdown.
+    // Lets users bulk-add filtered matches (e.g., type "kotak" and
+    // select all 8 results in one click instead of clicking each).
+    [category, entity, type_field, new_mis, sub_cat, fund_name].forEach(addSelectAllButton);
 
     const refresh_btn = page.add_field({ fieldtype: 'Button' });
     refresh_btn.$input.addClass('btn-refresh').text('Apply');
@@ -1355,9 +2148,21 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
     page.main.append(`
         <div class="endow-wrap">
 
-            
+            <!-- Tab navigation: switches between Performance (existing
+                 endowment dashboard) and MIS Summary (5-panel report) -->
+            <div class="endow-tabs">
+                <button class="endow-tab active" data-view="performance">
+                    <span class="tab-icon">▣</span>
+                    <span class="tab-label">Performance</span>
+                </button>
+                <button class="endow-tab" data-view="mis">
+                    <span class="tab-icon">◉</span>
+                    <span class="tab-label">MIS Summary</span>
+                </button>
+            </div>
 
-            <div class="endow-content">
+            <!-- ============ PERFORMANCE VIEW (existing) ============ -->
+            <div class="endow-content" id="view-performance">
 
                 <div class="section-title">
                     <div class="lhs">Portfolio Overview</div>
@@ -1373,6 +2178,16 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
                 <div class="kpi-grid" id="kpi-grid"></div>
 
+            </div>
+
+            <!-- ============ MIS SUMMARY VIEW ============ -->
+            <div class="mis-wrap" id="view-mis" style="display: none;">
+                <div id="mis-content">
+                    <div class="state-overlay">
+                        <div class="spinner"></div>
+                        <div class="label">Loading portfolio data…</div>
+                    </div>
+                </div>
             </div>
 
             <div class="endow-statusbar">
@@ -1437,6 +2252,14 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         return '';
     }
 
+    // bps label: convert basis-points integer into a signed string
+    // "+115 bps" / "−93 bps" / "0 bps". Used in Portfolio Overview foot.
+    function bpsLabel(bps) {
+        const n = parseInt(bps || 0, 10);
+        const sign = n > 0 ? "+" : (n < 0 ? "−" : "");
+        return `${sign}${Math.abs(n)} bps`;
+    }
+
 
     // ============================================================
     //  MODAL
@@ -1489,6 +2312,71 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         return $el;
     }
 
+    // Headline row for Performance view — Total AUM + Annualized Return
+    // + Equity Return + LTD Return, each with vs Bench / alpha bps.
+    // `h` comes from MIS get_mis_summary().headline,
+    // `ac` from MIS get_mis_summary().asset_classes.
+    function renderHeadline(h, ac) {
+        const top = ac.rows.find(r => r.key === "EQUITY") || ac.rows[0];
+        const ltd = ac.rows.find(r => r.key === "LONG TERM DEBT");
+
+        return `
+            <div class="aum-card">
+                <div class="label">
+                    Total AUM
+                    <span class="badge">PRIMARY</span>
+                </div>
+                <div class="value">
+                    <span class="ccy">₹</span>${fmt(h.total_aum_cr)}
+                    <span class="unit">Cr</span>
+                </div>
+                <div class="meta">
+                    <span>Across ${h.asset_class_count} asset classes</span>
+                    <span class="delta ${h.annualized_pct >= 0 ? "pos" : "neg"}">${pct(h.annualized_pct)}% annualized</span>
+                    <span>Avg AUM ₹${fmt(h.total_avg_aum_cr)} Cr</span>
+                </div>
+            </div>
+
+            <div class="kpi-card-perf">
+                <div>
+                    <div class="label">Annualized Return</div>
+                    <div class="value ${h.annualized_pct >= 0 ? "pos" : "neg"}">${pct(h.annualized_pct)}<span class="unit">%</span></div>
+                </div>
+                <div class="foot">
+                    <span class="vs">vs Bench</span>
+                    <span>${pct(h.benchmark_pct)}%</span>
+                    <span class="alpha ${h.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(h.alpha_bps)}</span>
+                </div>
+            </div>
+
+            ${top ? `
+            <div class="kpi-card-perf">
+                <div>
+                    <div class="label">${top.name} Return</div>
+                    <div class="value ${top.annualized_pct >= 0 ? "pos" : "neg"}">${pct(top.annualized_pct)}<span class="unit">%</span></div>
+                </div>
+                <div class="foot">
+                    <span class="vs">vs ${top.benchmark_label}</span>
+                    <span>${pct(top.benchmark_pct)}%</span>
+                    <span class="alpha ${top.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(top.alpha_bps)}</span>
+                </div>
+            </div>` : ""}
+
+            ${ltd ? `
+            <div class="kpi-card-perf">
+                <div>
+                    <div class="label">${ltd.name} Return</div>
+                    <div class="value ${ltd.annualized_pct >= 0 ? "pos" : "neg"}">${pct(ltd.annualized_pct)}<span class="unit">%</span></div>
+                </div>
+                <div class="foot">
+                    <span class="vs">vs ${ltd.benchmark_label}</span>
+                    <span>${pct(ltd.benchmark_pct)}%</span>
+                    <span class="alpha ${ltd.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(ltd.alpha_bps)}</span>
+                </div>
+            </div>` : ""}
+        `;
+    }
+
     function makeSideCard({ label, value, unit, signed, foot, metric, metricLabel }) {
         const $el = $(`
             <div class="side-card">
@@ -1539,17 +2427,21 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
         headlineRow.append(`
             <div class="aum-card">
-                <div class="label">Closing Value · AUM</div>
+                <div class="label">Total AUM</div>
                 <div class="value"><span class="skel" style="min-width:220px;height:38px;">0</span></div>
                 <div class="meta"><span class="skel">loading</span></div>
             </div>
-            <div class="side-card">
-                <div class="label">Total Investment</div>
-                <div class="value"><span class="skel" style="min-width:140px;height:24px;">0</span></div>
+            <div class="kpi-card-perf">
+                <div class="label">Annualized Return</div>
+                <div class="value"><span class="skel" style="min-width:120px;height:24px;">0</span></div>
             </div>
-            <div class="side-card">
-                <div class="label">Total Return</div>
-                <div class="value"><span class="skel" style="min-width:140px;height:24px;">0</span></div>
+            <div class="kpi-card-perf">
+                <div class="label">Equity Return</div>
+                <div class="value"><span class="skel" style="min-width:120px;height:24px;">0</span></div>
+            </div>
+            <div class="kpi-card-perf">
+                <div class="label">Long Term Debt Return</div>
+                <div class="value"><span class="skel" style="min-width:120px;height:24px;">0</span></div>
             </div>
         `);
 
@@ -1575,47 +2467,55 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
         renderSkeletons();
 
-        frappe.call({
+        // Fire BOTH calls in parallel — totals for the KPI grid below,
+        // MIS summary for the headline (asset class returns, benchmarks,
+        // alphas). Two endpoints because they answer different questions:
+        //   - get_transaction_totals: per-filter aggregate (XIRR, PT, etc.)
+        //   - get_mis_summary: portfolio-level breakdown by asset class
+        const totalsCall = frappe.call({
             method: "endowments.endowments.report.transaction_report.transaction_report.get_transaction_totals",
             args: {
                 start_date: start_date.get_value(),
-                end_date: end_date.get_value(),
-                fund_name: fund_name.get_value(),
-                sub_cat: sub_cat.get_value()
-            },
-            callback: r => {
-                const t = r.message || {};
+                end_date:   end_date.get_value(),
+                category:   category.get_value(),
+                entity:     entity.get_value(),
+                type:       type_field.get_value(),
+                new_mis:    new_mis.get_value(),
+                sub_cat:    sub_cat.get_value(),
+                fund_name:  fund_name.get_value()
+            }
+        });
 
-                headlineRow.empty();
-                headlineRow.append(makeAumCard(t));
+        const misCall = frappe.call({
+            method: "endowments.endowments.report.transaction_report.mis_dashboard_data.get_mis_summary",
+            args: {
+                start_date: start_date.get_value(),
+                end_date:   end_date.get_value()
+            }
+        });
 
-                headlineRow.append(makeSideCard({
-                    label: 'Total Investment',
-                    value: fmt(t.total_investment),
-                    unit: 'Cr',
-                    foot: 'Capital deployed',
-                    metric: 'total_investment',
-                    metricLabel: 'Total Investment'
-                }));
+        // Render the headline as soon as MIS data lands — typically faster
+        // than waiting for both since totals can be cache-cold and slow.
+        misCall.then(misResp => {
+            const m = (misResp && misResp.message) || null;
+            if (!m || !m.headline || !m.asset_classes) return;
+            headlineRow.empty();
+            headlineRow.append(renderHeadline(m.headline, m.asset_classes));
+        }).catch(err => {
+            console.error("MIS headline fetch failed:", err);
+        });
 
-                headlineRow.append(makeSideCard({
-                    label: 'Total Return',
-                    value: fmt(t.total_return),
-                    unit: 'Cr',
-                    signed: signClass(t.total_return),
-                    foot: 'Realised + unrealised',
-                    metric: 'total',
-                    metricLabel: 'Total Return'
-                }));
+        // Totals continue to populate the KPI grid below the headline
+        totalsCall.then(r => {
+            const t = (r && r.message) || {};
+            kpiGrid.empty();
 
-                kpiGrid.empty();
+            const xirrInd = Math.min(Math.abs(parseFloat(t.xirr_percent || 0)) / 20, 1);
+            const ptInd = Math.min(Math.abs(parseFloat(t.pre_tax_return_pct || 0)) / 20, 1);
 
-                const xirrInd = Math.min(Math.abs(parseFloat(t.xirr_percent || 0)) / 20, 1);
-                const ptInd = Math.min(Math.abs(parseFloat(t.pre_tax_return_pct || 0)) / 20, 1);
-
-                kpiGrid.append(makeKpi({
-                    label: 'Average Investment',
-                    value: fmt(t.avg_investment),
+            kpiGrid.append(makeKpi({
+                label: 'Average Investment',
+                value: fmt(t.avg_investment),
                     unit: 'Cr',
                     currency: true,
                     metric: 'avg',
@@ -1693,7 +2593,8 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 const now = new Date().toLocaleTimeString('en-IN');
                 page.main.find('#meta-sync').text(now);
                 page.main.find('#status-time').text(now);
-            }
+        }).catch(err => {
+            console.error("Totals fetch failed:", err);
         });
     }
 
@@ -1717,10 +2618,14 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             method: "endowments.endowments.report.transaction_report.transaction_report.get_closing_rows",
             args: {
                 start_date: start_date.get_value(),
-                end_date: end_date.get_value(),
-                fund_name: fund_name.get_value(),
-                sub_cat: sub_cat.get_value(),
-                metric: metric
+                end_date:   end_date.get_value(),
+                category:   category.get_value(),
+                entity:     entity.get_value(),
+                type:       type_field.get_value(),
+                new_mis:    new_mis.get_value(),
+                sub_cat:    sub_cat.get_value(),
+                fund_name:  fund_name.get_value(),
+                metric:     metric
             },
             callback: r => {
                 const body = document.getElementById("endow-modal").querySelector('.endow-modal-body');
@@ -1752,6 +2657,132 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
     //  TABLE
     // ============================================================
     let currentDt = null;
+    let currentRows = [];           // last-rendered drilldown rows (for export)
+    let currentMetricLabel = "";    // label of the metric being drilled (for export filename)
+
+
+    // ============================================================
+    //  EXPORT (lazy-loaded SheetJS for xlsx)
+    // ============================================================
+    function loadSheetJs() {
+        return new Promise((resolve, reject) => {
+            if (typeof XLSX !== "undefined") return resolve(XLSX);
+            const s = document.createElement("script");
+            s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+            s.onload = () => resolve(window.XLSX);
+            s.onerror = () => reject(new Error("Failed to load SheetJS"));
+            document.head.appendChild(s);
+        });
+    }
+
+    // Format the rows in the same shape the user sees on screen — one
+    // row per drilldown entry, columns matching the DataTable headers,
+    // with the TOTAL row at the bottom flagged via a label prefix.
+    function buildExportRows() {
+        if (!currentRows || !currentRows.length) return [];
+
+        return currentRows.map(r => {
+            const isTotal = !!r._is_total;
+            const fundLabel = isTotal
+                ? "TOTAL"
+                : (r.fund_name || "");
+
+            return {
+                "Fund / Sub-Category":  fundLabel,
+                "Entity":               r.entity || "",
+                "Closing":              num(r.closing_value),
+                "Avg Investment":       num(r.avg_investment),
+                "XIRR %":               num(r.xirr_percent),
+                "Pre-Tax %":            num(r.pre_tax_return_pct),
+                "Date":                 r.transaction_date || "",
+                "Type":                 r.transaction_type || "",
+                "Quantity":             num(r.quantity_with_sign),
+                "Value (Signed)":       num(r.value_with_sign),
+            };
+        });
+
+        function num(v) {
+            // Return numbers (not strings) so Excel treats them as numeric
+            if (v === null || v === undefined || v === "") return null;
+            const parsed = parseFloat(v);
+            return isNaN(parsed) ? null : parsed;
+        }
+    }
+
+    function exportDrilldownToExcel() {
+        if (!currentRows || !currentRows.length) {
+            frappe.show_alert({
+                message: __("Nothing to export — open a drilldown first."),
+                indicator: "orange"
+            });
+            return;
+        }
+
+        loadSheetJs().then(XLSX => {
+            const exportRows = buildExportRows();
+            if (!exportRows.length) return;
+
+            // Build worksheet from JSON, then a workbook, then download
+            const ws = XLSX.utils.json_to_sheet(exportRows, {
+                header: [
+                    "Fund / Sub-Category", "Entity",
+                    "Closing", "Avg Investment",
+                    "XIRR %", "Pre-Tax %",
+                    "Date", "Type",
+                    "Quantity", "Value (Signed)"
+                ]
+            });
+
+            // Reasonable column widths so the file opens looking decent
+            ws['!cols'] = [
+                { wch: 30 },  // Fund / Sub-Category
+                { wch: 10 },  // Entity
+                { wch: 14 },  // Closing
+                { wch: 14 },  // Avg Investment
+                { wch: 8 },  // XIRR %
+                { wch: 8 },  // Pre-Tax %
+                { wch: 10 },  // Date
+                { wch: 10 },  // Type
+                { wch: 10 },  // Quantity
+                { wch: 14 },  // Value (Signed)
+            ];
+
+            const wb = XLSX.utils.book_new();
+            const sheetName = (currentMetricLabel || "Drilldown")
+                .replace(/[\\/?*\[\]:]/g, " ")     // Excel sheet-name forbidden chars
+                .substring(0, 31);                  // Excel max 31 chars
+            XLSX.utils.book_append_sheet(wb, ws, sheetName || "Drilldown");
+
+            // Build the filename: metric + date stamp
+            const ymd = new Date().toISOString().slice(0, 10);
+            const safeLabel = (currentMetricLabel || "drilldown")
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "_")
+                .replace(/^_+|_+$/g, "");
+            const fileName = `endowment_${safeLabel}_${ymd}.xlsx`;
+
+            XLSX.writeFile(wb, fileName);
+
+            frappe.show_alert({
+                message: __(`Exported ${exportRows.length} rows to ${fileName}`),
+                indicator: "green"
+            });
+        }).catch(err => {
+            console.error("Export failed:", err);
+            frappe.show_alert({
+                message: __("Export failed — see console for details."),
+                indicator: "red"
+            });
+        });
+    }
+
+    // Wire the Export button (delegated so it works even after modal
+    // re-renders the body)
+    $(document).on("click", "#exportBtn", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        exportDrilldownToExcel();
+    });
 
     function computeTableHeight() {
         const body = document.querySelector('#endow-modal .endow-modal-body');
@@ -1765,39 +2796,40 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             {
                 name: "Fund / Sub-Category",
                 id: "fund_name",
-                width: 320,
+                width: 250,
                 format: (value, row) => {
                     const r = rows[row.rowIndex];
+                    if (r?._is_total)   return `<span class="dt-grand-total">Σ ${value}</span>`;
                     if (r?.indent === 0) return `<span class="dt-group-l1">${value}</span>`;
                     if (r?.indent === 1) return `<span class="dt-group-l2">${value}</span>`;
                     return value || "";
                 }
             },
-            { name: "Entity",         id: "entity",                width: 130 },
+            { name: "Entity",         id: "entity",                width: 50 },
             {
-                name: "Closing",      id: "closing_value",         width: 200, align: "right",
+                name: "Closing",      id: "closing_value",         width: 180, align: "right",
                 format: v => v ? `₹ ${formatNumber(v)}` : ""
             },
             {
-                name: "Avg Investment", id: "avg_investment",      width: 200, align: "right",
+                name: "Avg Investment", id: "avg_investment",      width: 180, align: "right",
                 format: v => v ? `₹ ${formatNumber(v)}` : ""
             },
             {
-                name: "XIRR %",       id: "xirr_percent",          width: 110, align: "right",
+                name: "XIRR %",       id: "xirr_percent",          width: 80, align: "right",
                 format: v => v ? `${parseFloat(v).toFixed(2)} %` : ""
             },
             {
-                name: "Pre-Tax %",    id: "pre_tax_return_pct",    width: 130, align: "right",
+                name: "Pre-Tax %",    id: "pre_tax_return_pct",    width: 80, align: "right",
                 format: v => v ? `${parseFloat(v).toFixed(2)} %` : ""
             },
-            { name: "Date",           id: "transaction_date",      width: 120 },
-            { name: "Type",           id: "transaction_type",      width: 130 },
+            { name: "Date",           id: "transaction_date",      width: 100 },
+            { name: "Type",           id: "transaction_type",      width: 100 },
             {
-                name: "Quantity",     id: "quantity_with_sign",    width: 140, align: "right",
+                name: "Quantity",     id: "quantity_with_sign",    width: 150, align: "right",
                 format: v => v ? formatNumber(v) : ""
             },
             {
-                name: "Value (Signed)", id: "value_with_sign",     width: 200, align: "right",
+                name: "Value (Signed)", id: "value_with_sign",     width: 180, align: "right",
                 format: v => v ? `₹ ${formatNumber(v)}` : ""
             }
         ];
@@ -1816,11 +2848,38 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         });
 
         currentDt = dt;
+        currentRows = rows;
+        currentMetricLabel = page.main.find('#modal-title').text() || "Drilldown";
 
         setTimeout(() => {
             dt.rowmanager.collapseAllNodes();
             try { dt.style.setBodyStyle(); } catch (e) { /* noop */ }
-        }, 100);
+
+            // Highlight the TOTAL row. We can't rely on positional index
+            // anymore because collapseAllNodes() hides child rows, so the
+            // visible .dt-row elements no longer line up 1:1 with `rows`.
+            // Instead, find the row in the DOM whose source data has
+            // _is_total === 1.
+            const totalIdx = rows.findIndex(r => r && r._is_total);
+            if (totalIdx >= 0) {
+                // DataTable adds data-row-index attribute matching the
+                // index in the source data array.
+                const $totalRow = $(`#dt .dt-row[data-row-index='${totalIdx}']`);
+                if ($totalRow.length) {
+                    $totalRow.addClass("endow-total-row");
+                } else {
+                    // Fallback: scan all rendered rows and look for
+                    // "Grand Total" text in the fund column. This handles
+                    // any DataTable version that uses different attrs.
+                    $("#dt .dt-row").each(function () {
+                        const txt = $(this).find(".dt-cell").first().text().trim();
+                        if (txt === "Grand Total" || txt === "TOTAL") {
+                            $(this).addClass("endow-total-row");
+                        }
+                    });
+                }
+            }
+        }, 150);
 
         $("#searchBox").off("input").on("input", function() {
             const val = $(this).val();
@@ -1843,7 +2902,544 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
 
     // ============================================================
-    //  INIT
+    //  MIS VIEW  ·  Five-panel summary (Asset Class, Market Cap,
+    //  Equity Instruments, Fixed Income, Credit Rating)
+    //  Lazy-loaded on first tab switch.
+    // ============================================================
+    const MIS_API_METHOD = "endowments.endowments.report.transaction_report.mis_dashboard_data.get_mis_summary";
+
+    let misLoaded = false;       // becomes true after first successful fetch
+    let misLastDates = null;     // tracks date-range to know when to refetch
+
+    const MIS_PALETTE = {
+        equity: "#2563eb",
+        ltd:    "#0891b2",
+        std:    "#15803d",
+        aif:    "#b45309",
+        pe:     "#7c3aed",
+        AAA: "#15803d",
+        "AA+": "#0891b2",
+        AA: "#b45309",
+        "A+": "#dc2626",
+        A: "#dc2626",
+        BBB: "#7c2d12",
+        Other: "#64748b",
+    };
+
+    function misFmt(v, decimals = 2) {
+        const n = parseFloat(v || 0);
+        return n.toLocaleString("en-IN", {
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals
+        });
+    }
+    function misPct(v, decimals = 2) {
+        return parseFloat(v || 0).toFixed(decimals);
+    }
+    function misBpsLabel(bps) {
+        const sign = bps > 0 ? "+" : (bps < 0 ? "−" : "");
+        return `${sign}${Math.abs(bps)} bps`;
+    }
+    function misBpsClass(bps) {
+        if (bps > 0) return "beat";
+        if (bps < 0) return "miss";
+        return "flat";
+    }
+    function misReturnClass(v) {
+        const n = parseFloat(v || 0);
+        if (n > 0) return "ret-pos";
+        if (n < 0) return "ret-neg";
+        return "";
+    }
+    function misAssetSwatch(key) {
+        if (key === "EQUITY") return MIS_PALETTE.equity;
+        if (key === "LONG TERM DEBT") return MIS_PALETTE.ltd;
+        if (key === "SHORT TERM DEBT") return MIS_PALETTE.std;
+        return "#64748b";
+    }
+
+    // ----- Chart.js lazy loader (reused by MIS donuts) -----
+    function loadChartJs() {
+        return new Promise((resolve, reject) => {
+            if (typeof Chart !== "undefined") return resolve();
+            const s = document.createElement("script");
+            s.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js";
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error("Chart.js failed to load"));
+            document.head.appendChild(s);
+        });
+    }
+
+    // ----- MIS render fragments -----
+    //
+    // The MIS Summary view follows the foundation's standard 4-panel
+    // layout (per stakeholder wireframe):
+    //
+    //   ┌──────────────────────┬──────────────────────┐
+    //   │  Portfolio Mix       │  Entity Mix          │
+    //   │  (Closing AUM / %)   │  (Closing AUM / %)   │
+    //   ├──────────────────────┼──────────────────────┤
+    //   │  Equity Exposure     │  Non-Equity Exposure │
+    //   │  & Return Profile    │  & Return Profile    │
+    //   └──────────────────────┴──────────────────────┘
+    //
+    // Each panel is a self-contained card so they can stack vertically
+    // on smaller screens.
+
+    // Panel 1: Portfolio Mix — Equity / Long Term Debt / Short Term Debt
+    function misRenderPortfolioMix(ac) {
+        // Combined view:
+        //   1. Horizontal bars at the top — fast visual read of the mix
+        //   2. Detail table below — AUM / % / Return / Benchmark per row
+        // Card uses card-body for the bars (with padding) plus a borderless
+        // table beneath, so the two sections feel like one unit.
+
+        const bars = ac.rows.map(r => `
+            <div class="alloc-row">
+                <div class="name">
+                    <span class="swatch" style="background:${misAssetSwatch(r.key)}"></span>
+                    ${r.name}
+                </div>
+                <div class="bar"><div class="fill" style="width:${r.pct}%; background:${misAssetSwatch(r.key)}">${misPct(r.pct)}%</div></div>
+                <div class="vals">
+                    <span class="aum">₹${misFmt(r.aum_cr)} Cr</span>
+                    <span class="pct">${misPct(r.pct)}%</span>
+                </div>
+            </div>
+        `).join("");
+
+        const detailRows = ac.rows.map(r => `
+            <tr>
+                <td class="cat">
+                    <span class="swatch" style="background:${misAssetSwatch(r.key)}"></span>
+                    ${r.name}
+                </td>
+                <td class="num">${misFmt(r.aum_cr)}</td>
+                <td class="num">${misPct(r.pct)}%</td>
+                <td class="num">
+                    <span class="${misReturnClass(r.annualized_pct)}">${misPct(r.annualized_pct)}%</span>
+                </td>
+                <td class="num">
+                    <span title="${r.benchmark_label || 'Benchmark'}">${misPct(r.benchmark_pct)}%</span>
+                </td>
+                <td class="num">
+                    <span class="bench-pill ${misBpsClass(r.alpha_bps)}">${misBpsLabel(r.alpha_bps)}</span>
+                </td>
+            </tr>
+        `).join("");
+
+        return `
+            <div class="card">
+                <div class="card-head">
+                    <div class="title">Portfolio Mix</div>
+                    <div class="sub">Closing AUM / (%)</div>
+                </div>
+                <div class="card-body">
+                    <div class="alloc-bar-wrap">${bars}</div>
+                </div>
+                <table class="tbl tbl-embedded">
+                    <thead>
+                        <tr>
+                            <th>Asset Class</th>
+                            <th class="num">AUM (₹ Cr)</th>
+                            <th class="num">% of AUM</th>
+                            <th class="num">Return %</th>
+                            <th class="num">Benchmark %</th>
+                            <th class="num">Alpha</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${detailRows}
+                        <tr class="total">
+                            <td>Total Portfolio</td>
+                            <td class="num">${misFmt(ac.total.aum_cr)}</td>
+                            <td class="num">100.00%</td>
+                            <td class="num">${misPct(ac.total.annualized_pct)}%</td>
+                            <td class="num">${misPct(ac.total.benchmark_pct)}%</td>
+                            <td class="num">
+                                <span class="bench-pill ${misBpsClass(ac.total.alpha_bps)}">${misBpsLabel(ac.total.alpha_bps)}</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    // Panel 2: Entity Mix — closing AUM and % per entity (APT, IIIT, etc.)
+    function misRenderEntityMix(em) {
+        if (!em || !em.rows || !em.rows.length) {
+            return `
+                <div class="card">
+                    <div class="card-head">
+                        <div class="title">Entity Mix</div>
+                        <div class="sub">Closing AUM / (%)</div>
+                    </div>
+                    <div class="card-body">
+                        <div style="color:var(--fg-2); font-size:12px; padding:20px; text-align:center;">
+                            No entity data available.
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Generate a stable, distinct color per entity (deterministic
+        // hash so re-renders keep the same color for the same entity)
+        const entityColor = (name) => {
+            let hash = 0;
+            for (let i = 0; i < name.length; i++) {
+                hash = ((hash << 5) - hash) + name.charCodeAt(i);
+                hash |= 0;
+            }
+            const palette = [
+                "#2563eb", "#0891b2", "#15803d", "#b45309",
+                "#7c3aed", "#db2777", "#0d9488", "#ca8a04"
+            ];
+            return palette[Math.abs(hash) % palette.length];
+        };
+
+        const bars = em.rows.map(r => {
+            const color = entityColor(r.name);
+            return `
+                <div class="alloc-row">
+                    <div class="name">
+                        <span class="swatch" style="background:${color}"></span>
+                        ${r.name}
+                    </div>
+                    <div class="bar"><div class="fill" style="width:${r.pct}%; background:${color}">${misPct(r.pct)}%</div></div>
+                    <div class="vals">
+                        <span class="aum">₹${misFmt(r.aum_cr)} Cr</span>
+                        <span class="pct">${misPct(r.pct)}%</span>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        return `
+            <div class="card">
+                <div class="card-head">
+                    <div class="title">Entity Mix</div>
+                    <div class="sub">Closing AUM / (%)</div>
+                </div>
+                <div class="card-body">
+                    <div class="alloc-bar-wrap">${bars}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    // Panel 3: Equity Exposure & Return Profile
+    // Direct / MF / ETF / AIF / Listed Total / PE / Equity Total
+    function misRenderEquityExposure(eq) {
+        const detailRows = eq.rows.map(r => `
+            <tr>
+                <td class="cat"><span class="swatch" style="background:${r.swatch}"></span>${r.name}</td>
+                <td class="num">${misFmt(r.aum_cr)}</td>
+                <td class="num">${misPct(r.pct)}%</td>
+                <td class="num"><span class="${misReturnClass(r.ret_pct)}">${misPct(r.ret_pct)}%</span></td>
+            </tr>
+        `).join("");
+
+        return `
+            <div class="card table-card">
+                <div class="card-head">
+                    <div class="title">Equity Exposure &amp; Return Profile</div>
+                    <div class="sub">By instrument · (%)</div>
+                </div>
+                <table class="tbl">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th class="num">AUM (₹ Cr)</th>
+                            <th class="num">% of Equity</th>
+                            <th class="num">Return %</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${detailRows}
+                        <tr class="subtotal">
+                            <td>Listed Total</td>
+                            <td class="num">${misFmt(eq.listed_subtotal.aum_cr)}</td>
+                            <td class="num">${misPct(eq.listed_subtotal.pct)}%</td>
+                            <td class="num"><span class="${misReturnClass(eq.listed_subtotal.ret_pct)}">${misPct(eq.listed_subtotal.ret_pct)}%</span></td>
+                        </tr>
+                        <tr class="total">
+                            <td>Equity Total</td>
+                            <td class="num">${misFmt(eq.total.aum_cr)}</td>
+                            <td class="num">100.00%</td>
+                            <td class="num">${misPct(eq.total.ret_pct)}%</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    // Panel 4: Non-Equity Exposure & Return Profile
+    // Short-term MF / CP / (A subtotal) / Long-term varieties /
+    // (B Total Direct) / AIF (C) / (D = B+C) / (E = A+D Total Fixed Income)
+    function misRenderNonEquityExposure(fi) {
+        const rows = fi.rows.map(r => {
+            const cls = r.level === 1 ? "subtotal" : "";
+            return `
+                <tr class="${cls}">
+                    <td>${r.name}</td>
+                    <td class="num">${misFmt(r.aum_cr)}</td>
+                    <td class="num">${misPct(r.pct)}%</td>
+                    <td class="num"><span class="${misReturnClass(r.ret_pct)}">${misPct(r.ret_pct)}%</span></td>
+                </tr>
+            `;
+        }).join("");
+
+        return `
+            <div class="card table-card">
+                <div class="card-head">
+                    <div class="title">Non-Equity Exposure &amp; Return Profile</div>
+                    <div class="sub">Fixed income · (%)</div>
+                </div>
+                <table class="tbl">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th class="num">AUM (₹ Cr)</th>
+                            <th class="num">% of FI</th>
+                            <th class="num">Return %</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rows}
+                        <tr class="total">
+                            <td>${fi.total.name}</td>
+                            <td class="num">${misFmt(fi.total.aum_cr)}</td>
+                            <td class="num">100.00%</td>
+                            <td class="num">${misPct(fi.total.ret_pct)}%</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+
+    // ----- Donut chart renderer -----
+    function misRenderDonut(canvasId, items, legendId) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || typeof Chart === "undefined") return;
+
+        // Destroy any prior chart on this canvas (re-render case)
+        const existing = Chart.getChart(canvas);
+        if (existing) existing.destroy();
+
+        new Chart(canvas, {
+            type: "doughnut",
+            data: {
+                labels: items.map(d => d.name),
+                datasets: [{
+                    data: items.map(d => d.value),
+                    backgroundColor: items.map(d => d.color)
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                cutout: "70%",
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: "#0f172a",
+                        titleFont: { family: "IBM Plex Mono", size: 11, weight: "600" },
+                        bodyFont:  { family: "IBM Plex Mono", size: 11 },
+                        titleColor: "#e6ebf2",
+                        bodyColor:  "#a4adbd",
+                        padding: 10,
+                        cornerRadius: 4,
+                        displayColors: true,
+                        boxWidth: 8,
+                        boxHeight: 8,
+                        callbacks: {
+                            label: function(ctx) {
+                                const v = ctx.parsed;
+                                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                const p = ((v / total) * 100).toFixed(2);
+                                return `  ₹${v.toLocaleString("en-IN", {maximumFractionDigits:2})} Cr · ${p}%`;
+                            }
+                        }
+                    }
+                },
+                elements: { arc: { borderWidth: 2, borderColor: "#ffffff" } },
+                animation: { duration: 700, easing: "easeOutCubic" }
+            }
+        });
+
+        const total = items.reduce((a, d) => a + d.value, 0);
+        const legend = document.getElementById(legendId);
+        if (legend) {
+            legend.innerHTML = items.map(d => `
+                <div class="legend-item">
+                    <span class="swatch" style="background:${d.color}"></span>
+                    <span class="lbl">${d.name}</span>
+                    <span class="num">₹${d.value.toLocaleString("en-IN", {maximumFractionDigits:2})} <small>${((d.value / total) * 100).toFixed(2)}%</small></span>
+                </div>
+            `).join("");
+        }
+    }
+
+    // ----- Main MIS render -----
+    function misRender(data) {
+        // Header strip — date range and total AUM at the top of the view
+        const m = data.meta;
+        const h = data.headline;
+
+        const headerHtml = `
+            <div class="mis-header-strip">
+                <div class="mis-header-left">
+                    <div class="mis-header-title">Endowment Portfolio · MIS Summary</div>
+                    <div class="mis-header-sub">${m.start_date} → ${m.end_date}</div>
+                </div>
+                <div class="mis-header-right">
+                    <div class="mis-aum-label">Total AUM</div>
+                    <div class="mis-aum-value">
+                        <span class="ccy">₹</span>${misFmt(h.total_aum_cr)}
+                        <span class="unit">Cr</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // 2x2 grid: top row = mix panels, bottom row = exposure tables
+        const html = [
+            headerHtml,
+            `<div class="mis-grid-row">
+                ${misRenderPortfolioMix(data.asset_classes)}
+                ${misRenderEntityMix(data.entity_mix)}
+             </div>`,
+            `<div class="mis-grid-row">
+                ${misRenderEquityExposure(data.equity_instrument)}
+                ${misRenderNonEquityExposure(data.fixed_income)}
+             </div>`,
+        ].join("");
+
+        page.main.find("#mis-content").html(html);
+    }
+
+    function misRenderError(err) {
+        const msg = (err && err.message) || "Unknown error";
+        page.main.find("#mis-content").html(`
+            <div class="state-overlay error">
+                <div class="glyph">⚠</div>
+                <div class="label">Failed to load MIS data</div>
+                <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#64748b;max-width:600px;text-align:center;">
+                    ${frappe.utils.escape_html(msg)}
+                </div>
+            </div>
+        `);
+    }
+
+    function misRenderLoading() {
+        page.main.find("#mis-content").html(`
+            <div class="state-overlay">
+                <div class="spinner"></div>
+                <div class="label">Loading portfolio data…</div>
+            </div>
+        `);
+    }
+
+    function misFetch() {
+        const startVal = start_date.get_value();
+        const endVal = end_date.get_value();
+
+        if (!startVal || !endVal) {
+            frappe.show_alert({
+                message: __("Please pick both Start Date and End Date"),
+                indicator: "orange"
+            });
+            return;
+        }
+
+        misRenderLoading();
+
+        frappe.call({
+            method: MIS_API_METHOD,
+            args: {
+                start_date: startVal,
+                end_date: endVal,
+            },
+            callback: function(r) {
+                if (r && r.message) {
+                    try {
+                        misRender(r.message);
+                        misLoaded = true;
+                        misLastDates = `${startVal}|${endVal}`;
+                    } catch (err) {
+                        console.error("MIS Dashboard render error:", err);
+                        misRenderError(err);
+                    }
+                } else {
+                    misRenderError(new Error("Empty response from server"));
+                }
+            },
+            error: function(err) {
+                console.error("MIS Dashboard API error:", err);
+                misRenderError(err);
+            }
+        });
+    }
+
+
+    // ============================================================
+    //  TAB SWITCHER
+    //  Two views: Performance (default) and MIS Summary.
+    //  Switching to MIS lazy-loads the data on first activation,
+    //  and refetches automatically when the date range has changed.
+    // ============================================================
+    function activateView(view) {
+        // Toggle tab visual state
+        page.main.find(".endow-tab").removeClass("active");
+        page.main.find(`.endow-tab[data-view='${view}']`).addClass("active");
+
+        // Toggle view containers
+        if (view === "mis") {
+            page.main.find("#view-performance").hide();
+            page.main.find("#view-mis").show();
+
+            // Fetch on first activation, or when dates have changed since
+            // the last fetch. Skip if dates are unchanged (cached view).
+            const startVal = start_date.get_value();
+            const endVal = end_date.get_value();
+            const currentDates = `${startVal}|${endVal}`;
+            if (!misLoaded || misLastDates !== currentDates) {
+                misFetch();
+            }
+        } else {
+            page.main.find("#view-mis").hide();
+            page.main.find("#view-performance").show();
+        }
+    }
+
+    // Wire the tab buttons
+    page.main.on("click", ".endow-tab", function () {
+        const view = $(this).data("view");
+        activateView(view);
+    });
+
+    // When user clicks Apply on the date range, refresh MIS too if it's
+    // the active view (so dates stay in sync between the two views).
+    // The existing refresh_btn handler runs refreshCards() for Performance;
+    // we piggyback to also refresh MIS when active.
+    const _origRefreshHandler = refresh_btn.$input.off("click").on("click", function () {
+        const activeView = page.main.find(".endow-tab.active").data("view");
+        if (activeView === "mis") {
+            misFetch();
+        } else {
+            refreshCards();
+        }
+    });
+
+
+
+    // ============================================================
+    //  INIT  ·  Performance view loads first; MIS lazy-loads on tab switch
     // ============================================================
     refreshCards();
 
