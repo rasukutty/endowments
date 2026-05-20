@@ -221,3 +221,15 @@ def link_files_to_documents():
             updated += 1
     frappe.db.commit()
     return {'updated': updated, 'total_docs': len(docs), 'total_files': len(files)}
+
+
+@frappe.whitelist()
+def check_duplicate_filenames(filenames):
+    import json
+    if isinstance(filenames, str):
+        filenames = json.loads(filenames)
+    existing = frappe.get_all('Fund Document',
+        filters={'original_filename': ['in', filenames]},
+        pluck='original_filename'
+    )
+    return existing
