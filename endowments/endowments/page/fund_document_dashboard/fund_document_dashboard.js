@@ -112,7 +112,7 @@ page.main.html(`
   <div class="fdd-filters">
     <div class="fdd-filter-group">
       <label>Fund Name</label>
-      <input type="text" id="f-fund" placeholder="Search fund...">
+      <select id="f-fund"><option value="">All Funds</option></select>
     </div>
     <div class="fdd-filter-group">
       <label>Financial Year</label>
@@ -223,6 +223,18 @@ function loadFilterOptions() {
         });
 }
 
+function loadFundOptions(rows) {
+    const funds = [...new Set(rows.map(r => r.fund_name).filter(Boolean))].sort();
+    const sel = document.getElementById('f-fund');
+    sel.innerHTML = '<option value="">All Funds</option>';
+    funds.forEach(f => {
+        const opt = document.createElement('option');
+        opt.value = f;
+        opt.textContent = f;
+        sel.appendChild(opt);
+    });
+}
+
 function loadFYOptions(rows) {
     const fys = [...new Set(rows.map(r => r.financial_year).filter(Boolean))].sort().reverse();
     const sel = document.getElementById('f-fy');
@@ -253,6 +265,7 @@ function fetchDocuments() {
         },
         callback: r => {
             allRows = r.message || [];
+            loadFundOptions(allRows);
             loadFYOptions(allRows);
             applyFilters();
         }
@@ -261,7 +274,7 @@ function fetchDocuments() {
 
 // ── FILTER & RENDER ──────────────────────────────────────────────────────────
 function applyFilters() {
-    const fund = document.getElementById('f-fund').value.toLowerCase().trim();
+    const fund = document.getElementById('f-fund').value.trim();
     const fy   = document.getElementById('f-fy').value;
     const qtr  = document.getElementById('f-qtr').value;
     const mon  = document.getElementById('f-month').value;
@@ -269,7 +282,7 @@ function applyFilters() {
     const search = document.getElementById('fdd-search').value.toLowerCase().trim();
 
     filteredRows = allRows.filter(r => {
-        if (fund && !(r.fund_name || '').toLowerCase().includes(fund)) return false;
+        if (fund && r.fund_name !== fund) return false;
         if (fy   && r.financial_year !== fy) return false;
         if (qtr  && r.quarter !== qtr) return false;
         if (mon  && r.month !== mon) return false;
