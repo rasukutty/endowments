@@ -243,4 +243,4 @@ app_license = "mit"
 # }
 
 
-fixtures = ["Workspace Sidebar"]
+fixtures = ["Workspace Sidebar", "Workspace"]
