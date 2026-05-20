@@ -200,3 +200,24 @@ def get_categories():
         fields=['category_code', 'category_name'],
         order_by='category_code asc'
     )
+
+
+@frappe.whitelist()
+def link_files_to_documents():
+    files = frappe.get_all('File',
+        fields=['name', 'file_url', 'file_name'],
+        filters={'file_url': ['like', '/private/files/%']}
+    )
+    file_map = {f['file_name']: f['file_url'] for f in files}
+    docs = frappe.get_all('Fund Document',
+        filters={'file': ''},
+        fields=['name', 'original_filename']
+    )
+    updated = 0
+    for doc in docs:
+        url = file_map.get(doc['original_filename'])
+        if url:
+            frappe.db.set_value('Fund Document', doc['name'], 'file', url)
+            updated += 1
+    frappe.db.commit()
+    return {'updated': updated, 'total_docs': len(docs), 'total_files': len(files)}
