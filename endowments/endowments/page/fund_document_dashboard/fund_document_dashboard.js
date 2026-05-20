@@ -248,7 +248,7 @@ function fetchDocuments() {
             doctype: 'Fund Document',
             fields: ['name', 'fund_name', 'financial_year', 'month', 'calendar_year',
                      'quarter', 'category', 'file', 'original_filename', 'file_extension', 'parseable'],
-            limit: 2000,
+            limit_page_length: 0,
             order_by: 'financial_year desc, fund_name asc'
         },
         callback: r => {
