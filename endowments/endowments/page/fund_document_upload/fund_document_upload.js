@@ -383,7 +383,7 @@ $('#btn-import').on('click', async () => {
             const fd = new FormData();
             fd.append('file', file, file.name);
             fd.append('is_private', '1');
-            fd.append('doctype', 'Fund Document');
+            
 
             const resp = await fetch('/api/method/upload_file', {
                 method: 'POST',
@@ -391,7 +391,7 @@ $('#btn-import').on('click', async () => {
                 body: fd
             });
             const result = await resp.json();
-            const fileUrl = result.message?.file_url || '';
+            console.log("Upload response:", JSON.stringify(result)); const fileUrl = result.message?.file_url || result.message?.file_name || "";
 
             records.push({ ...meta, file_url: fileUrl });
         } catch(e) {
