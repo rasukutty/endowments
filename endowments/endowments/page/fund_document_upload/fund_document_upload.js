@@ -238,7 +238,7 @@ function reset() {
 }
 
 // ── FILE SELECTION ───────────────────────────────────────────────────────────
-$('#fdu-dropzone').on('click', () => $('#fdu-file-input').click());
+$('#fdu-dropzone').on('click', function(e) { if (e.target.id !== 'fdu-file-input') document.getElementById('fdu-file-input').click(); });
 
 $('#fdu-file-input').on('change', function() {
     selectedFiles = Array.from(this.files);
