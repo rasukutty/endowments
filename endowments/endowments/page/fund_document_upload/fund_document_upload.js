@@ -263,8 +263,9 @@ $('#btn-save-cats').on('click', () => {
 function showPreview() {
     // Summary bar
     $('#fdu-summary-bar').html(`
-        <div class="fdu-stat ok"><strong>${validFiles.length}</strong>Ready to import</div>
-        <div class="fdu-stat bad"><strong>${invalidFiles.length}</strong>Rejected</div>
+        <div class="fdu-stat ok"><strong>${validFiles.length}</strong>Fully parsed</div>
+        <div class="fdu-stat bad"><strong>${invalidFiles.filter(f=>!f.reasons.includes('Duplicate')).length}</strong>Missing fields (will import)</div>
+        <div class="fdu-stat warn"><strong>${invalidFiles.filter(f=>f.reasons.includes('Duplicate')).length}</strong>Duplicates (skipped)</div>
         <div class="fdu-stat"><strong>${selectedFiles.length}</strong>Total selected</div>
     `);
 
@@ -286,7 +287,7 @@ function showPreview() {
 
     // Invalid table
     if (invalidFiles.length) {
-        $('#invalid-title').text(`❌ ${invalidFiles.length} files rejected`);
+        $('#invalid-title').text(`⚠ ${invalidFiles.filter(f=>!f.reasons.includes('Duplicate')).length} files with missing fields (will still import) + ${invalidFiles.filter(f=>f.reasons.includes('Duplicate')).length} duplicates (skipped)`);
         const itbody = $('#fdu-invalid-tbody');
         itbody.empty();
         invalidFiles.forEach(f => {
