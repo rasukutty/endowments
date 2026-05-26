@@ -231,11 +231,11 @@ def delete_fund_document(name):
 @frappe.whitelist()
 def rename_fund_document_file(name):
     """Rename the physical file to match current metadata fields."""
-    doc = frappe.get_doc('Fund Document', name)
-
+    frappe.db.commit()
+    frappe.clear_document_cache("Fund Document", name)
+    doc = frappe.get_doc("Fund Document", name)
     if not doc.file or not doc.fund_name or not doc.financial_year or not doc.month:
-        return {'error': 'Missing required fields to rename'}
-
+        return {"error": f"Missing: file={doc.file} fund={doc.fund_name} fy={doc.financial_year} month={doc.month}"}
     # Build new filename
     quarter = doc.quarter or ''
     category = doc.category or ''
