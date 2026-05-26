@@ -514,18 +514,20 @@ function renderReviewTable() {
             });
 
             // Rename
-            tr.querySelector('.btn-rename-row').addEventListener('click', () => {
+            tr.querySelector('.btn-rename-row').addEventListener('click', (e) => {
                 // Save first then rename
+                const row = e.target.closest('tr');
                 const rec = {
                     name: d.name,
-                    fund_name: tr.querySelector('[name="fund_name"]').value,
-                    financial_year: tr.querySelector('[name="financial_year"]').value,
-                    month: tr.querySelector('[name="month"]').value,
-                    calendar_year: tr.querySelector('[name="calendar_year"]').value,
-                    quarter: tr.querySelector('[name="quarter"]').value,
-                    category: tr.querySelector('[name="category"]').value,
-                    notes: tr.querySelector('[name="notes"]').value,
+                    fund_name: row.querySelector('[name="fund_name"]').value,
+                    financial_year: row.querySelector('[name="financial_year"]').value,
+                    month: row.querySelector('[name="month"]').value,
+                    calendar_year: row.querySelector('[name="calendar_year"]').value,
+                    quarter: row.querySelector('[name="quarter"]').value,
+                    category: row.querySelector('[name="category"]').value,
+                    notes: row.querySelector('[name="notes"]').value,
                 };
+                console.log('Rename rec:', JSON.stringify(rec));
                 frappe.call({
                     method: 'endowments.endowments.page.fund_document_upload.fund_document_api.bulk_update_documents',
                     args: { records: JSON.stringify([rec]) },
