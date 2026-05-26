@@ -340,7 +340,7 @@ $('#btn-import').on('click', async () => {
                 });
                 const result = await resp.json();
                 const fileUrl = result.message?.file_url || result.message?.file_name || '';
-                records[globalIdx] = { ...item, file_url: fileUrl, file: undefined };
+                records[globalIdx] = { ...item, file_url: fileUrl, file: undefined, parseable: (item.reasons ? 0 : 1) };
             } catch(e) {
                 records[globalIdx] = { ...item, file_url: '', file: undefined };
             }
