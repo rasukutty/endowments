@@ -432,6 +432,11 @@ document.querySelectorAll('table.fdd-table thead th[data-col]').forEach(th => {
 
 // ── REVIEW TABLE ──────────────────────────────────────────────────────────────
 function renderReviewTable() {
+    if (!allRows.length) {
+        // Data not loaded yet, fetch first
+        fetchDocuments();
+        return;
+    }
     fetchCategories(() => {
         const docs = allRows.filter(r => !r.parseable);
         document.getElementById('fdd-review-title').textContent = `⚠ ${docs.length} Files Needing Review`;
@@ -464,7 +469,7 @@ function renderReviewTable() {
                 <td><select name="category">${buildCatOptions()}</select></td>
                 <td><input name="notes" value="${d.notes||''}" placeholder="Notes"></td>
                 <td style="white-space:nowrap">
-                    <button class="btn-rename-row" title="Save & rename file">↩ Rename</button>
+                    <button class="btn-rename-row" title="Save & rename file" onmousedown="document.activeElement.blur()">↩ Rename</button>
                     <button class="btn-delete-row" title="Delete record and file">🗑</button>
                 </td>`;
             tbody.appendChild(tr);

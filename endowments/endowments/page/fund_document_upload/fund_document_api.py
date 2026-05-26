@@ -61,9 +61,18 @@ def parse_filename(filename):
                 'original_filename': filename,
             }
 
+    # Best-effort: try to extract fund name and FY even if full parse fails
+    import re as _re
+    fund_name = ''
+    financial_year = ''
+    m = _re.match(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})', name)
+    if m:
+        fund_name = m.group(1).strip()
+        financial_year = m.group(2)
+
     return {
-        'fund_name': '',
-        'financial_year': '',
+        'fund_name': fund_name,
+        'financial_year': financial_year,
         'month': '',
         'calendar_year': 0,
         'quarter': '',
