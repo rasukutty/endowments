@@ -65,6 +65,10 @@ const page = frappe.ui.make_app_page({
     single_column: true
 });
 
+page.add_action_item('View Dashboard', () => {
+    frappe.set_route('fund-document-dashboard');
+});
+
 page.main.html(`
 <div class="fdu-wrap">
 
@@ -185,26 +189,39 @@ function parseAndValidate() {
             validFiles = [];
             invalidFiles = [];
 
-            results.forEach((parsed, i) => {
-                const file = selectedFiles[i];
-                const reasons = [];
-                if (!parsed.fund_name) reasons.push('Missing fund name');
-                if (!parsed.financial_year) reasons.push('Missing financial year');
-                if (!parsed.month) reasons.push('Missing month');
-                if (!parsed.category) reasons.push('Missing category');
+            // Check for duplicates already in DB
+            const filenames = results.map(r => r.original_filename);
+            frappe.call({
+                method: 'endowments.endowments.page.fund_document_upload.fund_document_api.check_duplicate_filenames',
+                args: { filenames: JSON.stringify(filenames) },
+                callback: dr => {
+                    const existingSet = new Set(dr.message || []);
 
-                if (reasons.length === 0) {
-                    validFiles.push({ ...parsed, file });
-                } else {
-                    invalidFiles.push({ ...parsed, file, reasons: reasons.join(', ') });
+                    results.forEach((parsed, i) => {
+                        const file = selectedFiles[i];
+                        const reasons = [];
+                        if (existingSet.has(parsed.original_filename)) reasons.push('Duplicate — already imported');
+                        else {
+                            if (!parsed.fund_name) reasons.push('Missing fund name');
+                            if (!parsed.financial_year) reasons.push('Missing financial year');
+                            if (!parsed.month) reasons.push('Missing month');
+                            if (!parsed.category) reasons.push('Missing category');
+                        }
+
+                        if (reasons.length === 0) {
+                            validFiles.push({ ...parsed, file });
+                        } else {
+                            invalidFiles.push({ ...parsed, file, reasons: reasons.join(', ') });
+                        }
+                    });
+
+                    if (categoriesFound.length) {
+                        showCategorySetup();
+                    } else {
+                        showPreview();
+                    }
                 }
             });
-
-            if (categoriesFound.length) {
-                showCategorySetup();
-            } else {
-                showPreview();
-            }
         }
     });
 }
@@ -294,33 +311,41 @@ function showPreview() {
 
 // ── IMPORT ───────────────────────────────────────────────────────────────────
 $('#btn-import').on('click', async () => {
-    if (!validFiles.length) { frappe.msgprint('No valid files to import.'); return; }
+    const allFilesToUpload = [...validFiles, ...invalidFiles.filter(f => !f.reasons.includes('Duplicate'))];
+    if (!allFilesToUpload.length) { frappe.msgprint('No files to import.'); return; }
     $('#btn-import').prop('disabled', true).text('Uploading...');
     $('#fdu-progress').show();
 
-    const records = [];
-    const total = validFiles.length;
+    const records = new Array(allFilesToUpload.length);
+    const total = allFilesToUpload.length;
+    const BATCH_SIZE = 5;
+    let completed = 0;
 
-    for (let i = 0; i < total; i++) {
-        const item = validFiles[i];
-        setProgress(Math.round((i / total) * 85), `Uploading ${i + 1} of ${total}: ${item.file.name}`);
+    // Upload in parallel batches of 5
+    for (let batchStart = 0; batchStart < total; batchStart += BATCH_SIZE) {
+        const batch = allFilesToUpload.slice(batchStart, batchStart + BATCH_SIZE);
+        
+        await Promise.all(batch.map(async (item, batchIdx) => {
+            const globalIdx = batchStart + batchIdx;
+            try {
+                const fd = new FormData();
+                fd.append('file', item.file, item.file.name);
+                fd.append('is_private', '1');
 
-        try {
-            const fd = new FormData();
-            fd.append('file', item.file, item.file.name);
-            fd.append('is_private', '1');
-
-            const resp = await fetch('/api/method/upload_file', {
-                method: 'POST',
-                headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token },
-                body: fd
-            });
-            const result = await resp.json();
-            const fileUrl = result.message?.file_url || result.message?.file_name || '';
-            records.push({ ...item, file_url: fileUrl, file: undefined });
-        } catch(e) {
-            records.push({ ...item, file_url: '', file: undefined });
-        }
+                const resp = await fetch('/api/method/upload_file', {
+                    method: 'POST',
+                    headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token },
+                    body: fd
+                });
+                const result = await resp.json();
+                const fileUrl = result.message?.file_url || result.message?.file_name || '';
+                records[globalIdx] = { ...item, file_url: fileUrl, file: undefined };
+            } catch(e) {
+                records[globalIdx] = { ...item, file_url: '', file: undefined };
+            }
+            completed++;
+            setProgress(Math.round((completed / total) * 85), `Uploaded ${completed} of ${total}...`);
+        }));
     }
 
     setProgress(90, 'Saving records...');
