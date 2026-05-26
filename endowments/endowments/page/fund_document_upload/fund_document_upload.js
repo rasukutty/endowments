@@ -185,38 +185,22 @@ function parseAndValidate() {
             validFiles = [];
             invalidFiles = [];
 
-            const filenames = results.map(r => r.original_filename);
-            frappe.call({
-                method: 'endowments.endowments.page.fund_document_upload.fund_document_api.check_duplicate_filenames',
-                args: { filenames: JSON.stringify(filenames) },
-                callback: dr => {
-                    const existingSet = new Set(dr.message || []);
-                    results.forEach((parsed, i) => {
-                        const file = selectedFiles[i];
-                        const reasons = [];
-                        if (existingSet.has(parsed.original_filename)) {
-                            reasons.push('Duplicate — already imported');
-                        } else {
-                            if (!parsed.fund_name) reasons.push('Missing fund name');
-                            if (!parsed.financial_year) reasons.push('Missing financial year');
-                            if (!parsed.month) reasons.push('Missing month');
-                            if (!parsed.category) reasons.push('Missing category');
-                        }
-                        if (reasons.length === 0) {
-                            validFiles.push({ ...parsed, file });
-                        } else {
-                            invalidFiles.push({ ...parsed, file, reasons: reasons.join(', ') });
-                        }
-                    });
-                    if (categoriesFound.length) {
-                        showCategorySetup();
-                    } else {
-                        showPreview();
-                    }
+            results.forEach((parsed, i) => {
+                const file = selectedFiles[i];
+                const reasons = [];
+                if (!parsed.fund_name) reasons.push('Missing fund name');
+                if (!parsed.financial_year) reasons.push('Missing financial year');
+                if (!parsed.month) reasons.push('Missing month');
+                if (!parsed.category) reasons.push('Missing category');
+
+                if (reasons.length === 0) {
+                    validFiles.push({ ...parsed, file });
+                } else {
+                    invalidFiles.push({ ...parsed, file, reasons: reasons.join(', ') });
                 }
             });
-            // end duplicate check — showCategorySetup/showPreview called inside callback
-            if (false && categoriesFound.length) {
+
+            if (categoriesFound.length) {
                 showCategorySetup();
             } else {
                 showPreview();
