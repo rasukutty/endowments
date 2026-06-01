@@ -169,6 +169,7 @@ def bulk_update_documents(records):
 
     for r in records:
         try:
+            frappe.log_error(f'bulk_update: {r}', 'BulkUpdate')
             doc = frappe.get_doc('Fund Document', r['name'])
             doc.fund_name = r.get('fund_name', doc.fund_name)
             doc.financial_year = r.get('financial_year', doc.financial_year)

@@ -521,7 +521,7 @@ function renderReviewTable() {
             // Rename
             tr.querySelector('.btn-rename-row').addEventListener('click', (e) => {
                 // Save first then rename
-                const row = e.target.closest('tr');
+                const row = e.currentTarget.closest('tr');
                 const rec = {
                     name: d.name,
                     fund_name: row.querySelector('[name="fund_name"]').value,
