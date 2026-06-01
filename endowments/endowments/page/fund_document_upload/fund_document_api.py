@@ -267,6 +267,14 @@ def rename_fund_document_file(name):
             new_path = os.path.join(os.path.dirname(old_path), new_name)
 
             if os.path.exists(old_path):
+                # Avoid overwriting existing file — append suffix if needed
+                if os.path.exists(new_path) and old_path != new_path:
+                    base, ext = new_name.rsplit('.', 1)
+                    counter = 2
+                    while os.path.exists(os.path.join(os.path.dirname(old_path), f"{base}_{counter}.{ext}")):
+                        counter += 1
+                    new_name = f"{base}_{counter}.{ext}"
+                    new_path = os.path.join(os.path.dirname(old_path), new_name)
                 os.rename(old_path, new_path)
 
             new_url = doc.file.rsplit('/', 1)[0] + '/' + new_name
