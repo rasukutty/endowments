@@ -521,7 +521,7 @@ function renderReviewTable() {
             // Rename
             tr.querySelector('.btn-rename-row').addEventListener('click', (e) => {
                 // Save first then rename
-                const row = e.currentTarget.closest('tr');
+                const row = document.querySelector('#fdd-review-tbody tr[data-name="' + d.name + '"]');
                 const rec = {
                     name: d.name,
                     fund_name: row.querySelector('[name="fund_name"]').value,
