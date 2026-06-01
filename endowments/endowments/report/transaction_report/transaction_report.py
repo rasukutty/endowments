@@ -95,6 +95,11 @@ def execute(filters=None):
 
     fund_name_filter_list = filters.get("fund_name") or []   # from report
     sub_cat_filter_list = filters.get("sub_cat") or []       # from report
+    # NEW — add these four lines
+    category_filter_list = filters.get("category") or []
+    entity_filter_list = filters.get("entity") or []
+    type_filter_list = filters.get("type") or []
+    new_mis_filter_list = filters.get("new_mis") or []
     isin_filter_list = []
 
     # --- If both filters are empty, stop early or restrict scope ---
@@ -120,15 +125,28 @@ def execute(filters=None):
 
     # --- Remove duplicates (union of both lists) ---
     isin_filter_list = list(set(isin_filter_list))
-
+    # rows_filters dict — add these four if blocks
+    
     # --- Build filters for frappe.get_all ---
     rows_filters = {
         "transaction_date": ["<=", to_date(getdate(filters.get("end_date")))]
     }
 
-    if isin_filter_list:
-        rows_filters["isin"] = ["in", isin_filter_list]
-
+    # if isin_filter_list:
+    #     rows_filters["isin"] = ["in", isin_filter_list]
+    # rows_filters dict — add these four if blocks
+    if fund_name_filter_list:
+        rows_filters["fund_name"] = ["in", fund_name_filter_list]
+    if sub_cat_filter_list:
+        rows_filters["sub_cat"] = ["in", sub_cat_filter_list]
+    if category_filter_list:
+        rows_filters["new_mis1"] = ["in", category_filter_list]   # Category → new_mis1
+    if entity_filter_list:
+        rows_filters["entity"] = ["in", entity_filter_list]
+    if type_filter_list:
+        rows_filters["type"] = ["in", type_filter_list]
+    if new_mis_filter_list:
+        rows_filters["new_mis"] = ["in", new_mis_filter_list]
 
     columns = [
         {"label": "Sub-cat", "fieldname": "sub_cat", "fieldtype": "Data", "width": 180, "tree": True},
@@ -1501,143 +1519,49 @@ def build_entity_pivot_view(grouped):
 
     return columns, data
 
-# 🔓 WHITELISTED METHOD
-# import frappe
-# from frappe.utils import getdate, flt
-
-# @frappe.whitelist()
-# def get_transaction_totals(start_date=None, end_date=None, fund_name=None, sub_cat=None):
-
-#     start_date = getdate(start_date) if start_date else None
-#     end_date = getdate(end_date) if end_date else None
-
-#     # ✅ Robust normalize (handles all cases)
-#     import json
-#     def normalize_multiselect(value):
-#         if not value:
-#             return []
-
-#         # ✅ If already list
-#         if isinstance(value, list):
-#             return [str(v).strip() for v in value if v]
-
-#         # ✅ If string → try JSON parse FIRST
-#         if isinstance(value, str):
-#             value = value.strip()
-
-#             # Try JSON decode
-#             try:
-#                 parsed = json.loads(value)
-#                 if isinstance(parsed, list):
-#                     return [str(v).strip() for v in parsed if v]
-#             except Exception:
-#                 pass
-
-#             # Fallback → comma/newline split
-#             parts = value.replace("\n", ",").split(",")
-#             return [p.strip() for p in parts if p.strip()]
-
-#         return []
-
-#     fund_name_list = normalize_multiselect(fund_name)
-#     sub_cat_list = normalize_multiselect(sub_cat)
-
-#     # 🔍 Debug (TEMP — remove later)
-#     frappe.log_error(
-#         title="Dashboard Filters",
-#         message=f"fund_name={fund_name_list}, sub_cat={sub_cat_list}"
-#     )
-
-#     filters = {
-#         "start_date": start_date,
-#         "end_date": end_date,
-#         "show_closing_only": 0,
-#         "fund_name": fund_name_list,
-#         "sub_cat": sub_cat_list
-#     }
-
-#     # 🔁 Execute report
-#     columns, data = execute(filters)
-
-#     # 🔍 Debug if no data
-#     if not data:
-#         frappe.log_error(
-#             title="No Data Returned",
-#             message=str(filters)
-#         )
-
-#     total_row = next(
-#         (row for row in data if row.get("isin") == "TOTAL"),
-#         {}
-#     )
-
-#     return {
-#         "closing_value": flt(total_row.get("closing_value") / 10000000, 2),
-#         "avg_investment": flt(total_row.get("avg_investment") / 10000000, 2),
-#         "xirr_percent": flt(total_row.get("xirr_percent")),
-#         "xirr": flt(total_row.get("xirr") / 10000000, 2),
-#         "pre_tax_return": flt(total_row.get("pre_tax_return") / 10000000, 2),
-#         "pre_tax_return_pct": flt(total_row.get("pre_tax_return_pct")),
-#         "post_tax_return": flt(total_row.get("post_tax_return") / 10000000, 2),
-#         "post_tax_return_pct": flt(total_row.get("post_tax_return_pct")),
-#         "quantity_with_sign": flt(total_row.get("quantity_with_sign") / 10000000, 2),
-#         "value_with_sign": flt(total_row.get("value_with_sign") / 10000000, 2),
-#         "total_investment": flt(total_row.get("total_investment") / 10000000, 2),
-#         "total_return": flt(total_row.get("total_return") / 10000000, 2),
-#         "unrealized_profit": flt(total_row.get("unrealized_profit") / 10000000, 2),
-#         "tax_liability": flt(total_row.get("tax_liability") / 10000000, 2),
-#         "value_in_crores": flt(total_row.get("value_in_crores")),
-#     }
-
-# @frappe.whitelist()
-# def get_closing_rows(start_date=None, end_date=None, fund_name=None, sub_cat=None, metric=None):
-
-#     import json
-#     from frappe.utils import getdate
-
-#     def normalize(val):
-#         if not val:
-#             return []
-#         if isinstance(val, str):
-#             try:
-#                 return json.loads(val)
-#             except:
-#                 return [v.strip() for v in val.split(",") if v.strip()]
-#         return val
-
-#     filters = {
-#         "start_date": getdate(start_date),
-#         "end_date": getdate(end_date),
-#         "fund_name": normalize(fund_name),
-#         "sub_cat": normalize(sub_cat)
-#     }
-
-#     columns, data = execute(filters)
-
-#     # ❗ remove TOTAL only
-#     return [d for d in data if d.get("isin") != "TOTAL"]
+#  Provides three endpoints called from endowment_dashboard.js:
+#    1. get_distinct_transaction_values  → filter dropdown options
+#    2. get_transaction_totals           → headline metrics (cards)
+#    3. get_closing_rows                 → drilldown table data
+#
+#  All three are filter-cache-aware and permission-gated.
+# ============================================================
 
 import json
 import hashlib
 import frappe
 from frappe.utils import getdate, flt
 
+
 # ----------------------------------------------------------------------
-# Cache configuration
+#  Configuration
 # ----------------------------------------------------------------------
 CACHE_NAMESPACE = "endowment_dashboard"
-CACHE_TTL_SECONDS = 300  # 5 minutes — long enough to make drill-downs feel
-                         # instant, short enough that data changes show up
-                         # without manual cache flushes.
+CACHE_TTL_SECONDS = 300          # 5 minutes — drilldown feels instant,
+                                 # data freshness within a few minutes.
+CRORE = 10_000_000               # 1 crore — converts raw INR for the UI.
 
-CRORE = 10_000_000  # 1 crore — used to convert raw INR to ₹Cr for the UI
+# Columns that may be exposed via get_distinct_transaction_values.
+# Validated server-side so that arbitrary column reads aren't possible.
+ALLOWED_FILTER_FIELDS = {
+    "new_mis1",     # Category
+    "entity",       # Entity
+    "type",         # Type
+    "new_mis",      # New MIS
+    "sub_cat",      # Sub-Cat
+    "fund_name",    # Fund Name
+}
 
 
+# ----------------------------------------------------------------------
+#  Internal helpers
+# ----------------------------------------------------------------------
 def _normalize_multiselect(value):
-    """Coerce a MultiSelectList payload into a clean list of strings.
+    """Coerce any MultiSelectList payload into a clean list of strings.
 
-    Handles every shape Frappe might hand us: a list, a JSON-encoded list,
-    or a comma/newline separated string. Returns [] for falsy input.
+    Frappe sends multi-select values in three different shapes depending
+    on context: a real list, a JSON-encoded list string, or a comma /
+    newline separated string. We collapse all three into a list[str].
     """
     if not value:
         return []
@@ -1647,14 +1571,14 @@ def _normalize_multiselect(value):
 
     if isinstance(value, str):
         value = value.strip()
-        # Try JSON first — that's how the dashboard sends MultiSelect values
+        # JSON first — that's how the dashboard typically sends them.
         try:
             parsed = json.loads(value)
             if isinstance(parsed, list):
                 return [str(v).strip() for v in parsed if v]
         except (ValueError, TypeError):
             pass
-        # Fallback for hand-typed input
+        # Fallback for hand-typed input.
         parts = value.replace("\n", ",").split(",")
         return [p.strip() for p in parts if p.strip()]
 
@@ -1662,12 +1586,11 @@ def _normalize_multiselect(value):
 
 
 def _build_cache_key(*parts):
-    """Hash filter inputs into a short, stable cache key.
+    """Stable hash of filter inputs into a short cache key.
 
-    We sort lists before hashing so ['A', 'B'] and ['B', 'A'] hit the same
-    cache entry. We use sha1 truncated to 16 chars — collisions are
-    astronomically unlikely for our small filter space and the short hash
-    keeps the key readable in cache backends.
+    Lists are sorted so ['A','B'] and ['B','A'] hit the same entry.
+    SHA-1 truncated to 16 chars — collisions are astronomically unlikely
+    for our small filter space.
     """
     canonical = []
     for p in parts:
@@ -1677,64 +1600,159 @@ def _build_cache_key(*parts):
             canonical.append(str(p) if p is not None else "")
     blob = json.dumps(canonical, sort_keys=True, default=str)
     digest = hashlib.sha1(blob.encode("utf-8")).hexdigest()[:16]
-    return f"{CACHE_NAMESPACE}:totals:{digest}"
+    return f"{CACHE_NAMESPACE}:{digest}"
 
 
 def _safe_div_to_cr(value, precision=2):
-    """Convert raw INR to crores with safe handling of None/missing values."""
+    """Convert raw INR to crores. Tolerates None / empty / non-numeric."""
     if value is None or value == "":
         return 0.0
-    return flt(flt(value) / CRORE, precision)
+    try:
+        return flt(flt(value) / CRORE, precision)
+    except (TypeError, ValueError):
+        return 0.0
 
 
-# ----------------------------------------------------------------------
-# Public API
-# ----------------------------------------------------------------------
+# ======================================================================
+#  1. FILTER DROPDOWN VALUES
+# ======================================================================
+@frappe.whitelist()
+def get_distinct_transaction_values(fieldname, txt=None, page_length=20, filters=None):
+    """Return distinct values from `Transactions` for a given column.
 
+    Used by the endowment dashboard's filter dropdowns so users only see
+    values that actually exist in the data, optionally narrowed by other
+    currently-selected filters (cascading behaviour).
+
+    Args:
+        fieldname:   Column to read distinct values from. Must be in
+                     ALLOWED_FILTER_FIELDS or an exception is raised.
+        txt:         Optional substring filter for typeahead search.
+        page_length: Max rows to return (capped at 100).
+        filters:     JSON string or dict of {other_field: [values]}
+                     used to narrow the result (cascade).
+
+    Returns:
+        List of [value, ""] pairs as expected by MultiSelectList.
+    """
+    if not frappe.has_permission("Transactions", "read"):
+        frappe.throw("Not permitted")
+
+    # Whitelist check — never trust `fieldname` straight into SQL.
+    if fieldname not in ALLOWED_FILTER_FIELDS:
+        frappe.throw(f"Field '{fieldname}' is not filterable")
+
+    txt = (txt or "").strip()
+    page_length = min(int(page_length or 20), 100)
+
+    # Parse contextual filters (sent as JSON string from frontend)
+    if filters and isinstance(filters, str):
+        try:
+            filters = json.loads(filters)
+        except (ValueError, TypeError):
+            filters = {}
+    filters = filters or {}
+
+    # WHERE clauses
+    where_clauses = [
+        f"`{fieldname}` IS NOT NULL",
+        f"`{fieldname}` != ''",
+    ]
+    params = {"limit": page_length}
+
+    if txt:
+        where_clauses.append(f"`{fieldname}` LIKE %(txt)s")
+        params["txt"] = f"%{txt}%"
+
+    # Cascade: narrow by currently-selected values from OTHER filters
+    for other_field, vals in filters.items():
+        if other_field not in ALLOWED_FILTER_FIELDS or other_field == fieldname:
+            continue
+        if not vals:
+            continue
+
+        # Normalise — values may be a JSON string, comma-string, or list
+        if isinstance(vals, str):
+            try:
+                parsed = json.loads(vals)
+                vals = parsed if isinstance(parsed, list) else [vals]
+            except (ValueError, TypeError):
+                vals = [v.strip() for v in vals.split(",") if v.strip()]
+        if not isinstance(vals, list) or not vals:
+            continue
+
+        placeholders = ",".join(
+            f"%({other_field}_{i})s" for i in range(len(vals))
+        )
+        where_clauses.append(f"`{other_field}` IN ({placeholders})")
+        for i, v in enumerate(vals):
+            params[f"{other_field}_{i}"] = v
+
+    rows = frappe.db.sql(f"""
+        SELECT DISTINCT `{fieldname}` AS value
+        FROM `tabTransactions`
+        WHERE {' AND '.join(where_clauses)}
+        ORDER BY `{fieldname}` ASC
+        LIMIT %(limit)s
+    """, params, as_dict=True)
+
+    # MultiSelectList expects [value, description] pairs
+    # return [[r["value"], ""] for r in rows]
+    return [{"value": r["value"], "description": ""} for r in rows]
+
+
+# ======================================================================
+#  2. HEADLINE TOTALS (dashboard cards)
+# ======================================================================
 @frappe.whitelist()
 def get_transaction_totals(start_date=None, end_date=None,
-                           fund_name=None, sub_cat=None,
+                           category=None, entity=None,
+                           type=None, new_mis=None,
+                           sub_cat=None, fund_name=None,
                            bypass_cache=0):
-    """Return aggregated dashboard totals for the given filters.
+    """Return aggregated dashboard totals for the given filter set.
 
-    Result is cached for 5 minutes per unique filter combination. Pass
-    bypass_cache=1 to force a fresh computation (e.g., after data import).
+    Wraps execute() and converts INR values to crores for the UI. Result
+    is cached for CACHE_TTL_SECONDS — pass bypass_cache=1 to force a
+    fresh computation (e.g., right after a data import).
     """
-    # ------------------------------------------------------------------
-    # 1. Permission check — keep dashboard data behind the same gate as
-    #    the underlying transaction doctype.
-    # ------------------------------------------------------------------
     if not frappe.has_permission("Transactions", "read"):
         frappe.throw("You are not permitted to view endowment data.")
 
-    # ------------------------------------------------------------------
-    # 2. Normalise inputs
-    # ------------------------------------------------------------------
     start_date = getdate(start_date) if start_date else None
-    end_date = getdate(end_date) if end_date else None
-    fund_name_list = _normalize_multiselect(fund_name)
-    sub_cat_list = _normalize_multiselect(sub_cat)
+    end_date   = getdate(end_date) if end_date else None
 
-    # ------------------------------------------------------------------
-    # 3. Cache lookup
-    # ------------------------------------------------------------------
-    cache_key = _build_cache_key(start_date, end_date,
-                                 fund_name_list, sub_cat_list)
+    # Normalize all multiselect filters
+    category_list  = _normalize_multiselect(category)
+    entity_list    = _normalize_multiselect(entity)
+    type_list      = _normalize_multiselect(type)
+    new_mis_list   = _normalize_multiselect(new_mis)
+    sub_cat_list   = _normalize_multiselect(sub_cat)
+    fund_name_list = _normalize_multiselect(fund_name)
+
+    # Cache key includes every filter so the response is uniquely identified
+    cache_key = _build_cache_key(
+        "totals",
+        start_date, end_date,
+        category_list, entity_list, type_list,
+        new_mis_list, sub_cat_list, fund_name_list,
+    )
 
     if not int(bypass_cache or 0):
         cached = frappe.cache().get_value(cache_key)
         if cached is not None:
             return cached
 
-    # ------------------------------------------------------------------
-    # 4. Run the report
-    # ------------------------------------------------------------------
     filters = {
         "start_date": start_date,
-        "end_date": end_date,
+        "end_date":   end_date,
         "show_closing_only": 0,
-        "fund_name": fund_name_list,
-        "sub_cat": sub_cat_list,
+        "category":   category_list,
+        "entity":     entity_list,
+        "type":       type_list,
+        "new_mis":    new_mis_list,
+        "sub_cat":    sub_cat_list,
+        "fund_name":  fund_name_list,
     }
 
     columns, data = execute(filters)
@@ -1744,9 +1762,7 @@ def get_transaction_totals(start_date=None, end_date=None,
         {}
     )
 
-    # ------------------------------------------------------------------
-    # 5. Shape the response — convert raw INR to crores for the UI
-    # ------------------------------------------------------------------
+    # Shape the response — convert raw INR to crores for the UI
     result = {
         "closing_value":      _safe_div_to_cr(total_row.get("closing_value")),
         "avg_investment":     _safe_div_to_cr(total_row.get("avg_investment")),
@@ -1760,41 +1776,51 @@ def get_transaction_totals(start_date=None, end_date=None,
         "unrealized_profit":  _safe_div_to_cr(total_row.get("unrealized_profit")),
         "tax_liability":      _safe_div_to_cr(total_row.get("tax_liability")),
 
-        # Percentages and already-in-crores fields don't get divided
+        # Percentages and pre-converted fields don't get divided
         "xirr_percent":         flt(total_row.get("xirr_percent")),
         "pre_tax_return_pct":   flt(total_row.get("pre_tax_return_pct")),
         "post_tax_return_pct":  flt(total_row.get("post_tax_return_pct")),
         "value_in_crores":      flt(total_row.get("value_in_crores")),
     }
 
-    # ------------------------------------------------------------------
-    # 6. Cache the result
-    # ------------------------------------------------------------------
     frappe.cache().set_value(cache_key, result, expires_in_sec=CACHE_TTL_SECONDS)
-
     return result
 
 
+# ======================================================================
+#  3. DRILLDOWN ROWS (modal detail table)
+# ======================================================================
 @frappe.whitelist()
 def get_closing_rows(start_date=None, end_date=None,
-                     fund_name=None, sub_cat=None,
+                     category=None, entity=None,
+                     type=None, new_mis=None,
+                     sub_cat=None, fund_name=None,
                      metric=None, bypass_cache=0):
     """Return the detail rows for the drilldown modal.
 
-    Same caching strategy as get_transaction_totals — keyed on filters
-    (the metric param is currently informational only and doesn't change
-    the row set).
+    Same filtering and caching strategy as get_transaction_totals. The
+    `metric` parameter is currently informational only — the row set is
+    not narrowed by which metric card was clicked.
     """
     if not frappe.has_permission("Transactions", "read"):
         frappe.throw("You are not permitted to view endowment data.")
 
     start_date = getdate(start_date) if start_date else None
-    end_date = getdate(end_date) if end_date else None
-    fund_name_list = _normalize_multiselect(fund_name)
-    sub_cat_list = _normalize_multiselect(sub_cat)
+    end_date   = getdate(end_date) if end_date else None
 
-    cache_key = _build_cache_key("rows", start_date, end_date,
-                                 fund_name_list, sub_cat_list)
+    category_list  = _normalize_multiselect(category)
+    entity_list    = _normalize_multiselect(entity)
+    type_list      = _normalize_multiselect(type)
+    new_mis_list   = _normalize_multiselect(new_mis)
+    sub_cat_list   = _normalize_multiselect(sub_cat)
+    fund_name_list = _normalize_multiselect(fund_name)
+
+    cache_key = _build_cache_key(
+        "rows",
+        start_date, end_date,
+        category_list, entity_list, type_list,
+        new_mis_list, sub_cat_list, fund_name_list,
+    )
 
     if not int(bypass_cache or 0):
         cached = frappe.cache().get_value(cache_key)
@@ -1803,9 +1829,13 @@ def get_closing_rows(start_date=None, end_date=None,
 
     filters = {
         "start_date": start_date,
-        "end_date": end_date,
-        "fund_name": fund_name_list,
-        "sub_cat": sub_cat_list,
+        "end_date":   end_date,
+        "category":   category_list,
+        "entity":     entity_list,
+        "type":       type_list,
+        "new_mis":    new_mis_list,
+        "sub_cat":    sub_cat_list,
+        "fund_name":  fund_name_list,
     }
 
     columns, data = execute(filters)
@@ -1813,22 +1843,89 @@ def get_closing_rows(start_date=None, end_date=None,
 
     frappe.cache().set_value(cache_key, rows, expires_in_sec=CACHE_TTL_SECONDS)
     return rows
+@frappe.whitelist()
+def get_closing_rows(start_date=None, end_date=None,
+                     category=None, entity=None,
+                     type=None, new_mis=None,
+                     sub_cat=None, fund_name=None,
+                     metric=None, bypass_cache=0):
+    if not frappe.has_permission("Transactions", "read"):
+        frappe.throw("You are not permitted to view endowment data.")
 
+    start_date = getdate(start_date) if start_date else None
+    end_date = getdate(end_date) if end_date else None
 
+    category_list  = _normalize_multiselect(category)
+    entity_list    = _normalize_multiselect(entity)
+    type_list      = _normalize_multiselect(type)
+    new_mis_list   = _normalize_multiselect(new_mis)
+    sub_cat_list   = _normalize_multiselect(sub_cat)
+    fund_name_list = _normalize_multiselect(fund_name)
+
+    cache_key = _build_cache_key(
+        "rows",
+        start_date, end_date,
+        category_list, entity_list, type_list,
+        new_mis_list, sub_cat_list, fund_name_list,
+    )
+
+    if not int(bypass_cache or 0):
+        cached = frappe.cache().get_value(cache_key)
+        if cached is not None:
+            return cached
+
+    filters = {
+        "start_date": start_date,
+        "end_date":   end_date,
+        "category":   category_list,
+        "entity":     entity_list,
+        "type":       type_list,
+        "new_mis":    new_mis_list,
+        "sub_cat":    sub_cat_list,
+        "fund_name":  fund_name_list,
+    }
+
+    columns, data = execute(filters)
+
+    # Pull TOTAL out, tag it, force tree-view-friendly indent, append it back
+    total_row = next((d for d in data if d.get("isin") == "TOTAL"), None)
+    rows = [d for d in data if d.get("isin") != "TOTAL"]
+    if total_row:
+        total_row["_is_total"] = 1
+        total_row["indent"] = 0          # ← critical for treeView mode
+        rows.append(total_row)
+
+    frappe.cache().set_value(cache_key, rows, expires_in_sec=CACHE_TTL_SECONDS)
+    return rows
+
+# ======================================================================
+#  4. CACHE MANAGEMENT (optional)
+# ======================================================================
 @frappe.whitelist()
 def clear_dashboard_cache():
-    """Manually flush the dashboard cache. Hook this up to a 'Refresh data'
-    button or call it from a doc event after bulk transaction imports.
+    """Manually flush the dashboard cache.
+
+    Hook this up to:
+      - A 'Refresh data' button in the UI, or
+      - A doc event in hooks.py so cache auto-invalidates after imports:
+
+        # In hooks.py:
+        doc_events = {
+            "Transactions": {
+                "on_update": "endowments.endowments.report.transaction_report.transaction_report.clear_dashboard_cache",
+                "on_trash":  "endowments.endowments.report.transaction_report.transaction_report.clear_dashboard_cache",
+            }
+        }
     """
     if not frappe.has_permission("Transactions", "write"):
         frappe.throw("Not permitted.")
 
     cache = frappe.cache()
-    # Frappe's cache backend supports key prefix scanning via delete_keys
     try:
+        # Newer Frappe versions support prefix scan
         cache.delete_keys(f"{CACHE_NAMESPACE}:")
     except AttributeError:
-        # Older Frappe versions — fall back to delete_value with a wildcard
+        # Older versions — fall back to wildcard delete
         cache.delete_value(f"{CACHE_NAMESPACE}:*")
 
     return {"ok": True, "message": "Dashboard cache cleared."}
