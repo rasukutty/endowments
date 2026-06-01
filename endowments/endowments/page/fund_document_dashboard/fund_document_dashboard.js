@@ -565,23 +565,38 @@ function renderReviewTable() {
 // Save All for review
 document.getElementById('btn-save-review').addEventListener('click', () => {
     const records = [];
+    let skipped = 0;
     document.querySelectorAll('#fdd-review-tbody tr[data-name]').forEach(tr => {
+        const fund_name = tr.querySelector('[name="fund_name"]').value.trim();
+        const financial_year = tr.querySelector('[name="financial_year"]').value.trim();
+        const month = tr.querySelector('[name="month"]').value;
+        const category = tr.querySelector('[name="category"]').value;
+        // Only save rows where all required fields are filled
+        if (!fund_name || !financial_year || !month || !category) {
+            skipped++;
+            return;
+        }
         records.push({
             name: tr.dataset.name,
-            fund_name: tr.querySelector('[name="fund_name"]').value,
-            financial_year: tr.querySelector('[name="financial_year"]').value,
-            month: tr.querySelector('[name="month"]').value,
+            fund_name,
+            financial_year,
+            month,
             calendar_year: tr.querySelector('[name="calendar_year"]').value,
             quarter: tr.querySelector('[name="quarter"]').value,
-            category: tr.querySelector('[name="category"]').value,
+            category,
             notes: tr.querySelector('[name="notes"]').value,
         });
     });
+    if (!records.length) {
+        frappe.msgprint({ title: 'Nothing to save', message: `All ${skipped} rows are missing required fields (Fund Name, FY, Month, Category).`, indicator: 'orange' });
+        return;
+    }
     frappe.call({
         method: 'endowments.endowments.page.fund_document_upload.fund_document_api.bulk_update_documents',
         args: { records: JSON.stringify(records) },
         callback: r => {
-            frappe.msgprint({ title: 'Saved', message: `✅ ${r.message.updated} records updated.`, indicator: 'green' });
+            const msg = `✅ ${r.message.updated} records saved.${skipped ? ' ⚠ ' + skipped + ' rows skipped (missing fields).' : ''}`;
+            frappe.msgprint({ title: 'Saved', message: msg, indicator: skipped ? 'orange' : 'green' });
             fetchDocuments();
         }
     });
