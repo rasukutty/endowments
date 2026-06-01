@@ -193,7 +193,7 @@ page.main.html(`
         </table>
       </div>
       <div class="fdd-edit-actions">
-        <button class="fdd-btn fdd-btn-primary" id="btn-save-review">💾 Save All</button>
+        <button class="fdd-btn fdd-btn-primary" id="btn-rename-all" style="background:#1e7e34">↩ Rename All</button>
       </div>
     </div>
   </div>
@@ -532,7 +532,6 @@ function renderReviewTable() {
                     category: row.querySelector('[name="category"]').value,
                     notes: row.querySelector('[name="notes"]').value,
                 };
-                console.log('Rename rec:', JSON.stringify(rec));
                 frappe.call({
                     method: 'endowments.endowments.page.fund_document_upload.fund_document_api.bulk_update_documents',
                     args: { records: JSON.stringify([rec]) },
@@ -542,7 +541,11 @@ function renderReviewTable() {
                             args: { name: d.name },
                             callback: r => {
                                 if (r.message.error) frappe.msgprint('Rename error: ' + r.message.error);
-                                else frappe.show_alert({ message: 'Saved & renamed to ' + r.message.renamed, indicator: 'green' });
+                                else {
+                                    frappe.show_alert({ message: 'Renamed to ' + r.message.renamed, indicator: 'green' });
+                                    tr.remove();
+                                    fetchDocuments();
+                                }
                             }
                         });
                     }
@@ -562,44 +565,59 @@ function renderReviewTable() {
     });
 }
 
-// Save All for review
-document.getElementById('btn-save-review').addEventListener('click', () => {
-    const records = [];
-    let skipped = 0;
-    document.querySelectorAll('#fdd-review-tbody tr[data-name]').forEach(tr => {
+// Rename All
+document.getElementById('btn-rename-all').addEventListener('click', async () => {
+    const rows = [...document.querySelectorAll('#fdd-review-tbody tr[data-name]')];
+    let renamed = 0, skipped = 0, errors = 0;
+
+    for (const tr of rows) {
         const fund_name = tr.querySelector('[name="fund_name"]').value.trim();
         const financial_year = tr.querySelector('[name="financial_year"]').value.trim();
         const month = tr.querySelector('[name="month"]').value;
         const category = tr.querySelector('[name="category"]').value;
-        // Only save rows where all required fields are filled
+
         if (!fund_name || !financial_year || !month || !category) {
             skipped++;
-            return;
+            continue;
         }
-        records.push({
+
+        const rec = {
             name: tr.dataset.name,
-            fund_name,
-            financial_year,
-            month,
+            fund_name, financial_year, month,
             calendar_year: tr.querySelector('[name="calendar_year"]').value,
             quarter: tr.querySelector('[name="quarter"]').value,
             category,
             notes: tr.querySelector('[name="notes"]').value,
-        });
-    });
-    if (!records.length) {
-        frappe.msgprint({ title: 'Nothing to save', message: `All ${skipped} rows are missing required fields (Fund Name, FY, Month, Category).`, indicator: 'orange' });
-        return;
-    }
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.bulk_update_documents',
-        args: { records: JSON.stringify(records) },
-        callback: r => {
-            const msg = `✅ ${r.message.updated} records saved.${skipped ? ' ⚠ ' + skipped + ' rows skipped (missing fields).' : ''}`;
-            frappe.msgprint({ title: 'Saved', message: msg, indicator: skipped ? 'orange' : 'green' });
-            fetchDocuments();
+        };
+
+        try {
+            await new Promise((resolve, reject) => {
+                frappe.call({
+                    method: 'endowments.endowments.page.fund_document_upload.fund_document_api.bulk_update_documents',
+                    args: { records: JSON.stringify([rec]) },
+                    callback: r => r.message.errors && r.message.errors.length ? reject(r.message.errors[0]) : resolve()
+                });
+            });
+            await new Promise((resolve, reject) => {
+                frappe.call({
+                    method: 'endowments.endowments.page.fund_document_upload.fund_document_api.rename_fund_document_file',
+                    args: { name: tr.dataset.name },
+                    callback: r => {
+                        if (r.message.error) reject(r.message.error);
+                        else { tr.remove(); renamed++; resolve(); }
+                    }
+                });
+            });
+        } catch(e) {
+            errors++;
         }
-    });
+    }
+
+    let msg = `✅ ${renamed} files renamed.`;
+    if (skipped) msg += ` ⚠ ${skipped} rows skipped (missing fields).`;
+    if (errors) msg += ` ❌ ${errors} errors.`;
+    frappe.msgprint({ title: 'Rename All Complete', message: msg, indicator: errors ? 'orange' : 'green' });
+    fetchDocuments();
 });
 
 // ── EVENTS ────────────────────────────────────────────────────────────────────
