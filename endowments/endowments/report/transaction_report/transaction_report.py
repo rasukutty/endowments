@@ -110,7 +110,7 @@ def execute(filters=None):
         isin_records = frappe.get_all(
             "Transactions",
             filters={"fund_name": ["in", fund_name_filter_list]},
-            fields=["distinct isin"]
+            fields=["isin"]
         )
         isin_filter_list.extend([rec.isin for rec in isin_records if rec.isin])
 
@@ -119,7 +119,7 @@ def execute(filters=None):
         isin_records_from_subcat = frappe.get_all(
             "fund name",
             filters={"sub_cat": ["in", sub_cat_filter_list]},
-            fields=["distinct isin"]
+            fields=["isin"]
         )
         isin_filter_list.extend([rec.isin for rec in isin_records_from_subcat if rec.isin])
 
@@ -1929,3 +1929,129 @@ def clear_dashboard_cache():
         cache.delete_value(f"{CACHE_NAMESPACE}:*")
 
     return {"ok": True, "message": "Dashboard cache cleared."}
+@frappe.whitelist()
+def get_fund_detail(isin=None, entity=None, start_date=None, end_date=None):
+    """
+    Returns price history and transactions for a single (isin, entity) position.
+    Used by the endowment dashboard fund detail view.
+    """
+    from frappe.utils import getdate, flt
+
+    start_date = to_date(getdate(start_date))
+    end_date = to_date(getdate(end_date))
+    days = (end_date - start_date).days
+
+    # --- All transactions for this position ---
+    txns = frappe.get_all(
+        "Transactions",
+        filters={"isin": isin, "entity": entity},
+        fields=["transaction_date", "transaction_type", "quantity",
+                "unit_cost", "total_cost", "ticker", "conc", "fund_name", "sub_cat"],
+        order_by="transaction_date asc"
+    )
+
+    transactions = []
+    for t in txns:
+        ttype = (t.transaction_type or "").strip().upper()
+        sign = -1 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"] else 1
+        transactions.append({
+            "date": str(t.transaction_date),
+            "type": t.transaction_type,
+            "quantity": flt(t.quantity),
+            "unit_cost": flt(t.unit_cost),
+            "total_cost": flt(t.total_cost),
+            "signed_value": sign * flt(t.total_cost),
+            "fund_name": t.fund_name,
+            "sub_cat": t.sub_cat,
+        })
+
+    # --- Determine ticker and conc ---
+    ticker = None
+    conc = None
+    for t in txns:
+        if t.ticker and not ticker:
+            ticker = normalize_key(t.ticker)
+        if t.conc and not conc:
+            conc = normalize_key(t.conc)
+
+    # --- Price history ---
+    price_history = []
+
+    # Sampling interval based on date range
+    if days <= 366:
+        interval = 7
+    elif days <= 730:
+        interval = 14
+    else:
+        interval = 30
+
+    if ticker:
+        prices = frappe.db.sql("""
+            SELECT date, price
+            FROM `tabmutual fund prices`
+            WHERE UPPER(fund_name) = %s
+              AND date BETWEEN %s AND %s
+            ORDER BY date ASC
+        """, (ticker, start_date, end_date), as_dict=True)
+
+        last_included = None
+        for p in prices:
+            d = to_date(getdate(p["date"]))
+            if last_included is None or (d - last_included).days >= interval:
+                price_history.append({"date": str(d), "price": flt(p["price"])})
+                last_included = d
+
+        # Always include the last available price point
+        if prices:
+            last = prices[-1]
+            last_d = str(to_date(getdate(last["date"])))
+            if not price_history or price_history[-1]["date"] != last_d:
+                price_history.append({"date": last_d, "price": flt(last["price"])})
+
+    elif conc:
+        # AIF periodic valuations
+        aif_prices = frappe.db.sql("""
+            SELECT aifv.date, aifv.value AS price
+            FROM `tabAIF value` aifv
+            JOIN `tabAIF` aif ON aifv.AIF = aif.name
+            WHERE UPPER(aif.conc) = %s
+              AND aifv.date BETWEEN %s AND %s
+            ORDER BY aifv.date ASC
+        """, (conc, start_date, end_date), as_dict=True)
+
+        for p in aif_prices:
+            price_history.append({
+                "date": str(to_date(getdate(p["date"]))),
+                "price": flt(p["price"])
+            })
+
+        # Fallback: other investment value
+        if not price_history:
+            oi_prices = frappe.db.sql("""
+                SELECT oiv.date, oiv.value AS price
+                FROM `tabother investment value` oiv
+                JOIN `tabOther investment` oi ON oiv.other_investment = oi.name
+                WHERE UPPER(oi.isin) = %s
+                  AND UPPER(oi.entity) = %s
+                  AND oiv.date BETWEEN %s AND %s
+                ORDER BY oiv.date ASC
+            """, (
+                (isin or "").upper(),
+                (entity or "").upper(),
+                start_date, end_date
+            ), as_dict=True)
+
+            for p in oi_prices:
+                price_history.append({
+                    "date": str(to_date(getdate(p["date"]))),
+                    "price": flt(p["price"])
+                })
+
+    return {
+        "transactions": transactions,
+        "price_history": price_history,
+        "ticker": ticker,
+        "conc": conc,
+        "isin": isin,
+        "entity": entity,
+    }

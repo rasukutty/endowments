@@ -1,0 +1,11 @@
+[
+  {
+    "doctype": "Workspace Sidebar",
+    "name": "Endowments",
+    "title": "Endowments",
+    "module": "endowments",
+    "standard": 0,
+    "app": "endowments",
+    "header_icon": "accounting"
+  }
+]
