@@ -1,0 +1,174 @@
+{
+ "actions": [],
+ "creation": "2026-06-04 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sec_email",
+  "email_id",
+  "col1",
+  "is_active",
+  "sec_imap",
+  "imap_host",
+  "col2",
+  "imap_port",
+  "use_ssl",
+  "col3",
+  "email_password",
+  "sec_schedule",
+  "fetch_interval_minutes",
+  "col4",
+  "last_fetched_at",
+  "sec_pdf",
+  "pdf_password_hints",
+  "sec_status",
+  "fetch_status",
+  "last_error"
+ ],
+ "fields": [
+  {
+   "fieldname": "sec_email",
+   "fieldtype": "Section Break",
+   "label": "Email Account"
+  },
+  {
+   "fieldname": "email_id",
+   "fieldtype": "Data",
+   "label": "Email ID to Monitor",
+   "options": "Email",
+   "reqd": 1,
+   "bold": 1,
+   "description": "The email address whose inbox will be monitored for incoming emails and attachments"
+  },
+  {
+   "fieldname": "col1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Enable Auto Fetch",
+   "default": "0",
+   "description": "Turn on to allow the scheduler to fetch emails automatically"
+  },
+  {
+   "fieldname": "sec_imap",
+   "fieldtype": "Section Break",
+   "label": "IMAP Server Configuration"
+  },
+  {
+   "fieldname": "imap_host",
+   "fieldtype": "Data",
+   "label": "IMAP Host",
+   "reqd": 1,
+   "description": "e.g. imap.gmail.com or outlook.office365.com"
+  },
+  {
+   "fieldname": "col2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "imap_port",
+   "fieldtype": "Int",
+   "label": "IMAP Port",
+   "default": "993",
+   "reqd": 1
+  },
+  {
+   "fieldname": "use_ssl",
+   "fieldtype": "Check",
+   "label": "Use SSL",
+   "default": "1"
+  },
+  {
+   "fieldname": "col3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "email_password",
+   "fieldtype": "Password",
+   "label": "Email Password / App Password",
+   "reqd": 1,
+   "description": "Use an App Password if 2FA is enabled on the account"
+  },
+  {
+   "fieldname": "sec_schedule",
+   "fieldtype": "Section Break",
+   "label": "Fetch Schedule"
+  },
+  {
+   "fieldname": "fetch_interval_minutes",
+   "fieldtype": "Select",
+   "label": "Fetch Every",
+   "options": "15\n30\n60",
+   "default": "15",
+   "reqd": 1,
+   "description": "How often to check for new emails (in minutes)"
+  },
+  {
+   "fieldname": "col4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_fetched_at",
+   "fieldtype": "Datetime",
+   "label": "Last Fetched At",
+   "read_only": 1,
+   "description": "Automatically updated after each successful fetch"
+  },
+  {
+   "fieldname": "sec_pdf",
+   "fieldtype": "Section Break",
+   "label": "PDF Password Hints"
+  },
+  {
+   "fieldname": "pdf_password_hints",
+   "fieldtype": "Small Text",
+   "label": "Password Patterns to Try",
+   "description": "One per line. Supports placeholders: {pan}, {dob_ddmmyyyy}, {dob_ddmmyy}. These will be substituted from the matched Fund record. Example:\n{pan}\n{dob_ddmmyyyy}\n{pan}{dob_ddmmyyyy}"
+  },
+  {
+   "fieldname": "sec_status",
+   "fieldtype": "Section Break",
+   "label": "Last Fetch Status"
+  },
+  {
+   "fieldname": "fetch_status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "\nSuccess\nFailed\nRunning",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Last Error",
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-06-04 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "Email Fetch Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

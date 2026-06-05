@@ -1,0 +1,119 @@
+[
+ {
+  "asset_head": "Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:46:14.572550",
+  "name": 3,
+  "shortcode": "EQ",
+  "sub_head": "MF (Mutual Funds)"
+ },
+ {
+  "asset_head": "Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:46:29.474558",
+  "name": 4,
+  "shortcode": "EQ",
+  "sub_head": "AIF – PM (Public Market)"
+ },
+ {
+  "asset_head": "Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:46:44.407498",
+  "name": 5,
+  "shortcode": "EQ",
+  "sub_head": "AIF – VC (Venture Capital)"
+ },
+ {
+  "asset_head": "Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:46:56.949494",
+  "name": 6,
+  "shortcode": "EQ",
+  "sub_head": "OTHERS"
+ },
+ {
+  "asset_head": "Non-Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:47:13.519313",
+  "name": 7,
+  "shortcode": "NEQ",
+  "sub_head": "AIF – VD (Venture Debt)"
+ },
+ {
+  "asset_head": "Non-Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 12:11:58.726177",
+  "name": 8,
+  "shortcode": "NEQ",
+  "sub_head": "AIF – RE (Real Estate)"
+ },
+ {
+  "asset_head": "Non-Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:47:38.716909",
+  "name": 9,
+  "shortcode": "NEQ",
+  "sub_head": "AIF – Infra (Infrastructure Funds)"
+ },
+ {
+  "asset_head": "Non-Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:47:52.567072",
+  "name": 10,
+  "shortcode": "NEQ",
+  "sub_head": "AIF – PC (Private Credit / Performing Credit)"
+ },
+ {
+  "asset_head": "Non-Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:48:06.801595",
+  "name": 11,
+  "shortcode": "NEQ",
+  "sub_head": "AIF – SS (Special Situation)"
+ },
+ {
+  "asset_head": "Non-Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:48:21.529416",
+  "name": 12,
+  "shortcode": "NEQ",
+  "sub_head": "AIF – Others"
+ },
+ {
+  "asset_head": "Non-Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:48:35.374054",
+  "name": 13,
+  "shortcode": "NEQ",
+  "sub_head": "INVITS"
+ },
+ {
+  "asset_head": "Non-Equity",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:48:48.117716",
+  "name": 14,
+  "shortcode": "NEQ",
+  "sub_head": "OTHERS"
+ },
+ {
+  "asset_head": "Knowledge Management",
+  "docstatus": 0,
+  "doctype": "Asset Head Sub Head",
+  "modified": "2026-06-05 11:48:56.993121",
+  "name": 15,
+  "shortcode": "KM",
+  "sub_head": "-"
+ }
+]

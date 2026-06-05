@@ -1,0 +1,74 @@
+[
+ {
+  "category_code": "NL",
+  "category_name": "Newsletter",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-05 13:18:07.089749",
+  "name": "NL"
+ },
+ {
+  "category_code": "PRN",
+  "category_name": "Portfolio Review Note",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-05 13:18:09.373286",
+  "name": "PRN"
+ },
+ {
+  "category_code": "AFS",
+  "category_name": "Annual Financial Statement",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-05 13:18:10.913361",
+  "name": "AFS"
+ },
+ {
+  "category_code": "CAS",
+  "category_name": "Capital Account Statement",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-05 13:18:08.667275",
+  "name": "CAS"
+ },
+ {
+  "category_code": "PD",
+  "category_name": "Pitch Deck",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-05 11:09:58.324056",
+  "name": "PD"
+ },
+ {
+  "category_code": "DDP",
+  "category_name": "Due Diligence Pack",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-05 13:18:10.215050",
+  "name": "DDP"
+ },
+ {
+  "category_code": "DD",
+  "category_name": "Due Diligence",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-04 11:38:35.622013",
+  "name": "DD"
+ },
+ {
+  "category_code": "PU",
+  "category_name": "Portfolio Update",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-05 13:18:07.933700",
+  "name": "PU"
+ },
+ {
+  "category_code": "SOA",
+  "category_name": "Statement of Account",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-05 13:18:06.338888",
+  "name": "SOA"
+ }
+]

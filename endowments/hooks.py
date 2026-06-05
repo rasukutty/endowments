@@ -148,23 +148,11 @@ app_license = "mit"
 # Scheduled Tasks
 # ---------------
 
-# scheduler_events = {
-# 	"all": [
-# 		"endowments.tasks.all"
-# 	],
-# 	"daily": [
-# 		"endowments.tasks.daily"
-# 	],
-# 	"hourly": [
-# 		"endowments.tasks.hourly"
-# 	],
-# 	"weekly": [
-# 		"endowments.tasks.weekly"
-# 	],
-# 	"monthly": [
-# 		"endowments.tasks.monthly"
-# 	],
-# }
+scheduler_events = {
+	"all": [
+		"endowments.utils.email_fetcher.fetch_emails_scheduled"
+	],
+}
 
 # Testing
 # -------
@@ -242,3 +230,11 @@ app_license = "mit"
 # 	"Logging DocType Name": 30  # days to retain logs
 # }
 
+
+fixtures = [
+    "Workspace Sidebar",
+    "Workspace",
+    "Asset Head Sub Head",
+    "Current Fund Status",
+    "Fund Document Category",
+]

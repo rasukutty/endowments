@@ -1,0 +1,130 @@
+{
+ "actions": [],
+ "creation": "2026-06-04 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "original_filename",
+  "col1",
+  "file_extension",
+  "col2",
+  "file_size_kb",
+  "sec1",
+  "file",
+  "col3",
+  "unlock_status",
+  "col4",
+  "fund_document",
+  "sec2",
+  "unlock_note",
+  "pdf_thumbnail",
+  "duplicate_of"
+ ],
+ "fields": [
+  {
+   "fieldname": "original_filename",
+   "fieldtype": "Data",
+   "label": "Original Filename",
+   "in_list_view": 1,
+   "read_only": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "col1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "file_extension",
+   "fieldtype": "Data",
+   "label": "Extension",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "col2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "file_size_kb",
+   "fieldtype": "Float",
+   "label": "Size (KB)",
+   "read_only": 1,
+   "precision": "1"
+  },
+  {
+   "fieldname": "sec1",
+   "fieldtype": "Section Break",
+   "label": "File & Status"
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Attach",
+   "label": "File",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "col3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "unlock_status",
+   "fieldtype": "Select",
+   "label": "Unlock Status",
+   "options": "Not Applicable\nUnlocked\nPassword Required\nFailed",
+   "default": "Not Applicable",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "col4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fund_document",
+   "fieldtype": "Link",
+   "label": "Linked Fund Document",
+   "options": "Fund Document",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sec2",
+   "fieldtype": "Section Break",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "unlock_note",
+   "fieldtype": "Small Text",
+   "label": "Unlock Note",
+   "read_only": 1,
+   "description": "Details about the unlock attempt or reason for failure"
+  },
+  {
+   "fieldname": "pdf_thumbnail",
+   "fieldtype": "Attach Image",
+   "label": "PDF Page 1 Thumbnail",
+   "read_only": 1,
+   "description": "Auto-generated preview of the first page of the PDF"
+  },
+  {
+   "fieldname": "duplicate_of",
+   "fieldtype": "Link",
+   "label": "Duplicate of Fund Document",
+   "options": "Fund Document",
+   "read_only": 1,
+   "description": "Set when this attachment matches an existing Clean Document — requires user resolution"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-06-04 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "Email Log Attachment",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}
