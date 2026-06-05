@@ -234,8 +234,6 @@ scheduler_events = {
 fixtures = [
     "Workspace Sidebar",
     "Workspace",
-    "Asset Head",
-    "Sub Head",
     "Asset Head Sub Head",
     "Current Fund Status",
     "Fund Document Category",
