@@ -1,0 +1,98 @@
+[
+ {
+  "description": "Mutual Fund",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 13:03:40.171478",
+  "name": 9,
+  "name1": "MF (Mutual Fund)"
+ },
+ {
+  "description": "",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 10:52:36.962396",
+  "name": 12,
+  "name1": "Others"
+ },
+ {
+  "description": "Real Estate",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 13:03:07.504439",
+  "name": 14,
+  "name1": "AIF – RE (Real Estate)"
+ },
+ {
+  "description": "Infrastructure Funds",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 13:02:58.438870",
+  "name": 15,
+  "name1": "AIF – Infra (Infrastructure Funds)"
+ },
+ {
+  "description": "",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 10:54:22.723662",
+  "name": 16,
+  "name1": "AIF – Others"
+ },
+ {
+  "description": "",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 10:54:31.206079",
+  "name": 17,
+  "name1": "INVITS"
+ },
+ {
+  "description": "",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 10:54:39.293779",
+  "name": 18,
+  "name1": "-"
+ },
+ {
+  "description": "Private Credit / Performing Credit",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 13:02:47.757212",
+  "name": 19,
+  "name1": "AIF – PC (Private Credit / Performing Credit)"
+ },
+ {
+  "description": "Venture Capital",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 13:03:23.809474",
+  "name": 11,
+  "name1": "AIF – VC (Venture Capital)"
+ },
+ {
+  "description": "Special Situation",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 13:02:39.663855",
+  "name": 20,
+  "name1": "AIF – SS (Special Situation)"
+ },
+ {
+  "description": "Public Market",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 13:03:31.306561",
+  "name": 10,
+  "name1": "AIF – PM (Public Market)"
+ },
+ {
+  "description": "Venture Debt",
+  "docstatus": 0,
+  "doctype": "Sub Head",
+  "modified": "2026-06-04 13:03:14.526839",
+  "name": 13,
+  "name1": "AIF – VD (Venture Debt)"
+ }
+]
