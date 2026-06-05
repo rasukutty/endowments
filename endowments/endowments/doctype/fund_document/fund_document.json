@@ -6,6 +6,12 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "current_fund_status",
+  "asset_head",
+  "col_ah",
+  "sub_head",
+  "file_reference",
+  "sec0",
   "fund_name",
   "financial_year",
   "col1",
@@ -20,9 +26,52 @@
   "col3",
   "file_extension",
   "parseable",
-  "notes"
+  "notes",
+  "sec_source",
+  "source",
+  "col4",
+  "email_log"
  ],
  "fields": [
+  {
+   "fieldname": "current_fund_status",
+   "fieldtype": "Link",
+   "label": "Current Fund Status",
+   "options": "Current Fund Status",
+   "in_list_view": 0,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "asset_head",
+   "fieldtype": "Link",
+   "label": "Asset Head",
+   "options": "Asset Head",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "col_ah",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sub_head",
+   "fieldtype": "Link",
+   "label": "Sub Head",
+   "options": "Sub Head",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "file_reference",
+   "fieldtype": "Data",
+   "label": "File Reference",
+   "in_list_view": 0
+  },
+  {
+   "fieldname": "sec0",
+   "fieldtype": "Section Break",
+   "label": "Fund Details"
+  },
   {
    "fieldname": "fund_name",
    "fieldtype": "Data",
@@ -114,6 +163,33 @@
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes"
+  },
+  {
+   "fieldname": "sec_source",
+   "fieldtype": "Section Break",
+   "label": "Source"
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Source",
+   "options": "\nManual Upload\nEmail",
+   "default": "Manual Upload",
+   "in_list_view": 0,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "col4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "email_log",
+   "fieldtype": "Link",
+   "label": "Email Log",
+   "options": "Email Log",
+   "read_only": 1,
+   "description": "The email from which this document was imported"
   }
  ],
  "links": [],

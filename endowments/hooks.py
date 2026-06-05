@@ -148,23 +148,11 @@ app_license = "mit"
 # Scheduled Tasks
 # ---------------
 
-# scheduler_events = {
-# 	"all": [
-# 		"endowments.tasks.all"
-# 	],
-# 	"daily": [
-# 		"endowments.tasks.daily"
-# 	],
-# 	"hourly": [
-# 		"endowments.tasks.hourly"
-# 	],
-# 	"weekly": [
-# 		"endowments.tasks.weekly"
-# 	],
-# 	"monthly": [
-# 		"endowments.tasks.monthly"
-# 	],
-# }
+scheduler_events = {
+	"all": [
+		"endowments.utils.email_fetcher.fetch_emails_scheduled"
+	],
+}
 
 # Testing
 # -------
