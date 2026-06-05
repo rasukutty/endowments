@@ -1865,6 +1865,7 @@ page.main.html(`
 let allRows = [], filteredRows = [], reviewRows = [];
 let allCats = [];
 
+
 // Returns "CODE — Name" if a category name exists (even if same as code when user updates it)
 // Once the user sets a proper name in Document Category, it will show automatically.
 function _catLabel(code) {
@@ -2164,11 +2165,9 @@ function populateFilters() {
     msQtr.populate(['Q1','Q2','Q3','Q4']);
     msMon.populate(MONTH_ORDER);
     msCat.populate(
-        [...new Set(src.map(r => r.category).filter(Boolean))].sort().map(code => {
-            const catDoc = allCats.find(c => c.category_code === code);
-            const label  = catDoc?.category_name ? `${code} — ${catDoc.category_name}` : code;
-            return { value: code, label };
-        })
+        [...new Set(src.map(r => r.category).filter(Boolean))].sort().map(code => ({
+            value: code, label: _catLabel(code)
+        }))
     );
 }
 
@@ -3635,7 +3634,7 @@ function renderFundDocs(fundName, docs) {
                 const ext = r.file_extension || '';
                 return `<div class="fdd-fund-doc-row">
                     ${q !== 'No Quarter' ? `<span class="fdd-qtr-chip fdd-fund-doc-qtr">${q}</span>` : ''}
-                    ${r.category ? `<span class="fdd-cat-chip" style="font-size:11px">${r.category}</span>` : ''}
+                    ${r.category ? `<span class="fdd-cat-chip" style="font-size:11px" title="${_esc(_catLabel(r.category))}">${_esc(_catLabel(r.category))}</span>` : ''}
                     <span class="fdd-fund-doc-name">${link}${ext ? ` <span class="fdd-ext ${extClass(ext)}" style="font-size:9px">${ext}</span>` : ''}</span>
                 </div>`;
             });

@@ -937,21 +937,19 @@ def get_all_fund_documents():
         order_by='modified desc'
     )
 
-    # Resolve display names for Asset Head and Sub Head (batch lookups)
-    ah_ids = list({d['asset_head'] for d in docs if d.get('asset_head')})
-    sh_ids = list({d['sub_head']   for d in docs if d.get('sub_head')})
+    # Resolve display names using the Asset Head Sub Head combined mapping table
+    # (not the separate Asset Head / Sub Head doctypes)
+    global _MAPPING_CACHE
+    _MAPPING_CACHE = None   # always fresh for this API call
+    mappings = _get_all_mappings()
 
-    ah_map = {}
-    if ah_ids:
-        for row in frappe.get_all('Asset Head', filters={'name': ['in', ah_ids]},
-                                  fields=['name', 'asset_name']):
-            ah_map[str(row['name'])] = row['asset_name'] or str(row['name'])
-
-    sh_map = {}
-    if sh_ids:
-        for row in frappe.get_all('Sub Head', filters={'name': ['in', sh_ids]},
-                                  fields=['name', 'name1']):
-            sh_map[str(row['name'])] = row['name1'] or str(row['name'])
+    ah_map = {}   # asset_head_id (str) → asset_name
+    sh_map = {}   # sub_head_id   (str) → name1
+    for m in mappings:
+        if m.get('asset_head_id') and m.get('asset_name'):
+            ah_map[str(m['asset_head_id'])] = m['asset_name']
+        if m.get('sub_head_id') and m.get('sub_name1'):
+            sh_map[str(m['sub_head_id'])] = m['sub_name1']
 
     # Batch resolve sender_email from linked Email Log (only for email-sourced docs)
     el_ids = list({d['email_log'] for d in docs if d.get('email_log')})
