@@ -4397,7 +4397,7 @@ document.getElementById('el-status-filter').addEventListener('change', () => {
 document.querySelectorAll('.c-action-col').forEach(el => el.style.display = 'none');
 
 fetchDocuments();
-fetchCategories();
+fetchCategories(() => { if (allRows.length) populateFilters(); });
 fetchAssetHeads();
 fetchFundStatuses();
 
