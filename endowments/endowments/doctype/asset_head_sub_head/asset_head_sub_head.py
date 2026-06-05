@@ -4,6 +4,10 @@ from frappe.model.document import Document
 
 class AssetHeadSubHead(Document):
 	def validate(self):
+		# Skip duplicate check during fixture import / migrate sync
+		if frappe.flags.in_import or frappe.flags.in_migrate:
+			return
+
 		existing = frappe.db.get_value(
 			'Asset Head Sub Head',
 			{'asset_head': self.asset_head, 'sub_head': self.sub_head, 'name': ('!=', self.name)},
