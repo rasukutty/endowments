@@ -188,95 +188,53 @@ def _unlock_attachment(filename, data, password_hints=None):
 
 # ─── email cover page + PDF merge ────────────────────────────────────────────
 
-def _create_cover_page_pdf(log, attachment_filename=""):
-	"""
-	Generate a styled cover-page PDF from email metadata (from/to/cc/subject/date/body).
-	Returns PDF bytes.
-	"""
-	try:
-		from weasyprint import HTML
-		import html as _html
+def _build_cover_html(log, attachment_filename=""):
+	"""Build the HTML string for the email cover page."""
+	import html as _html, re as _re
 
-		received = str(log.received_at or "")[:19] if log.received_at else ""
-		sender   = _html.escape(f"{log.sender_name or ''} <{log.sender_email or ''}>".strip(" <>"))
-		subject  = _html.escape(log.subject or "(No Subject)")
-		fname    = _html.escape(attachment_filename)
-		body_raw = log.email_body or ""
+	received = str(log.received_at or "")[:19] if log.received_at else ""
+	sender   = _html.escape(f"{log.sender_name or ''} <{log.sender_email or ''}>".strip(" <>"))
+	subject  = _html.escape(log.subject or "(No Subject)")
+	fname    = _html.escape(attachment_filename)
+	body_raw = log.email_body or ""
 
-		# Parse To/CC from notes
-		import re as _re
-		to_val = cc_val = ""
-		if log.notes:
-			to_match = _re.search(r'^To:\s*(.+)$', log.notes, _re.MULTILINE)
-			cc_match = _re.search(r'^CC:\s*(.+)$', log.notes, _re.MULTILINE)
-			to_val = _html.escape((to_match.group(1) or "").strip()) if to_match else ""
-			cc_val = _html.escape((cc_match.group(1) or "").strip()) if cc_match else ""
+	to_val = cc_val = ""
+	if log.notes:
+		to_match = _re.search(r'^To:\s*(.+)$', log.notes, _re.MULTILINE)
+		cc_match = _re.search(r'^CC:\s*(.+)$', log.notes, _re.MULTILINE)
+		to_val = _html.escape((to_match.group(1) or "").strip()) if to_match else ""
+		cc_val = _html.escape((cc_match.group(1) or "").strip()) if cc_match else ""
 
-		# Build To/CC rows
-		to_row = f'<tr><td>To</td><td>{to_val}</td></tr>' if to_val else ""
-		cc_row = f'<tr><td>CC</td><td>{cc_val}</td></tr>' if cc_val else ""
+	to_row = f'<tr><td class="lbl">To</td><td>{to_val}</td></tr>' if to_val else ""
+	cc_row = f'<tr><td class="lbl">CC</td><td>{cc_val}</td></tr>' if cc_val else ""
 
-		# Email body rendering
-		is_html_body = bool('<' in body_raw and '>' in body_raw)
-		body_section = (
-			f'<div class="body-html">{body_raw}</div>'
-			if is_html_body
-			else f'<pre class="body-text">{_html.escape(body_raw)}</pre>'
-		)
+	is_html_body = bool('<' in body_raw and '>' in body_raw)
+	body_section = (
+		f'<div class="body-html">{body_raw}</div>'
+		if is_html_body
+		else f'<pre class="body-text">{_html.escape(body_raw)}</pre>'
+	)
 
-		html_content = f"""<!DOCTYPE html>
+	return f"""<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <style>
   @page {{ size: A4; margin: 18mm 16mm; }}
-  body {{
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 11px; color: #111; line-height: 1.65;
-  }}
-  .cover-header {{
-    background: #1e3a5f; color: #fff;
-    padding: 16px 20px; margin-bottom: 20px;
-    border-radius: 4px;
-  }}
-  .cover-header h1 {{
-    margin: 0 0 4px; font-size: 17px; font-weight: 700; letter-spacing: -.2px;
-  }}
-  .cover-header .fname {{
-    font-size: 10px; opacity: .75; margin: 0; word-break: break-all;
-  }}
-  .meta-table {{
-    width: 100%; border-collapse: collapse; margin-bottom: 18px;
-    border: 1px solid #e0e0e0; border-radius: 4px; overflow: hidden;
-  }}
+  body {{ font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; line-height: 1.65; }}
+  .cover-header {{ background: #1e3a5f; color: #fff; padding: 16px 20px; margin-bottom: 20px; border-radius: 4px; }}
+  .cover-header h1 {{ margin: 0 0 4px; font-size: 17px; font-weight: 700; letter-spacing: -.2px; }}
+  .cover-header .fname {{ font-size: 10px; opacity: .75; margin: 0; word-break: break-all; }}
+  .meta-table {{ width: 100%; border-collapse: collapse; margin-bottom: 18px; border: 1px solid #e0e0e0; }}
   .meta-table tr:last-child td {{ border-bottom: none; }}
-  .meta-table td {{
-    padding: 7px 10px; border-bottom: 1px solid #e0e0e0; vertical-align: top;
-  }}
-  .meta-table td.lbl {{
-    font-weight: 700; color: #4b5563; width: 72px;
-    white-space: nowrap; background: #f9fafb;
-  }}
-  .divider {{
-    border: none; border-top: 2px solid #1e3a5f; margin: 0 0 14px;
-  }}
-  .body-label {{
-    font-weight: 700; color: #4b5563; font-size: 10px;
-    text-transform: uppercase; letter-spacing: .6px; margin-bottom: 8px;
-  }}
-  .body-text {{
-    white-space: pre-wrap; word-break: break-word;
-    font-family: inherit; font-size: 11px;
-    background: #f9fafb; padding: 12px 14px;
-    border: 1px solid #e0e0e0; border-radius: 3px;
-  }}
+  .meta-table td {{ padding: 7px 10px; border-bottom: 1px solid #e0e0e0; vertical-align: top; }}
+  .meta-table td.lbl {{ font-weight: 700; color: #4b5563; width: 72px; white-space: nowrap; background: #f9fafb; }}
+  .divider {{ border: none; border-top: 2px solid #1e3a5f; margin: 0 0 14px; }}
+  .body-label {{ font-weight: 700; color: #4b5563; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 8px; }}
+  .body-text {{ white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 11px; background: #f9fafb; padding: 12px 14px; border: 1px solid #e0e0e0; border-radius: 3px; }}
   .body-html {{ font-size: 11px; word-break: break-word; }}
   .body-html img {{ max-width: 100%; height: auto; }}
-  .footer {{
-    margin-top: 24px; font-size: 9px; color: #9ca3af;
-    border-top: 1px solid #e5e7eb; padding-top: 6px;
-    display: flex; justify-content: space-between;
-  }}
+  .footer {{ margin-top: 24px; font-size: 9px; color: #9ca3af; border-top: 1px solid #e5e7eb; padding-top: 6px; }}
 </style>
 </head>
 <body>
@@ -286,21 +244,38 @@ def _create_cover_page_pdf(log, attachment_filename=""):
   </div>
   <table class="meta-table">
     <tr><td class="lbl">From</td><td>{sender}</td></tr>
-    {to_row}
-    {cc_row}
+    {to_row}{cc_row}
     <tr><td class="lbl">Subject</td><td><strong>{subject}</strong></td></tr>
     <tr><td class="lbl">Received</td><td>{received}</td></tr>
   </table>
   <hr class="divider">
   <div class="body-label">Email Body</div>
   {body_section}
-  <div class="footer">
-    <span>Fund Documents Dashboard &mdash; Azim Premji Foundation</span>
-    <span>{received}</span>
-  </div>
+  <div class="footer">Fund Documents Dashboard &mdash; Azim Premji Foundation &nbsp;|&nbsp; {received}</div>
 </body>
 </html>"""
 
+
+def _create_cover_page_pdf(log, attachment_filename=""):
+	"""
+	Generate a styled cover-page PDF from email metadata.
+	Tries Frappe's built-in wkhtmltopdf first (available on Frappe Cloud),
+	then falls back to weasyprint.
+	"""
+	html_content = _build_cover_html(log, attachment_filename)
+
+	# Primary: Frappe's wkhtmltopdf wrapper (works on Frappe Cloud without extra deps)
+	try:
+		from frappe.utils.pdf import get_pdf
+		pdf_bytes = get_pdf(html_content)
+		if pdf_bytes:
+			return pdf_bytes
+	except Exception:
+		pass
+
+	# Fallback: weasyprint
+	try:
+		from weasyprint import HTML
 		return HTML(string=html_content).write_pdf()
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), "Cover page generation failed")
@@ -308,20 +283,39 @@ def _create_cover_page_pdf(log, attachment_filename=""):
 
 
 def _merge_pdfs(cover_bytes, attachment_bytes):
-	"""Prepend cover_bytes (Page 1) before all pages of attachment_bytes."""
+	"""Prepend cover_bytes (Page 1) before all pages of attachment_bytes.
+	Tries pikepdf first, then falls back to pypdf (pure Python, no system deps).
+	"""
+	import io
+
+	# Primary: pikepdf
 	try:
-		import pikepdf, io
-		out  = pikepdf.Pdf.new()
-		cov  = pikepdf.open(io.BytesIO(cover_bytes))
-		att  = pikepdf.open(io.BytesIO(attachment_bytes))
+		import pikepdf
+		out = pikepdf.Pdf.new()
+		cov = pikepdf.open(io.BytesIO(cover_bytes))
+		att = pikepdf.open(io.BytesIO(attachment_bytes))
 		out.pages.extend(cov.pages)
 		out.pages.extend(att.pages)
-		buf  = io.BytesIO()
+		buf = io.BytesIO()
 		out.save(buf)
 		return buf.getvalue()
 	except Exception:
-		frappe.log_error(frappe.get_traceback(), "PDF merge failed")
-		return attachment_bytes  # fallback: return original
+		pass
+
+	# Fallback: pypdf (pure Python, available on Frappe Cloud)
+	try:
+		from pypdf import PdfWriter, PdfReader
+		writer = PdfWriter()
+		for page in PdfReader(io.BytesIO(cover_bytes)).pages:
+			writer.add_page(page)
+		for page in PdfReader(io.BytesIO(attachment_bytes)).pages:
+			writer.add_page(page)
+		buf = io.BytesIO()
+		writer.write(buf)
+		return buf.getvalue()
+	except Exception:
+		frappe.log_error(frappe.get_traceback(), "PDF merge failed (both pikepdf and pypdf)")
+		return attachment_bytes  # last resort: return original without cover
 
 
 @frappe.whitelist()
