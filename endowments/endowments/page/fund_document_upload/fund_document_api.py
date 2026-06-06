@@ -10,34 +10,49 @@ MONTH_TO_QUARTER = {
     'Jan': 'Q4', 'Feb': 'Q4', 'Mar': 'Q4',
 }
 
+# Normalise full or abbreviated month names → 3-letter abbreviation
+MONTH_NORMALISE = {
+    'january': 'Jan', 'february': 'Feb', 'march': 'Mar',
+    'april': 'Apr', 'may': 'May', 'june': 'Jun',
+    'july': 'Jul', 'august': 'Aug', 'september': 'Sep',
+    'october': 'Oct', 'november': 'Nov', 'december': 'Dec',
+    'jan': 'Jan', 'feb': 'Feb', 'mar': 'Mar', 'apr': 'Apr',
+    'jun': 'Jun', 'jul': 'Jul', 'aug': 'Aug', 'sep': 'Sep',
+    'oct': 'Oct', 'nov': 'Nov', 'dec': 'Dec',
+}
+
+def _normalise_month(raw):
+    """Convert any month spelling (July, JULY, Jul) to the canonical 3-letter form."""
+    return MONTH_NORMALISE.get(raw.lower().strip(), raw.capitalize())
+
 # New format: {status}_{asset_head_shortcode}_{sub_head}_{fund_name}_{FY}_{quarter}_{month}_{category}_{file_reference}
-# FY may appear as FY2526 or bare 2526; sub_head may contain hyphens; month is case-insensitive 3-letter
+# month token accepts 3–9 letters to handle full names like "July", "August"
 NEW_PATTERN = re.compile(
-    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_(Q\d)_([A-Za-z]{3})_([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
+    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_(Q\d)_([A-Za-z]{3,9})_([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
     re.IGNORECASE
 )
 
 # New format — month before quarter:
 # {status}_{asset_head_shortcode}_{sub_head}_{fund_name}_{FY}_{month}_{cal_year_2digit}_{quarter}_{category}_{file_reference}
 NEW_PATTERN_MONTH_FIRST = re.compile(
-    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_([A-Za-z]{3})_(\d{2})_(Q\d)_([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
+    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_([A-Za-z]{3,9})_(\d{2})_(Q\d)_([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
     re.IGNORECASE
 )
 
 # New format — quarter missing (double underscore):
 # {status}_{asset_head_shortcode}_{sub_head}_{fund_name}_{FY}_{month}_{cal_year_2digit}__{category}_{file_reference}
 NEW_PATTERN_NO_QTR = re.compile(
-    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_([A-Za-z]{3})_(\d{2})__([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
+    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_([A-Za-z]{3,9})_(\d{2})__([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
     re.IGNORECASE
 )
 
-# Legacy patterns (fund_name first, then FY)
+# Legacy patterns (fund_name first, then FY) — also widened to 3–9 letters
 PATTERNS = [
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})_(Q\d+)_([A-Z0-9]+)(?:\.[a-zA-Z]+)?$'),
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})_(Q\d+)(?:\.[a-zA-Z]+)?$'),
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})_(Q\d+)([A-Z]+)(?:\.[a-zA-Z]+)?$'),
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})__([A-Z0-9]+)(?:_([A-Z0-9]+))?(?:\.[a-zA-Z]+)?$'),
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})_(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})_(Q\d+)_([A-Z0-9]+)(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})_(Q\d+)(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})_(Q\d+)([A-Z]+)(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})__([A-Z0-9]+)(?:_([A-Z0-9]+))?(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})_(?:\.[a-zA-Z]+)?$'),
 ]
 
 
@@ -226,7 +241,7 @@ def parse_filename(filename):
             fy = 'FY' + fy
         else:
             fy = fy.upper()
-        month    = month.capitalize()
+        month    = _normalise_month(month)
         quarter  = MONTH_TO_QUARTER.get(month, quarter.upper() if quarter else '')
         category = category.upper()
 
@@ -297,7 +312,7 @@ def parse_filename(filename):
             groups = m.groups()
             fund = groups[0].strip()
             fy = groups[1]
-            month = groups[2].capitalize()
+            month = _normalise_month(groups[2])
             cal_year = '20' + groups[3]
             quarter = MONTH_TO_QUARTER.get(month, '')
             category = ''

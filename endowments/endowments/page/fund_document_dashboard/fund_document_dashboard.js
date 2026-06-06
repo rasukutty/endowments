@@ -643,36 +643,47 @@ $('<style id="fdd-styles">').text(`
 
   /* KPI drill-down popup */
   .fdd-drill-overlay {
-    position:fixed; inset:0; background:rgba(15,23,42,.45);
+    position:fixed; inset:0; background:rgba(15,23,42,.55);
     z-index:9999; display:flex; align-items:center; justify-content:center;
     animation:pmFade .15s ease-out;
   }
   .fdd-drill-modal {
     background:#fff; border-radius:var(--r-lg); padding:0;
-    min-width:360px; max-width:520px; width:90%; max-height:70vh;
-    box-shadow:0 20px 60px rgba(0,0,0,.2); display:flex; flex-direction:column;
+    width:min(600px,92vw); height:min(72vh,640px);
+    box-shadow:0 24px 80px rgba(0,0,0,.25); display:flex; flex-direction:column;
     animation:pmUp .2s ease-out;
   }
   .fdd-drill-hdr {
     display:flex; align-items:center; justify-content:space-between;
-    padding:18px 22px 14px; border-bottom:1px solid var(--gray-200);
+    padding:18px 22px 14px; border-bottom:1px solid var(--gray-200); flex-shrink:0;
   }
-  .fdd-drill-title { font-size:15px; font-weight:800; color:var(--gray-900); }
+  .fdd-drill-title { font-size:16px; font-weight:800; color:var(--gray-900); }
   .fdd-drill-close {
-    width:28px; height:28px; border-radius:50%; border:none; background:var(--gray-100);
+    width:30px; height:30px; border-radius:50%; border:none; background:var(--gray-100);
     cursor:pointer; font-size:16px; color:var(--gray-500); display:flex; align-items:center; justify-content:center;
   }
   .fdd-drill-close:hover { background:var(--gray-200); color:var(--gray-900); }
-  .fdd-drill-body { overflow-y:auto; padding:10px 0 8px; }
+  .fdd-drill-search {
+    padding:10px 22px 8px; border-bottom:1px solid var(--gray-100); flex-shrink:0;
+  }
+  .fdd-drill-search input {
+    width:100%; box-sizing:border-box; padding:7px 12px; border:1px solid var(--gray-200);
+    border-radius:8px; font-size:13px; outline:none;
+  }
+  .fdd-drill-search input:focus { border-color:var(--blue-md); }
+  .fdd-drill-body { flex:1; overflow-y:auto; }
   .fdd-drill-row {
     display:flex; align-items:center; justify-content:space-between;
-    padding:9px 22px; font-size:13px; color:var(--gray-700);
-    border-bottom:1px solid var(--gray-100);
+    padding:10px 22px; font-size:13px; color:var(--gray-700);
+    border-bottom:1px solid var(--gray-100); gap:12px;
   }
   .fdd-drill-row:last-child { border-bottom:none; }
-  .fdd-drill-name { font-weight:600; flex:1; margin-right:12px; }
-  .fdd-drill-count { font-size:12px; font-weight:700; background:var(--blue-lt); color:var(--blue-md); padding:2px 10px; border-radius:20px; white-space:nowrap; }
+  .fdd-drill-row:hover { background:var(--gray-50); }
+  .fdd-drill-idx { font-size:11px; color:var(--gray-400); min-width:22px; }
+  .fdd-drill-name { font-weight:600; flex:1; }
   .fdd-drill-sub   { font-size:11px; color:var(--gray-400); margin-top:2px; }
+  .fdd-drill-count { font-size:12px; font-weight:700; background:var(--blue-lt); color:var(--blue-md); padding:3px 12px; border-radius:20px; white-space:nowrap; flex-shrink:0; }
+  .fdd-drill-empty { text-align:center; padding:40px 20px; color:var(--gray-400); font-size:13px; }
   .fdd-kpi-card.clickable { cursor:pointer; }
   .fdd-kpi-card.clickable:hover { box-shadow:var(--sh-md); transform:translateY(-2px); }
 
@@ -2182,26 +2193,42 @@ function updateKPICards() {
 function showKpiDrillDown(title, rows) {
     const overlay = document.createElement('div');
     overlay.className = 'fdd-drill-overlay';
+
+    function buildRows(list) {
+        if (!list.length) return `<div class="fdd-drill-empty">No results found</div>`;
+        return list.map((r, i) => `
+            <div class="fdd-drill-row">
+              <span class="fdd-drill-idx">${i + 1}</span>
+              <div style="flex:1;min-width:0">
+                <div class="fdd-drill-name">${_esc(r.name)}</div>
+                ${r.sub ? `<div class="fdd-drill-sub">${_esc(r.sub)}</div>` : ''}
+              </div>
+              <span class="fdd-drill-count">${r.count} doc${r.count !== 1 ? 's' : ''}</span>
+            </div>`).join('');
+    }
+
     overlay.innerHTML = `
       <div class="fdd-drill-modal">
         <div class="fdd-drill-hdr">
           <span class="fdd-drill-title">${title}</span>
           <button class="fdd-drill-close">✕</button>
         </div>
-        <div class="fdd-drill-body">
-          ${rows.map(r => `
-            <div class="fdd-drill-row">
-              <div>
-                <div class="fdd-drill-name">${_esc(r.name)}</div>
-                ${r.sub ? `<div class="fdd-drill-sub">${_esc(r.sub)}</div>` : ''}
-              </div>
-              <span class="fdd-drill-count">${r.count} doc${r.count !== 1 ? 's' : ''}</span>
-            </div>`).join('')}
+        <div class="fdd-drill-search">
+          <input type="text" placeholder="Search…" id="fdd-drill-search-input">
         </div>
+        <div class="fdd-drill-body" id="fdd-drill-body">${buildRows(rows)}</div>
       </div>`;
+
     document.body.appendChild(overlay);
+
     overlay.querySelector('.fdd-drill-close').addEventListener('click', () => overlay.remove());
     overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+
+    overlay.querySelector('#fdd-drill-search-input').addEventListener('input', function() {
+        const q = this.value.toLowerCase();
+        const filtered = q ? rows.filter(r => r.name.toLowerCase().includes(q)) : rows;
+        overlay.querySelector('#fdd-drill-body').innerHTML = buildRows(filtered);
+    });
 }
 
 function updateTabBadges() {
