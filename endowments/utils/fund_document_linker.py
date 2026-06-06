@@ -19,20 +19,18 @@ from endowments.endowments.page.fund_document_upload.fund_document_api import (
 
 def _resolve_from_mapping(parsed):
     """
-    Resolve asset_head_id and sub_head_id using the Asset Head Sub Head
-    combined mapping table as the sole source of truth.
+    Resolve asset_head and sub_head text values using Asset Head Sub Head as sole source of truth.
 
-    Returns (asset_head_id, sub_head_id, combination_valid)
-      combination_valid = True  → found in mapping table (valid)
+    Returns (asset_head_text, sub_head_text, combination_valid)
+      combination_valid = True  → found; texts are the canonical values to store
       combination_valid = False → tokens not found at all
       combination_valid = None  → asset head matched but sub head not mapped to it
     """
-    asset_token = parsed.get('_resolved_asset_head_id') and None   # already resolved?
-    ah_id = parsed.get('_resolved_asset_head_id')
-    sh_id = parsed.get('_resolved_sub_head_id')
+    ah = parsed.get('_resolved_asset_head')
+    sh = parsed.get('_resolved_sub_head')
 
-    if ah_id and sh_id:
-        return ah_id, sh_id, True   # pre-resolved by parse_filename
+    if ah and sh:
+        return ah, sh, True   # pre-resolved by parse_filename
 
     shortcode = parsed.get('asset_head_shortcode', '').strip()
     sub_name  = parsed.get('sub_head_name', '').strip()
@@ -158,7 +156,7 @@ def _link_single_attachment(row, email_log_name):
         combo_valid is True
         and parsed.get("parseable")
         and parsed.get("fund_name") and parsed.get("financial_year") and parsed.get("month")
-        and category_code and status_id and ah_id and sh_id
+        and category_code and status_id and ah_id and sh_id   # noqa: ah_id/sh_id = text values here
         and file_ref
     )
 

@@ -10,66 +10,61 @@ MONTH_TO_QUARTER = {
     'Jan': 'Q4', 'Feb': 'Q4', 'Mar': 'Q4',
 }
 
+# Normalise full or abbreviated month names → 3-letter abbreviation
+MONTH_NORMALISE = {
+    'january': 'Jan', 'february': 'Feb', 'march': 'Mar',
+    'april': 'Apr', 'may': 'May', 'june': 'Jun',
+    'july': 'Jul', 'august': 'Aug', 'september': 'Sep',
+    'october': 'Oct', 'november': 'Nov', 'december': 'Dec',
+    'jan': 'Jan', 'feb': 'Feb', 'mar': 'Mar', 'apr': 'Apr',
+    'jun': 'Jun', 'jul': 'Jul', 'aug': 'Aug', 'sep': 'Sep',
+    'oct': 'Oct', 'nov': 'Nov', 'dec': 'Dec',
+}
+
+def _normalise_month(raw):
+    """Convert any month spelling (July, JULY, Jul) to the canonical 3-letter form."""
+    return MONTH_NORMALISE.get(raw.lower().strip(), raw.capitalize())
+
 # New format: {status}_{asset_head_shortcode}_{sub_head}_{fund_name}_{FY}_{quarter}_{month}_{category}_{file_reference}
-# FY may appear as FY2526 or bare 2526; sub_head may contain hyphens; month is case-insensitive 3-letter
+# month token accepts 3–9 letters to handle full names like "July", "August"
 NEW_PATTERN = re.compile(
-    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_(Q\d)_([A-Za-z]{3})_([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
+    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_(Q\d)_([A-Za-z]{3,9})_([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
     re.IGNORECASE
 )
 
 # New format — month before quarter:
 # {status}_{asset_head_shortcode}_{sub_head}_{fund_name}_{FY}_{month}_{cal_year_2digit}_{quarter}_{category}_{file_reference}
 NEW_PATTERN_MONTH_FIRST = re.compile(
-    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_([A-Za-z]{3})_(\d{2})_(Q\d)_([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
+    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_([A-Za-z]{3,9})_(\d{2})_(Q\d)_([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
     re.IGNORECASE
 )
 
 # New format — quarter missing (double underscore):
 # {status}_{asset_head_shortcode}_{sub_head}_{fund_name}_{FY}_{month}_{cal_year_2digit}__{category}_{file_reference}
 NEW_PATTERN_NO_QTR = re.compile(
-    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_([A-Za-z]{3})_(\d{2})__([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
+    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_([A-Za-z]{3,9})_(\d{2})__([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
     re.IGNORECASE
 )
 
-# Legacy patterns (fund_name first, then FY)
+# Legacy patterns (fund_name first, then FY) — also widened to 3–9 letters
 PATTERNS = [
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})_(Q\d+)_([A-Z0-9]+)(?:\.[a-zA-Z]+)?$'),
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})_(Q\d+)(?:\.[a-zA-Z]+)?$'),
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})_(Q\d+)([A-Z]+)(?:\.[a-zA-Z]+)?$'),
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})__([A-Z0-9]+)(?:_([A-Z0-9]+))?(?:\.[a-zA-Z]+)?$'),
-    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3})_(\d{2})_(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})_(Q\d+)_([A-Z0-9]+)(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})_(Q\d+)(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})_(Q\d+)([A-Z]+)(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})__([A-Z0-9]+)(?:_([A-Z0-9]+))?(?:\.[a-zA-Z]+)?$'),
+    re.compile(r'^(?:\d+[\s\-\.]*)?(.+?)_(FY\d{4})_([A-Za-z]{3,9})_(\d{2})_(?:\.[a-zA-Z]+)?$'),
 ]
 
 
-def _get_mapping_display(ah_id, asset_token, sub_token):
-    """Return a human-readable error message for an invalid mapping combination."""
-    mappings = _get_all_mappings()
-    ah_name  = next((m['asset_name'] for m in mappings if m['asset_head'] == ah_id), asset_token)
-    return (
-        f"Asset Head '{ah_name}' / Sub Head '{sub_token}' combination not found "
-        f"in Asset Head Sub Head master table."
-    )
-
-
-def _validate_asset_sub_head(asset_head_id, sub_head_id):
-    """
-    Return True if the combination exists in Asset Head Sub Head mapping.
-    Converts IDs to strings before comparison to handle int/str type differences
-    between Frappe's db.sql return types and incoming JSON string values.
-    """
-    if not asset_head_id or not sub_head_id:
+def _validate_asset_sub_head(asset_head, sub_head):
+    """Return True if the asset_head + sub_head text combination exists in Asset Head Sub Head."""
+    if not asset_head or not sub_head:
         return True   # partial fill — skip
-
-    ah_str = str(asset_head_id).strip()
-    sh_str = str(sub_head_id).strip()
-
-    mappings = _get_all_mappings()
-    for m in mappings:
-        m_ah = m.get('asset_head_id')
-        m_sh = m.get('sub_head_id')
-        if m_ah is not None and m_sh is not None:
-            if str(m_ah).strip() == ah_str and str(m_sh).strip() == sh_str:
-                return True
+    ah = str(asset_head).strip()
+    sh = str(sub_head).strip()
+    for m in _get_all_mappings():
+        if str(m.get('asset_head') or '').strip() == ah and str(m.get('sub_head') or '').strip() == sh:
+            return True
     return False
 
 
@@ -78,47 +73,31 @@ _MAPPING_CACHE = None
 
 def _get_all_mappings():
     """
-    Return the full Asset Head Sub Head mapping.
-    The mapping table stores asset_head as the asset_name (e.g. "Equity", "Non-Equity")
-    and sub_head as name1 (e.g. "AIF – VD (Venture Debt)"), NOT autoincrement IDs.
-    We join on display name fields and also resolve the autoincrement IDs for saving.
+    Return all rows from Asset Head Sub Head as the single source of truth.
+    Each row: {'asset_head': 'Equity', 'sub_head': 'AIF – VD...', 'shortcode': 'EQ'}
     Cached per-call (reset at the start of each whitelist function).
     """
     global _MAPPING_CACHE
     if _MAPPING_CACHE is not None:
         return _MAPPING_CACHE
-
-    rows = frappe.db.sql("""
-        SELECT
-            ash.asset_head  AS asset_name,
-            ash.sub_head    AS sub_name1,
-            ah.name         AS asset_head_id,
-            ah.shortcode    AS shortcode,
-            sh.name         AS sub_head_id
-        FROM `tabAsset Head Sub Head` ash
-        LEFT JOIN `tabAsset Head` ah ON ah.asset_name = ash.asset_head
-        LEFT JOIN `tabSub Head`   sh ON sh.name1      = ash.sub_head
-    """, as_dict=True)
-
+    rows = frappe.get_all('Asset Head Sub Head',
+        fields=['asset_head', 'sub_head', 'shortcode'],
+        order_by='asset_head asc'
+    )
     _MAPPING_CACHE = rows or []
     return _MAPPING_CACHE
 
 
 def _find_mapping_by_tokens(asset_token, sub_token):
     """
-    Look up the Asset Head Sub Head mapping table using the filename tokens:
-      asset_token — the shortcode (EQ, NEQ) or asset name (Equity, NonEquity)
-      sub_token   — the sub head part (AIF-VD, MF, AIF-PM …)
+    Look up Asset Head Sub Head using filename tokens.
+      asset_token — shortcode (EQ, NEQ) or asset name (Equity, NonEquity)
+      sub_token   — sub head token from filename (AIF-VD, MF, AIF-PM …)
 
-    Resolution uses the combined mapping table as a single source of truth:
-      1. Match asset_head by shortcode stored in the mapping (e.g. EQ → Equity)
-      2. If no shortcode match, match by normalised asset_name (NonEquity → Non-Equity)
-      3. Match sub_head by normalised name1 (AIF-VD → AIF – VD (Venture Debt))
-
-    Returns (asset_head_id, sub_head_id, is_valid)
-      is_valid = True  if the combination was found in the mapping table
-      is_valid = False if neither token could be matched at all
-      is_valid = None  if asset matched but sub didn't (invalid combo)
+    Returns (asset_head_text, sub_head_text, is_valid)
+      is_valid = True  → found; texts are the canonical display values to store
+      is_valid = False → neither token matched
+      is_valid = None  → asset matched but sub didn't (invalid combo)
     """
     if not asset_token or not sub_token:
         return None, None, False
@@ -128,29 +107,24 @@ def _find_mapping_by_tokens(asset_token, sub_token):
 
     mappings = _get_all_mappings()
 
-    # Find all rows where the asset token matches (by shortcode or display name)
-    matched_asset_names = set()
+    matched_asset_heads = set()
     for m in mappings:
         sc = _strip_separators(m.get('shortcode') or '')
-        an = _strip_separators(m.get('asset_name') or '')
+        an = _strip_separators(m.get('asset_head') or '')
         if sc == asset_norm or an == asset_norm:
-            matched_asset_names.add(m.get('asset_name') or '')
+            matched_asset_heads.add(m.get('asset_head') or '')
 
-    if not matched_asset_names:
-        return None, None, False   # asset head token not found in mapping at all
+    if not matched_asset_heads:
+        return None, None, False
 
-    # Among matching asset heads, find one whose sub head also matches
     for m in mappings:
-        if (m.get('asset_name') or '') not in matched_asset_names:
+        if (m.get('asset_head') or '') not in matched_asset_heads:
             continue
-        if _normalize(m.get('sub_name1') or '') == sub_norm:
-            # Return the autoincrement IDs for saving in Fund Document
-            return m.get('asset_head_id'), m.get('sub_head_id'), True
+        if _normalize(m.get('sub_head') or '') == sub_norm:
+            return m.get('asset_head'), m.get('sub_head'), True
 
-    # Asset head matched but sub_head not mapped to it → invalid combination
-    # Return asset_head_id of first matched row for error reporting
-    first_match = next((m for m in mappings if (m.get('asset_name') or '') in matched_asset_names), {})
-    return first_match.get('asset_head_id'), None, None
+    first_match = next((m for m in mappings if (m.get('asset_head') or '') in matched_asset_heads), {})
+    return first_match.get('asset_head'), None, None
 
 
 @frappe.whitelist()
@@ -165,39 +139,32 @@ def get_fund_statuses():
 
 @frappe.whitelist()
 def get_asset_heads():
-    """Return all Asset Head records with id, name and shortcode."""
-    rows = frappe.get_all('Asset Head',
-        fields=['name', 'asset_name', 'shortcode'],
-        order_by='asset_name asc'
-    )
-    return [{'id': r['name'], 'label': r['asset_name'], 'shortcode': r['shortcode'] or ''} for r in rows]
+    """Return distinct asset heads from Asset Head Sub Head with their shortcodes."""
+    seen = set()
+    result = []
+    for m in _get_all_mappings():
+        ah = m.get('asset_head') or ''
+        if ah and ah not in seen:
+            seen.add(ah)
+            result.append({'id': ah, 'label': ah, 'shortcode': m.get('shortcode') or ''})
+    return sorted(result, key=lambda x: x['label'])
 
 
 @frappe.whitelist()
 def get_valid_sub_heads(asset_head_id):
-    """
-    Return Sub Head records that are valid for the given Asset Head.
-    Uses the mapping cache (which joins on display names) so it works correctly
-    regardless of whether the mapping stores IDs or display names.
-    """
+    """Return sub heads valid for the given asset head name (asset_head_id is the text value)."""
     if not asset_head_id:
         return []
-
-    asset_head_id = str(asset_head_id)
-    mappings = _get_all_mappings()
-
-    # Filter mapping rows where the asset_head_id matches the resolved autoincrement ID
-    seen_sh_ids = set()
+    ah = str(asset_head_id).strip()
+    seen = set()
     result = []
-    for m in mappings:
-        if str(m.get('asset_head_id') or '') != asset_head_id:
+    for m in _get_all_mappings():
+        if str(m.get('asset_head') or '').strip() != ah:
             continue
-        sh_id    = m.get('sub_head_id')
-        sh_label = m.get('sub_name1') or ''
-        if sh_id and sh_id not in seen_sh_ids:
-            seen_sh_ids.add(sh_id)
-            result.append({'id': str(sh_id), 'label': sh_label})
-
+        sh = m.get('sub_head') or ''
+        if sh and sh not in seen:
+            seen.add(sh)
+            result.append({'id': sh, 'label': sh})
     return result
 
 
@@ -243,43 +210,6 @@ def _strip_separators(s):
     return re.sub(r'[\s\-_]+', '', (s or '').lower())
 
 
-def _resolve_asset_head(token):
-    """
-    Return Asset Head name (ID) for a given token.
-    Resolution order:
-      1. Exact shortcode match          (EQ, NEQ, AC, KM …)
-      2. Exact asset_name match         (case-insensitive)
-      3. Separator-stripped name match  ('NonEquity' == 'Non-Equity')
-    Partial substring matching is intentionally omitted to prevent
-    'NonEquity' from resolving to 'Equity'.
-    """
-    if not token:
-        return None
-
-    token = token.strip()
-
-    # 1. Exact shortcode
-    result = frappe.db.get_value('Asset Head', {'shortcode': token}, 'name')
-    if result:
-        return result
-
-    all_heads = frappe.get_all('Asset Head', fields=['name', 'asset_name', 'shortcode'])
-
-    # 2. Exact asset_name (case-insensitive)
-    token_lower = token.lower()
-    for h in all_heads:
-        if (h.get('asset_name') or '').strip().lower() == token_lower:
-            return h['name']
-
-    # 3. Separator-stripped match: 'NonEquity' → 'nonequity' == 'non-equity' stripped
-    token_stripped = _strip_separators(token)
-    for h in all_heads:
-        if _strip_separators(h.get('asset_name') or '') == token_stripped:
-            return h['name']
-
-    return None
-
-
 def _normalize(s):
     """
     Normalize for fuzzy matching:
@@ -297,23 +227,6 @@ def _normalize(s):
     return ' '.join(s.lower().split())
 
 
-def _resolve_sub_head(name_val):
-    """Return Sub Head name (ID) matching name1, with fuzzy dash/space/parenthesis normalisation."""
-    if not name_val:
-        return None
-    # Exact match first
-    result = frappe.db.get_value('Sub Head', {'name1': name_val}, 'name')
-    if result:
-        return result
-    # Fuzzy: normalise both sides and compare
-    target = _normalize(name_val)
-    all_sh = frappe.get_all('Sub Head', fields=['name', 'name1'])
-    for sh in all_sh:
-        if _normalize(sh['name1']) == target:
-            return sh['name']
-    return None
-
-
 def parse_filename(filename):
     name = filename
     ext = ''
@@ -328,8 +241,8 @@ def parse_filename(filename):
             fy = 'FY' + fy
         else:
             fy = fy.upper()
-        month    = month.capitalize()
-        quarter  = quarter.upper() if quarter else MONTH_TO_QUARTER.get(month, '')
+        month    = _normalise_month(month)
+        quarter  = MONTH_TO_QUARTER.get(month, quarter.upper() if quarter else '')
         category = category.upper()
 
         fy_digits  = fy[2:]
@@ -357,19 +270,15 @@ def parse_filename(filename):
         }
 
         if is_valid is True:
-            # Found in mapping → store resolved IDs for direct use in save
-            result['_resolved_asset_head_id'] = ah_id
-            result['_resolved_sub_head_id']   = sh_id
+            result['_resolved_asset_head'] = ah_id
+            result['_resolved_sub_head']   = sh_id
         elif is_valid is None:
-            # Asset head matched but sub_head not valid for this asset head
-            ah_name = frappe.db.get_value('Asset Head', ah_id, 'asset_name') or asset_token
             result['invalid_combination']     = True
             result['invalid_combination_msg'] = (
-                f"'{ah_name}' (Asset Head) has no Sub Head '{sub_token}' in the "
+                f"'{ah_id or asset_token}' (Asset Head) has no Sub Head '{sub_token}' in the "
                 f"Asset Head Sub Head mapping. Please check the mapping."
             )
         elif is_valid is False and (asset_token or sub_token):
-            # Neither token matched anything in the mapping
             result['invalid_combination']     = True
             result['invalid_combination_msg'] = (
                 f"No mapping found for Asset Head '{asset_token}' / Sub Head '{sub_token}'. "
@@ -403,7 +312,7 @@ def parse_filename(filename):
             groups = m.groups()
             fund = groups[0].strip()
             fy = groups[1]
-            month = groups[2].capitalize()
+            month = _normalise_month(groups[2])
             cal_year = '20' + groups[3]
             quarter = MONTH_TO_QUARTER.get(month, '')
             category = ''
@@ -506,19 +415,18 @@ def parse_filenames(filenames, assign_quarter=True):
 
         # For fallback-parsed files (parseable=0), also try mapping-table resolution
         # so Status/Asset Head/Sub Head display in the review table
-        if not parsed.get('_resolved_asset_head_id') and not parsed.get('invalid_combination'):
+        if not parsed.get('_resolved_asset_head') and not parsed.get('invalid_combination'):
             shortcode = parsed.get('asset_head_shortcode', '').strip()
             sh_name   = parsed.get('sub_head_name', '').strip()
             if shortcode and sh_name:
-                ah_id, sh_id, is_valid = _find_mapping_by_tokens(shortcode, sh_name)
+                ah_text, sh_text, is_valid = _find_mapping_by_tokens(shortcode, sh_name)
                 if is_valid is True:
-                    parsed['_resolved_asset_head_id'] = ah_id
-                    parsed['_resolved_sub_head_id']   = sh_id
+                    parsed['_resolved_asset_head'] = ah_text
+                    parsed['_resolved_sub_head']   = sh_text
                 elif is_valid is None:
-                    ah_name = frappe.db.get_value('Asset Head', ah_id, 'asset_name') or shortcode
                     parsed['invalid_combination']     = True
                     parsed['invalid_combination_msg'] = (
-                        f"'{ah_name}' (Asset Head) has no Sub Head '{sh_name}' in the "
+                        f"'{ah_text or shortcode}' (Asset Head) has no Sub Head '{sh_name}' in the "
                         f"Asset Head Sub Head mapping."
                     )
                 elif is_valid is False:
@@ -599,17 +507,17 @@ def check_duplicate_combinations(records):
         # Auto-derive quarter from month if not provided
         quarter = (rec.get('quarter') or MONTH_TO_QUARTER.get(month, '')).strip()
 
-        # Resolve asset_head and sub_head IDs via the Asset Head Sub Head mapping table
-        asset_head_id = rec.get('_resolved_asset_head_id') or rec.get('asset_head', '') or None
-        sub_head_id   = rec.get('_resolved_sub_head_id')   or rec.get('sub_head', '')   or None
-        if not asset_head_id or not sub_head_id:
+        # Resolve asset_head and sub_head text values
+        asset_head_val = rec.get('_resolved_asset_head') or rec.get('asset_head', '') or None
+        sub_head_val   = rec.get('_resolved_sub_head')   or rec.get('sub_head', '')   or None
+        if not asset_head_val or not sub_head_val:
             shortcode = rec.get('asset_head_shortcode', '').strip()
             sub_name  = rec.get('sub_head_name', '').strip()
             if shortcode and sub_name:
-                ah_id_m, sh_id_m, is_valid_m = _find_mapping_by_tokens(shortcode, sub_name)
+                ah_m, sh_m, is_valid_m = _find_mapping_by_tokens(shortcode, sub_name)
                 if is_valid_m is True:
-                    asset_head_id = ah_id_m
-                    sub_head_id   = sh_id_m
+                    asset_head_val = ah_m
+                    sub_head_val   = sh_m
         status = (
             _resolve_current_fund_status(rec.get('current_fund_status', ''))
             or None
@@ -617,24 +525,20 @@ def check_duplicate_combinations(records):
         category  = (rec.get('category') or '').strip() or None
         file_ref  = (rec.get('file_reference') or '').strip() or None
 
-        # A record without file_reference is incomplete (legacy/needs-review format).
-        # It cannot be a definitive duplicate of a complete new-format record.
-        # Only run the duplicate check when the incoming file has a file_reference.
         if not file_ref:
             continue
 
-        # Build filters using all available fields for an exact combination match
         filters = {
             'fund_name':      fund_name,
             'financial_year': financial_year,
             'month':          month,
             'file_reference': file_ref,
         }
-        if quarter:       filters['quarter']             = quarter
-        if category:      filters['category']            = category
-        if asset_head_id: filters['asset_head']          = asset_head_id
-        if sub_head_id:   filters['sub_head']            = sub_head_id
-        if status:        filters['current_fund_status'] = status
+        if quarter:         filters['quarter']             = quarter
+        if category:        filters['category']            = category
+        if asset_head_val:  filters['asset_head']          = asset_head_val
+        if sub_head_val:    filters['sub_head']            = sub_head_val
+        if status:          filters['current_fund_status'] = status
 
         existing = frappe.get_all('Fund Document', filters=filters, pluck='name', limit=1)
         if existing:
@@ -659,33 +563,29 @@ def save_fund_documents(records):
             # Resolve status
             status_id = _resolve_current_fund_status(r.get('current_fund_status', '')) or None
 
-            # Use pre-resolved IDs from parse phase (already validated against mapping table)
-            asset_head_id = r.get('_resolved_asset_head_id') or r.get('asset_head', '') or None
-            sub_head_id   = r.get('_resolved_sub_head_id')   or r.get('sub_head', '')   or None
+            # Use pre-resolved text values from parse phase
+            asset_head_val = r.get('_resolved_asset_head') or r.get('asset_head', '') or None
+            sub_head_val   = r.get('_resolved_sub_head')   or r.get('sub_head', '')   or None
 
-            # If IDs are still missing, look up via mapping table now
-            if not asset_head_id or not sub_head_id:
+            if not asset_head_val or not sub_head_val:
                 shortcode = r.get('asset_head_shortcode', '').strip()
                 sub_name  = r.get('sub_head_name', '').strip()
                 if shortcode and sub_name:
-                    _MAPPING_CACHE_local = None   # ensure fresh load
                     global _MAPPING_CACHE
                     _MAPPING_CACHE = None
-                    ah_id_m, sh_id_m, is_valid_m = _find_mapping_by_tokens(shortcode, sub_name)
+                    ah_m, sh_m, is_valid_m = _find_mapping_by_tokens(shortcode, sub_name)
                     if is_valid_m is True:
-                        asset_head_id = ah_id_m
-                        sub_head_id   = sh_id_m
+                        asset_head_val = ah_m
+                        sub_head_val   = sh_m
                     elif not r.get('skip_combination_check'):
                         errors.append({'file': r.get('original_filename'),
                                        'error': f"No mapping found for Asset Head '{shortcode}' / Sub Head '{sub_name}' in Asset Head Sub Head master."})
                         continue
-            # Note: if pre-resolved IDs exist, the combination was already validated during
-            # parse_filenames — no need to re-validate here to avoid double-query overhead.
 
             doc = frappe.new_doc('Fund Document')
             doc.current_fund_status = status_id
-            doc.asset_head          = asset_head_id
-            doc.sub_head            = sub_head_id
+            doc.asset_head          = asset_head_val
+            doc.sub_head            = sub_head_val
             doc.file_reference      = r.get('file_reference', '')
             doc.fund_name           = r.get('fund_name', '')
             doc.financial_year      = r.get('financial_year', '')
@@ -734,9 +634,7 @@ def bulk_update_documents(records):
                 str(new_sh or '') != str(doc.sub_head or '')
             )
             if combination_changed and not r.get('skip_combination_check') and not _validate_asset_sub_head(new_ah, new_sh):
-                ah_name = frappe.db.get_value('Asset Head', new_ah, 'asset_name') or new_ah or ''
-                sh_name = frappe.db.get_value('Sub Head',   new_sh, 'name1')      or new_sh or ''
-                errors.append({'name': r.get('name'), 'error': f"Invalid combination: Asset Head '{ah_name}' does not map to Sub Head '{sh_name}'. Update the Asset Head Sub Head mapping first, or choose a valid combination."})
+                errors.append({'name': r.get('name'), 'error': f"Invalid combination: Asset Head '{new_ah or ''}' does not map to Sub Head '{new_sh or ''}'. Update the Asset Head Sub Head mapping first, or choose a valid combination."})
                 continue
 
             raw_status = r.get('current_fund_status', doc.current_fund_status)
@@ -837,18 +735,17 @@ def rename_fund_document_file(name):
     file_ref   = doc.file_reference or ''
     status     = doc.current_fund_status or ''
 
-    # Resolve asset head shortcode
+    # Resolve asset head shortcode from Asset Head Sub Head
     asset_short = ''
     if doc.asset_head:
-        asset_short = frappe.db.get_value('Asset Head', doc.asset_head, 'shortcode') or ''
+        sc = frappe.db.get_value('Asset Head Sub Head', {'asset_head': doc.asset_head}, 'shortcode')
+        asset_short = sc or ''
 
-    # Resolve sub head display name and sanitize for filesystem use
+    # Sanitize sub head display name for filesystem use
     sub_name = ''
     if doc.sub_head:
-        raw = frappe.db.get_value('Sub Head', doc.sub_head, 'name1') or ''
-        # Replace en/em dashes with hyphens, collapse spaces to hyphens, strip non-safe chars
         import re as _re
-        sub_name = raw.replace('–', '-').replace('—', '-')
+        sub_name = doc.sub_head.replace('–', '-').replace('—', '-')
         sub_name = _re.sub(r'\s+', '-', sub_name)
         sub_name = _re.sub(r'[^A-Za-z0-9\-_\(\)]', '', sub_name)
 
@@ -937,21 +834,7 @@ def get_all_fund_documents():
         order_by='modified desc'
     )
 
-    # Resolve display names using the Asset Head Sub Head combined mapping table
-    # (not the separate Asset Head / Sub Head doctypes)
-    global _MAPPING_CACHE
-    _MAPPING_CACHE = None   # always fresh for this API call
-    mappings = _get_all_mappings()
-
-    ah_map = {}   # asset_head_id (str) → asset_name
-    sh_map = {}   # sub_head_id   (str) → name1
-    for m in mappings:
-        if m.get('asset_head_id') and m.get('asset_name'):
-            ah_map[str(m['asset_head_id'])] = m['asset_name']
-        if m.get('sub_head_id') and m.get('sub_name1'):
-            sh_map[str(m['sub_head_id'])] = m['sub_name1']
-
-    # Batch resolve sender_email from linked Email Log (only for email-sourced docs)
+    # asset_head and sub_head now store text directly — no ID resolution needed
     el_ids = list({d['email_log'] for d in docs if d.get('email_log')})
     el_map = {}
     if el_ids:
@@ -960,8 +843,8 @@ def get_all_fund_documents():
             el_map[row['name']] = row.get('sender_email') or row.get('sender_name') or ''
 
     for d in docs:
-        d['asset_head_name'] = ah_map.get(str(d.get('asset_head') or ''), d.get('asset_head') or '')
-        d['sub_head_name']   = sh_map.get(str(d.get('sub_head')   or ''), d.get('sub_head')   or '')
+        d['asset_head_name'] = d.get('asset_head') or ''
+        d['sub_head_name']   = d.get('sub_head') or ''
         d['sender_email']    = el_map.get(d.get('email_log') or '', '')
 
     return docs

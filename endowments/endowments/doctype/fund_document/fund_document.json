@@ -43,9 +43,8 @@
   },
   {
    "fieldname": "asset_head",
-   "fieldtype": "Link",
+   "fieldtype": "Data",
    "label": "Asset Head",
-   "options": "Asset Head",
    "in_list_view": 1,
    "in_standard_filter": 1
   },
@@ -55,9 +54,8 @@
   },
   {
    "fieldname": "sub_head",
-   "fieldtype": "Link",
+   "fieldtype": "Data",
    "label": "Sub Head",
-   "options": "Sub Head",
    "in_list_view": 1,
    "in_standard_filter": 1
   },

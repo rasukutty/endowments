@@ -664,7 +664,7 @@ page.main.html(`
         <div class="fdu-scroll">
           <table class="fdu-tbl">
             <thead><tr>
-              <th>Filename</th><th>Status</th><th>Asset Head</th><th>Sub Head</th>
+              <th>Filename</th><th>Status</th><th>Asset Class</th><th>Sub Asset Class</th>
               <th>Fund Name</th><th>FY</th><th>Quarter</th><th>Month</th><th>Category</th><th>File Ref</th>
             </tr></thead>
             <tbody id="fdu-valid-tbody"></tbody>
@@ -679,7 +679,7 @@ page.main.html(`
           <table class="fdu-tbl">
             <thead><tr>
               <th>Filename</th><th>Validation Message</th>
-              <th>Status</th><th>Asset Head</th><th>Sub Head</th>
+              <th>Status</th><th>Asset Class</th><th>Sub Asset Class</th>
               <th>Fund Name</th><th>FY</th><th>Month</th><th>Year</th>
               <th>Quarter</th><th>Category</th><th>File Ref</th>
             </tr></thead>
@@ -695,7 +695,7 @@ page.main.html(`
           <table class="fdu-tbl">
             <thead><tr>
               <th>Filename</th><th>Validation Message</th>
-              <th>Status</th><th>Asset Head</th><th>Sub Head</th>
+              <th>Status</th><th>Asset Class</th><th>Sub Asset Class</th>
               <th>Fund Name</th><th>FY</th><th>Month</th><th>Year</th>
               <th>Quarter</th><th>Category</th><th>File Ref</th>
             </tr></thead>
