@@ -641,6 +641,41 @@ $('<style id="fdd-styles">').text(`
   .fdd-btn-success { background: var(--green); color: #fff; box-shadow: 0 2px 6px rgba(22,163,74,.25); }
   .fdd-btn-success:hover { background: #15803d; }
 
+  /* KPI drill-down popup */
+  .fdd-drill-overlay {
+    position:fixed; inset:0; background:rgba(15,23,42,.45);
+    z-index:9999; display:flex; align-items:center; justify-content:center;
+    animation:pmFade .15s ease-out;
+  }
+  .fdd-drill-modal {
+    background:#fff; border-radius:var(--r-lg); padding:0;
+    min-width:360px; max-width:520px; width:90%; max-height:70vh;
+    box-shadow:0 20px 60px rgba(0,0,0,.2); display:flex; flex-direction:column;
+    animation:pmUp .2s ease-out;
+  }
+  .fdd-drill-hdr {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 22px 14px; border-bottom:1px solid var(--gray-200);
+  }
+  .fdd-drill-title { font-size:15px; font-weight:800; color:var(--gray-900); }
+  .fdd-drill-close {
+    width:28px; height:28px; border-radius:50%; border:none; background:var(--gray-100);
+    cursor:pointer; font-size:16px; color:var(--gray-500); display:flex; align-items:center; justify-content:center;
+  }
+  .fdd-drill-close:hover { background:var(--gray-200); color:var(--gray-900); }
+  .fdd-drill-body { overflow-y:auto; padding:10px 0 8px; }
+  .fdd-drill-row {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:9px 22px; font-size:13px; color:var(--gray-700);
+    border-bottom:1px solid var(--gray-100);
+  }
+  .fdd-drill-row:last-child { border-bottom:none; }
+  .fdd-drill-name { font-weight:600; flex:1; margin-right:12px; }
+  .fdd-drill-count { font-size:12px; font-weight:700; background:var(--blue-lt); color:var(--blue-md); padding:2px 10px; border-radius:20px; white-space:nowrap; }
+  .fdd-drill-sub   { font-size:11px; color:var(--gray-400); margin-top:2px; }
+  .fdd-kpi-card.clickable { cursor:pointer; }
+  .fdd-kpi-card.clickable:hover { box-shadow:var(--sh-md); transform:translateY(-2px); }
+
   /* Progress overlay */
   .fdd-pm-overlay {
     position:fixed; inset:0; background:rgba(15,23,42,.55);
@@ -801,7 +836,7 @@ $('<style id="fdd-styles">').text(`
      FEATURE: COMPLIANCE TAB
   ═══════════════════════════════════════════════════════ */
   .fdd-comp-summary {
-    display: grid; grid-template-columns: repeat(4, 1fr);
+    display: grid; grid-template-columns: repeat(5, 1fr);
     gap: var(--gap); margin-bottom: var(--gap);
   }
   .fdd-comp-kpi {
@@ -1356,28 +1391,26 @@ page.main.html(`
       <span class="fdd-kpi-val" id="kpi-total">—</span>
       <div class="fdd-kpi-lbl">Total Documents</div>
     </div>
-    <div class="fdd-kpi-card c-teal">
+    <div class="fdd-kpi-card c-teal clickable" id="kpi-funds-card">
       <div class="fdd-kpi-card-top">
         <div class="fdd-kpi-icon">🏦</div>
       </div>
       <span class="fdd-kpi-val" id="kpi-funds">—</span>
-      <div class="fdd-kpi-lbl">Funds</div>
+      <div class="fdd-kpi-lbl">No of Funds</div>
     </div>
-    <div class="fdd-kpi-card c-green">
+    <div class="fdd-kpi-card c-violet clickable" id="kpi-house-card">
       <div class="fdd-kpi-card-top">
-        <div class="fdd-kpi-icon">✅</div>
+        <div class="fdd-kpi-icon">🏢</div>
       </div>
-      <span class="fdd-kpi-val" id="kpi-clean">—</span>
-      <div class="fdd-kpi-lbl">Clean Documents</div>
+      <span class="fdd-kpi-val" id="kpi-house">—</span>
+      <div class="fdd-kpi-lbl">Unique Fund House</div>
     </div>
-    <div class="fdd-kpi-card c-amber" id="kpi-review-card"
-         style="cursor:pointer" title="Click to view documents needing review">
+    <div class="fdd-kpi-card c-amber">
       <div class="fdd-kpi-card-top">
-        <div class="fdd-kpi-icon">⚠️</div>
+        <div class="fdd-kpi-icon">🕐</div>
       </div>
-      <span class="fdd-kpi-val" id="kpi-review">—</span>
-      <div class="fdd-kpi-lbl">Needs Review</div>
-      <div class="fdd-kpi-sub" id="kpi-review-sub"></div>
+      <span class="fdd-kpi-val" id="kpi-lastweek">—</span>
+      <div class="fdd-kpi-lbl">Docs Added Last Week</div>
     </div>
   </div>
 
@@ -1411,13 +1444,13 @@ page.main.html(`
     <div class="fdd-filter-card">
       <div class="fdd-filter-row">
         <div class="fdd-filter-group">
-          <label>Asset Head</label>
-          <div class="fdd-ms-trigger" id="ms-ah-trigger">All Asset Heads</div>
+          <label>Asset Class</label>
+          <div class="fdd-ms-trigger" id="ms-ah-trigger">All Asset Classes</div>
           <div class="fdd-ms-dropdown" id="ms-ah-drop"><div id="ms-ah-items"></div></div>
         </div>
         <div class="fdd-filter-group">
-          <label>Sub Head</label>
-          <div class="fdd-ms-trigger" id="ms-sh-trigger">All Sub Heads</div>
+          <label>Sub Asset Class</label>
+          <div class="fdd-ms-trigger" id="ms-sh-trigger">All Sub Asset Classes</div>
           <div class="fdd-ms-dropdown" id="ms-sh-drop"><div id="ms-sh-items"></div></div>
         </div>
         <div class="fdd-filter-group">
@@ -1513,8 +1546,8 @@ page.main.html(`
           <button class="fdd-btn-sm" id="btn-col-toggle">⊞ Columns</button>
           <div class="fdd-col-menu" id="fdd-col-menu">
             <label class="fdd-col-opt"><input type="checkbox" data-col-key="status" checked> Status</label>
-            <label class="fdd-col-opt"><input type="checkbox" data-col-key="ah"  checked> Asset Head</label>
-            <label class="fdd-col-opt"><input type="checkbox" data-col-key="sh"  checked> Sub Head</label>
+            <label class="fdd-col-opt"><input type="checkbox" data-col-key="ah"  checked> Asset Class</label>
+            <label class="fdd-col-opt"><input type="checkbox" data-col-key="sh"  checked> Sub Asset Class</label>
             <label class="fdd-col-opt"><input type="checkbox" data-col-key="fy"  checked> Financial Year</label>
             <label class="fdd-col-opt"><input type="checkbox" data-col-key="qtr" checked> Quarter</label>
             <label class="fdd-col-opt"><input type="checkbox" data-col-key="mon" checked> Month</label>
@@ -1529,8 +1562,8 @@ page.main.html(`
         <thead><tr>
           <th class="fdd-main-cb-col"><input type="checkbox" class="fdd-main-head-cb" id="fdd-head-cb" title="Select all"></th>
           <th data-col="current_fund_status" class="c-status">Status <span class="sort-icon">↕</span></th>
-          <th data-col="asset_head" class="c-ah">Asset Head <span class="sort-icon">↕</span></th>
-          <th data-col="sub_head" class="c-sh">Sub Head <span class="sort-icon">↕</span></th>
+          <th data-col="asset_head" class="c-ah">Asset Class <span class="sort-icon">↕</span></th>
+          <th data-col="sub_head" class="c-sh">Sub Asset Class <span class="sort-icon">↕</span></th>
           <th data-col="fund_name">Fund Name <span class="sort-icon">↕</span></th>
           <th data-col="financial_year" class="c-fy">FY <span class="sort-icon">↕</span></th>
           <th data-col="quarter" class="c-qtr">Quarter <span class="sort-icon">↕</span></th>
@@ -1559,14 +1592,19 @@ page.main.html(`
         <div class="fdd-comp-kval" id="comp-k-funds">—</div>
         <div class="fdd-comp-klbl">Funds Tracked</div>
       </div>
+      <div class="fdd-comp-kpi ck-teal">
+        <div class="fdd-comp-kval" id="comp-k-total">—</div>
+        <div class="fdd-comp-klbl">Total Quarters</div>
+        <div class="fdd-comp-ksub">Covered + Missing</div>
+      </div>
       <div class="fdd-comp-kpi ck-green">
         <div class="fdd-comp-kval" id="comp-k-filled">—</div>
-        <div class="fdd-comp-klbl">Quarters Covered</div>
+        <div class="fdd-comp-klbl">Covered</div>
         <div class="fdd-comp-ksub">Has ≥1 document</div>
       </div>
       <div class="fdd-comp-kpi ck-red">
         <div class="fdd-comp-kval" id="comp-k-missing">—</div>
-        <div class="fdd-comp-klbl">Quarters Missing</div>
+        <div class="fdd-comp-klbl">Missing</div>
         <div class="fdd-comp-ksub">No documents found</div>
       </div>
       <div class="fdd-comp-kpi ck-teal">
@@ -1675,8 +1713,8 @@ page.main.html(`
             <th class="th-sort" data-rv-sort="filename">Filename <span class="rv-sort-ico">↕</span></th>
             <th class="th-sort" data-rv-sort="sender">Sender Email <span class="rv-sort-ico">↕</span></th>
             <th>Cur. Status</th>
-            <th>Asset Head</th>
-            <th>Sub Head</th>
+            <th>Asset Class</th>
+            <th>Sub Asset Class</th>
             <th class="th-sort" data-rv-sort="fund">Fund Name <span class="rv-sort-ico">↕</span></th>
             <th class="th-sort" data-rv-sort="fy">FY <span class="rv-sort-ico">↕</span></th>
             <th>Quarter</th>
@@ -1697,7 +1735,7 @@ page.main.html(`
         <div class="fdd-page-btns" id="rv-page-btns"></div>
       </div>
       <div class="fdd-review-footer">
-        <span id="review-footer-info" class="fdd-review-footer-info">Status, Asset Head, Sub Head, Fund Name, FY, Month, Category and File Reference are all required before renaming.</span>
+        <span id="review-footer-info" class="fdd-review-footer-info">Status, Asset Class, Sub Asset Class, Fund Name, FY, Month, Category and File Reference are all required before renaming.</span>
       </div>
     </div>
 
@@ -1878,7 +1916,7 @@ function _catLabel(code) {
 }
 let allAssetHeads = [];           // [{id, label, shortcode}]
 let subHeadCache  = {};           // { asset_head_id: [{id, label}] }
-let sortCol = 'modified', sortAsc = false;
+let sortCol = 'financial_year', sortAsc = false;
 let currentPage = 1, currentTab = 'clean';
 const PAGE_SIZE   = 10;
 const MONTH_ORDER = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
@@ -2006,7 +2044,7 @@ function makeMultiselect(triggerId, dropId, itemsId, key, searchId) {
         });
     }
 
-    const labels = { ah:'All Asset Heads', sh:'All Sub Heads', fund:'All Funds', fy:'All Years', qtr:'All Quarters', mon:'All Months', cat:'All Categories', 'comp-fy':'All Years', 'comp-fund':'All Funds', 'comp-cat':'All Categories' };
+    const labels = { ah:'All Asset Classes', sh:'All Sub Asset Classes', fund:'All Funds', fy:'All Years', qtr:'All Quarters', mon:'All Months', cat:'All Categories', 'comp-fy':'All Years', 'comp-fund':'All Funds', 'comp-cat':'All Categories' };
 
     // Central refresh — called after every toggle, clear, and window-resize
     const refresh = () => _buildTriggerLabel(trigger, [...selections[key]], labels[key]);
@@ -2025,6 +2063,7 @@ function makeMultiselect(triggerId, dropId, itemsId, key, searchId) {
                 cb.addEventListener('change', () => {
                     if (cb.checked) selections[key].add(val); else selections[key].delete(val);
                     refresh();
+                    cascadeFilters();
                 });
                 item.appendChild(cb);
                 item.appendChild(document.createTextNode(label));
@@ -2119,33 +2158,50 @@ function buildAhSelect(selectedId) {
     const opts = allAssetHeads.map(ah =>
         `<option value="${_esc(ah.id)}" ${ah.id == selectedId ? 'selected' : ''}>${_esc(ah.label)}</option>`
     ).join('');
-    return `<option value="">— Asset Head —</option>${opts}`;
+    return `<option value="">— Asset Class —</option>${opts}`;
 }
 
 function buildShSelect(shList, selectedId) {
     const opts = shList.map(sh =>
         `<option value="${_esc(sh.id)}" ${sh.id == selectedId ? 'selected' : ''}>${_esc(sh.label)}</option>`
     ).join('');
-    return `<option value="">— Sub Head —</option>${opts}`;
+    return `<option value="">— Sub Asset Class —</option>${opts}`;
 }
 
 // ── KPI CARDS ─────────────────────────────────────────────────────────────────
 function updateKPICards() {
-    const clean = allRows.filter(r => r.parseable);
-    const rev   = reviewRows.length;
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const lastWeek = allRows.filter(r => r.creation && new Date(r.creation) >= weekAgo).length;
 
-    document.getElementById('kpi-total').textContent  = allRows.length.toLocaleString('en-IN');
-    document.getElementById('kpi-funds').textContent  = new Set(allRows.map(r => r.fund_name)).size;
-    document.getElementById('kpi-clean').textContent  = clean.length.toLocaleString('en-IN');
-    document.getElementById('kpi-review').textContent = rev.toLocaleString('en-IN');
+    document.getElementById('kpi-total').textContent    = allRows.length.toLocaleString('en-IN');
+    document.getElementById('kpi-funds').textContent    = new Set(allRows.map(r => r.fund_name).filter(Boolean)).size;
+    document.getElementById('kpi-house').textContent    = new Set(allRows.map(r => (r.fund_name || '').split(' ')[0]).filter(Boolean)).size;
+    document.getElementById('kpi-lastweek').textContent = lastWeek.toLocaleString('en-IN');
+}
 
-    const revSub = document.getElementById('kpi-review-sub');
-    revSub.textContent = rev ? 'Click to review' : '✓ All clean';
-    revSub.className   = 'fdd-kpi-sub ' + (rev ? 'warn' : 'ok');
-
-    // Highlight the card when there are items needing review
-    const reviewCard = document.getElementById('kpi-review-card');
-    if (reviewCard) reviewCard.style.opacity = rev ? '1' : '0.7';
+function showKpiDrillDown(title, rows) {
+    const overlay = document.createElement('div');
+    overlay.className = 'fdd-drill-overlay';
+    overlay.innerHTML = `
+      <div class="fdd-drill-modal">
+        <div class="fdd-drill-hdr">
+          <span class="fdd-drill-title">${title}</span>
+          <button class="fdd-drill-close">✕</button>
+        </div>
+        <div class="fdd-drill-body">
+          ${rows.map(r => `
+            <div class="fdd-drill-row">
+              <div>
+                <div class="fdd-drill-name">${_esc(r.name)}</div>
+                ${r.sub ? `<div class="fdd-drill-sub">${_esc(r.sub)}</div>` : ''}
+              </div>
+              <span class="fdd-drill-count">${r.count} doc${r.count !== 1 ? 's' : ''}</span>
+            </div>`).join('')}
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('.fdd-drill-close').addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
 }
 
 function updateTabBadges() {
@@ -2157,18 +2213,44 @@ function updateTabBadges() {
 
 // ── FILTERS ───────────────────────────────────────────────────────────────────
 function populateFilters() {
+    cascadeFilters();
+}
+
+function cascadeFilters() {
     const src = currentTab === 'all' ? allRows : allRows.filter(r => r.parseable);
-    msAh.populate([...new Set(src.map(r => r.asset_head_name).filter(Boolean))].sort());
-    msSh.populate([...new Set(src.map(r => r.sub_head_name).filter(Boolean))].sort());
-    msFund.populate([...new Set(src.map(r => r.fund_name).filter(Boolean))].sort());
-    msFy.populate([...new Set(src.map(r => r.financial_year).filter(Boolean))].sort().reverse());
+
+    // Returns true if row satisfies all active selections except the one named by exceptKey
+    function matchExcept(r, exceptKey) {
+        if (exceptKey !== 'ah'   && selections.ah.size   && !selections.ah.has(r.asset_head_name))  return false;
+        if (exceptKey !== 'sh'   && selections.sh.size   && !selections.sh.has(r.sub_head_name))    return false;
+        if (exceptKey !== 'fund' && selections.fund.size && !selections.fund.has(r.fund_name))      return false;
+        if (exceptKey !== 'fy'   && selections.fy.size   && !selections.fy.has(r.financial_year))   return false;
+        if (exceptKey !== 'qtr'  && selections.qtr.size  && !selections.qtr.has(r.quarter))        return false;
+        if (exceptKey !== 'mon'  && selections.mon.size  && !selections.mon.has(r.month))           return false;
+        if (exceptKey !== 'cat'  && selections.cat.size  && !selections.cat.has(r.category))        return false;
+        return true;
+    }
+
+    const ahVals   = [...new Set(src.filter(r => matchExcept(r,'ah')).map(r => r.asset_head_name).filter(Boolean))].sort();
+    const shVals   = [...new Set(src.filter(r => matchExcept(r,'sh')).map(r => r.sub_head_name).filter(Boolean))].sort();
+    const fundVals = [...new Set(src.filter(r => matchExcept(r,'fund')).map(r => r.fund_name).filter(Boolean))].sort();
+    const fyVals   = [...new Set(src.filter(r => matchExcept(r,'fy')).map(r => r.financial_year).filter(Boolean))].sort().reverse();
+    const catVals  = [...new Set(src.filter(r => matchExcept(r,'cat')).map(r => r.category).filter(Boolean))].sort();
+
+    // Remove stale selections that are no longer valid given other active filters
+    selections.ah.forEach(v   => { if (!ahVals.includes(v))   selections.ah.delete(v); });
+    selections.sh.forEach(v   => { if (!shVals.includes(v))   selections.sh.delete(v); });
+    selections.fund.forEach(v => { if (!fundVals.includes(v)) selections.fund.delete(v); });
+    selections.fy.forEach(v   => { if (!fyVals.includes(v))   selections.fy.delete(v); });
+    selections.cat.forEach(v  => { if (!catVals.includes(v))  selections.cat.delete(v); });
+
+    msAh.populate(ahVals);
+    msSh.populate(shVals);
+    msFund.populate(fundVals);
+    msFy.populate(fyVals);
     msQtr.populate(['Q1','Q2','Q3','Q4']);
     msMon.populate(MONTH_ORDER);
-    msCat.populate(
-        [...new Set(src.map(r => r.category).filter(Boolean))].sort().map(code => ({
-            value: code, label: _catLabel(code)
-        }))
-    );
+    msCat.populate(catVals.map(code => ({ value: code, label: _catLabel(code) })));
 }
 
 function applyFilters() {
@@ -2197,11 +2279,14 @@ function applyFilters() {
             return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
         }
         if (['financial_year','quarter','month'].includes(sortCol)) {
-            const fyD = (b.financial_year||'').localeCompare(a.financial_year||'');
+            const fyD = sortAsc
+                ? (a.financial_year||'').localeCompare(b.financial_year||'')
+                : (b.financial_year||'').localeCompare(a.financial_year||'');
             if (fyD) return fyD;
             const qA = QTR_ORDER.indexOf(a.quarter), qB = QTR_ORDER.indexOf(b.quarter);
-            if (qA !== qB) return qA - qB;
-            return MONTH_ORDER.indexOf(a.month) - MONTH_ORDER.indexOf(b.month);
+            if (qA !== qB) return sortAsc ? qA - qB : qB - qA;
+            const mA = MONTH_ORDER.indexOf(a.month), mB = MONTH_ORDER.indexOf(b.month);
+            return sortAsc ? mA - mB : mB - mA;
         }
         const av = (a[sortCol]||'').toString(), bv = (b[sortCol]||'').toString();
         return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
@@ -2907,7 +2992,7 @@ async function rvRenameRows(docs) {
 
     if (!valid.length) {
         frappe.show_alert({
-            message: `${skipped.length} row${skipped.length > 1 ? 's' : ''} skipped — Status, Asset Head, Sub Head, Fund, FY, Month and Category are all required.`,
+            message: `${skipped.length} row${skipped.length > 1 ? 's' : ''} skipped — Status, Asset Class, Sub Asset Class, Fund, FY, Month and Category are all required.`,
             indicator: 'orange'
         });
         return;
@@ -3120,7 +3205,7 @@ function renderReviewTable() {
 // ═══════════════════════════════════════════════════════════════════════════════
 function exportRows(rows, filename, asExcel) {
     const cols    = ['current_fund_status','asset_head_name','sub_head_name','fund_name','financial_year','quarter','month','category','file_reference','original_filename'];
-    const headers = ['Status','Asset Head','Sub Head','Fund Name','FY','Quarter','Month','Category','File Ref','Filename'];
+    const headers = ['Status','Asset Class','Sub Asset Class','Fund Name','FY','Quarter','Month','Category','File Ref','Filename'];
     const lines   = [
         '﻿' + headers.join(','),   // BOM keeps Excel happy with UTF-8
         ...rows.map(r => cols.map(c => `"${(r[c]||'').toString().replace(/"/g,'""')}"`).join(','))
@@ -3384,6 +3469,7 @@ function renderComplianceGrid() {
     const pct     = totalCells ? Math.round((filledCells / totalCells) * 100) : 0;
 
     document.getElementById('comp-k-funds').textContent   = funds.length;
+    document.getElementById('comp-k-total').textContent   = totalCells;
     document.getElementById('comp-k-filled').textContent  = filledCells;
     document.getElementById('comp-k-missing').textContent = missing;
     document.getElementById('comp-k-pct').textContent     = pct + '%';
@@ -3711,6 +3797,36 @@ document.getElementById('fdd-results-panel').addEventListener('click', e => {
     }
 });
 
+// KPI drill-down: No of Funds
+document.getElementById('kpi-funds-card').addEventListener('click', () => {
+    const counts = {};
+    allRows.forEach(r => { if (r.fund_name) counts[r.fund_name] = (counts[r.fund_name] || 0) + 1; });
+    const rows = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([name, count]) => ({ name, count }));
+    showKpiDrillDown(`Funds (${rows.length})`, rows);
+});
+
+// KPI drill-down: Unique Fund House
+document.getElementById('kpi-house-card').addEventListener('click', () => {
+    const houseFunds = {}, houseDocs = {};
+    allRows.forEach(r => {
+        if (!r.fund_name) return;
+        const house = r.fund_name.split(' ')[0];
+        houseDocs[house] = (houseDocs[house] || 0) + 1;
+        if (!houseFunds[house]) houseFunds[house] = new Set();
+        houseFunds[house].add(r.fund_name);
+    });
+    const rows = Object.entries(houseDocs)
+        .sort((a, b) => b[1] - a[1])
+        .map(([name, count]) => ({
+            name,
+            sub: `${houseFunds[name].size} fund${houseFunds[name].size !== 1 ? 's' : ''}: ${[...houseFunds[name]].join(', ')}`,
+            count
+        }));
+    showKpiDrillDown(`Fund Houses (${rows.length})`, rows);
+});
+
 // Also handle file links inside the fund modal doc list
 document.getElementById('fdd-fund-overlay').addEventListener('click', e => {
     const a = e.target.closest('.fdd-file-open');
@@ -3726,10 +3842,7 @@ document.getElementById('fdd-fund-overlay').addEventListener('click', e => {
 document.getElementById('btn-search').addEventListener('click', applyFilters);
 
 // Needs Review KPI card → click to switch to Needs Review tab
-document.getElementById('kpi-review-card').addEventListener('click', () => {
-    const reviewTab = document.querySelector('.fdd-tab[data-tab="review"]');
-    if (reviewTab) reviewTab.click();
-});
+
 document.getElementById('btn-clear').addEventListener('click', () => {
     [msAh, msSh, msFund, msFy, msQtr, msMon, msCat].forEach(ms => ms.clear());
     document.getElementById('fdd-search').value = '';
@@ -4397,7 +4510,7 @@ document.getElementById('el-status-filter').addEventListener('change', () => {
 document.querySelectorAll('.c-action-col').forEach(el => el.style.display = 'none');
 
 fetchDocuments();
-fetchCategories(() => { if (allRows.length) populateFilters(); });
+fetchCategories(() => { if (allRows.length) { populateFilters(); applyFilters(); } });
 fetchAssetHeads();
 fetchFundStatuses();
 
