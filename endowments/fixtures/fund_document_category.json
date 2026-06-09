@@ -24,14 +24,6 @@
   "name": "AFS"
  },
  {
-  "category_code": "CAS",
-  "category_name": "Capital Account Statement",
-  "docstatus": 0,
-  "doctype": "Fund Document Category",
-  "modified": "2026-06-05 13:18:08.667275",
-  "name": "CAS"
- },
- {
   "category_code": "PD",
   "category_name": "Pitch Deck",
   "docstatus": 0,
@@ -54,6 +46,14 @@
   "doctype": "Fund Document Category",
   "modified": "2026-06-04 11:38:35.622013",
   "name": "DD"
+ },
+ {
+  "category_code": "CAS",
+  "category_name": "Capital Account Statement",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-05 13:18:08.667275",
+  "name": "CAS"
  },
  {
   "category_code": "PU",

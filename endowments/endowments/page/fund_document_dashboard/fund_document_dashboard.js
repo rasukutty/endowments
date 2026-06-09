@@ -1509,8 +1509,6 @@ page.main.html(`
     <button class="fdd-btn-mbulk export" id="btn-main-export-sel">⬇ Export Selected</button>
     <button class="fdd-btn-mbulk zip"    id="btn-main-zip">⬇ Download ZIP</button>
     <div class="fdd-main-bulk-div"></div>
-    <button class="fdd-btn-mbulk del"   id="btn-main-delete-sel">🗑 Delete Selected</button>
-    <div class="fdd-main-bulk-div"></div>
     <button class="fdd-btn-mbulk clear"  id="btn-main-clear-sel">✕ Clear</button>
   </div>
 
@@ -1572,6 +1570,7 @@ page.main.html(`
       <table class="fdd-table">
         <thead><tr>
           <th class="fdd-main-cb-col"><input type="checkbox" class="fdd-main-head-cb" id="fdd-head-cb" title="Select all"></th>
+          <th>File</th>
           <th data-col="current_fund_status" class="c-status">Status <span class="sort-icon">↕</span></th>
           <th data-col="asset_head" class="c-ah">Asset Class <span class="sort-icon">↕</span></th>
           <th data-col="sub_head" class="c-sh">Sub Asset Class <span class="sort-icon">↕</span></th>
@@ -1581,7 +1580,6 @@ page.main.html(`
           <th data-col="month" class="c-mon">Month <span class="sort-icon">↕</span></th>
           <th data-col="category" class="c-cat">Category <span class="sort-icon">↕</span></th>
           <th data-col="file_reference" class="c-ref">File Ref <span class="sort-icon">↕</span></th>
-          <th>File</th>
           <th class="c-action-col" style="width:80px">Action</th>
         </tr></thead>
         <tbody id="fdd-tbody">
@@ -2436,6 +2434,7 @@ function renderPage() {
         const isSel = mainSelected.has(r.name);
         return `<tr data-name="${r.name}" class="${isSel ? 'fdd-row-sel' : ''}">
             <td class="fdd-main-cb-col"><input type="checkbox" class="fdd-main-row-cb" ${isSel ? 'checked' : ''}></td>
+            <td class="file-link">${link}${ext ? ` <span class="fdd-ext ${extClass(ext)}">${ext}</span>` : ''}</td>
             <td class="c-status">${r.current_fund_status ? `<span class="fdd-cat-chip">${_esc(r.current_fund_status)}</span>` : '—'}</td>
             <td class="c-ah">${_esc(r.asset_head_name||r.asset_head||'—')}</td>
             <td class="c-sh">${_esc(r.sub_head_name||r.sub_head||'—')}</td>
@@ -2445,7 +2444,6 @@ function renderPage() {
             <td class="c-mon">${r.month||'—'}</td>
             <td class="c-cat">${r.category ? `<span class="fdd-cat-chip" title="${_esc(_catLabel(r.category))}">${_esc(_catLabel(r.category))}</span>` : '—'}</td>
             <td class="c-ref">${_esc(r.file_reference||'—')}</td>
-            <td class="file-link">${link}${ext ? ` <span class="fdd-ext ${extClass(ext)}">${ext}</span>` : ''}</td>
             <td class="fdd-action-cell c-action-col">${currentTab === 'all' ? `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename this document">✏ Edit</button>` : ''}</td>
         </tr>`;
     }).join('');
@@ -3900,51 +3898,6 @@ document.getElementById('btn-main-clear-sel').addEventListener('click', () => {
     syncMainHeadCb(); updateMainBulk();
 });
 
-document.getElementById('btn-main-delete-sel').addEventListener('click', () => {
-    const names = [...mainSelected];
-    if (!names.length) return;
-    const n = names.length;
-    frappe.confirm(
-        `<div style="text-align:center">
-          <div style="font-size:36px;margin-bottom:10px">⚠️</div>
-          <div style="font-size:16px;font-weight:700;color:#dc2626;margin-bottom:8px">This cannot be undone!</div>
-          <div style="font-size:13px;color:#374151">
-            You are about to permanently delete <b>${n} document${n > 1 ? 's' : ''}</b>
-            and their associated files from storage.<br><br>
-            <b>This action is irreversible.</b>
-          </div>
-        </div>`,
-        async () => {
-            let deleted = 0, errors = 0;
-            for (const name of names) {
-                await new Promise(res => frappe.call({
-                    method: 'endowments.endowments.page.fund_document_upload.fund_document_api.delete_fund_document',
-                    args: { name },
-                    callback: r => {
-                        if (r.message?.deleted) {
-                            allRows      = allRows.filter(r => r.name !== name);
-                            filteredRows = filteredRows.filter(r => r.name !== name);
-                            reviewRows   = reviewRows.filter(r => r.name !== name);
-                            mainSelected.delete(name);
-                            document.querySelector(`#fdd-tbody tr[data-name="${name}"]`)?.remove();
-                            deleted++;
-                        } else { errors++; }
-                        res();
-                    },
-                    error: () => { errors++; res(); }
-                }));
-            }
-            updateMainBulk();
-            updateKPICards();
-            updateTabBadges();
-            applyFilters();
-            frappe.show_alert({
-                message: `${deleted} document${deleted !== 1 ? 's' : ''} deleted${errors ? ` · ${errors} error${errors !== 1 ? 's' : ''}` : ''}.`,
-                indicator: errors ? 'orange' : 'green'
-            });
-        }
-    );
-});
 
 // Feature 2 — Select All checkbox in header
 document.getElementById('fdd-head-cb').addEventListener('change', function() {
