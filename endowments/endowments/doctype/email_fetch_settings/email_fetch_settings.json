@@ -155,8 +155,7 @@
    "description": "Generate using the Microsoft OAuth2 flow with offline_access + IMAP.AccessAsUser.All scopes",
    "fieldname": "oauth_refresh_token",
    "fieldtype": "Password",
-   "label": "Refresh Token",
-   "mandatory_depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'"
+   "label": "Refresh Token"
   },
   {
    "fieldname": "sec_schedule",
