@@ -25,6 +25,26 @@ def _normalise_month(raw):
     """Convert any month spelling (July, JULY, Jul) to the canonical 3-letter form."""
     return MONTH_NORMALISE.get(raw.lower().strip(), raw.capitalize())
 
+
+def _extract_month_from_text(text):
+    """Scan text for the first recognisable 3-letter month abbreviation.
+    Handles tokens like "09Dec'25 SOA" → "Dec".
+    Returns canonical month string or empty string."""
+    for hit in re.finditer(r'([A-Za-z]{3,9})', text or ''):
+        candidate = hit.group(1).lower()
+        if candidate in MONTH_NORMALISE:
+            return _normalise_month(hit.group(1))
+    return ''
+
+
+def _extract_cal_year_from_text(text):
+    """Extract a 2- or 4-digit year from text like "09Dec'25" → 2025."""
+    hit = re.search(r"'(\d{2})\b|(?<!\d)(\d{4})(?!\d)", text or '')
+    if hit:
+        yr = int(hit.group(1) or hit.group(2))
+        return 2000 + yr if yr < 100 else yr
+    return 0
+
 # New format: {status}_{asset_head_shortcode}_{sub_head}_{fund_name}_{FY}_{quarter}_{month}_{category}_{file_reference}
 # month token accepts 3–9 letters to handle full names like "July", "August"
 NEW_PATTERN = re.compile(
@@ -43,6 +63,14 @@ NEW_PATTERN_MONTH_FIRST = re.compile(
 # {status}_{asset_head_shortcode}_{sub_head}_{fund_name}_{FY}_{month}_{cal_year_2digit}__{category}_{file_reference}
 NEW_PATTERN_NO_QTR = re.compile(
     r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})_([A-Za-z]{3,9})_(\d{2})__([^_]+)_([^_]+)(?:\.[a-zA-Z]+)?$',
+    re.IGNORECASE
+)
+
+# New format — month AND year missing (double underscore immediately after FY):
+# {status}_{asset_head_shortcode}_{sub_head}_{fund_name}_{FY}__[extra_]{category}_{file_reference}
+# Month is extracted from the file_reference token (e.g. "09Dec'25 SOA" → Dec, 2025)
+NEW_PATTERN_NO_MONTH = re.compile(
+    r'^([^_]+)_([^_]+)_([^_]+)_(.+?)_(FY\d{4}|\d{4})__([^_]*)_([^_]+)_(.+)$',
     re.IGNORECASE
 )
 
@@ -334,6 +362,14 @@ def parse_filename(filename):
         status, asset_short, sub_head_val, fund, fy, month, cal_yr_2, category, file_ref = m.groups()
         return _build_new_format_result(status, asset_short, sub_head_val, fund, fy, '', month, category, file_ref)
 
+    # Try new format: {status}_{asset}_{sub}_{fund}_{FY}__[extra_]{cat}_{ref}  (month+year missing)
+    # Month is recovered from the file_reference token, e.g. "09Dec'25 SOA" → Dec, 2025
+    m = NEW_PATTERN_NO_MONTH.match(name)
+    if m:
+        status, asset_short, sub_head_val, fund, fy, _extra, category, file_ref = m.groups()
+        month    = _extract_month_from_text(file_ref) or _extract_month_from_text(_extra)
+        return _build_new_format_result(status, asset_short, sub_head_val, fund, fy, '', month, category, file_ref)
+
     # Try legacy patterns
     for i, pattern in enumerate(PATTERNS):
         m = pattern.match(name)
@@ -594,6 +630,7 @@ def check_duplicate_combinations(records):
             continue
 
         file_refs.add(file_ref)
+        file_ext = (rec.get('file_extension') or '').strip().lower()
         processed.append({
             'original_filename': rec.get('original_filename', ''),
             'fund_name':         fund_name,
@@ -602,6 +639,7 @@ def check_duplicate_combinations(records):
             'quarter':           quarter,
             'category':          category,
             'file_ref':          file_ref,
+            'file_extension':    file_ext,
             'asset_head':        (asset_head_val or '').strip(),
             'sub_head':          (sub_head_val or '').strip(),
             'status':            (status or '').strip(),
@@ -614,7 +652,7 @@ def check_duplicate_combinations(records):
     existing_docs = frappe.get_all('Fund Document',
         filters={'file_reference': ['in', list(file_refs)]},
         fields=['file_reference', 'fund_name', 'financial_year', 'month', 'quarter',
-                'category', 'asset_head', 'sub_head', 'current_fund_status'],
+                'category', 'asset_head', 'sub_head', 'current_fund_status', 'file_extension'],
     )
 
     # Group by file_ref for O(1) lookup per input record
@@ -632,6 +670,9 @@ def check_duplicate_combinations(records):
             if ((doc.get('fund_name') or '').strip()      != rec_data['fund_name']      or
                 (doc.get('financial_year') or '').strip() != rec_data['financial_year'] or
                 (doc.get('month') or '').capitalize().strip() != rec_data['month']):
+                continue
+            # File extension — PDF and Excel are distinct documents even with the same combination
+            if rec_data['file_extension'] and (doc.get('file_extension') or '').strip().lower() != rec_data['file_extension']:
                 continue
             # Optional fields — only check if provided in the input
             if rec_data['quarter']    and (doc.get('quarter') or '').strip()             != rec_data['quarter']:    continue

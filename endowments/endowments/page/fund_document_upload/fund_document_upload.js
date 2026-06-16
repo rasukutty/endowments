@@ -817,7 +817,8 @@ function parseAndValidate() {
                 const key = [
                     p.current_fund_status||'', p.asset_head_shortcode||'',
                     p.sub_head_name||'', p.fund_name||'', p.financial_year||'',
-                    p.quarter||'', p.month||'', p.category||'', p.file_reference||''
+                    p.quarter||'', p.month||'', p.category||'', p.file_reference||'',
+                    (p.file_extension||'').toLowerCase()
                 ].join('|');
                 batchKeys[key] = (batchKeys[key] || 0) + 1;
             });
@@ -841,7 +842,8 @@ function parseAndValidate() {
                         const batchKey = [
                             parsed.current_fund_status||'', parsed.asset_head_shortcode||'',
                             parsed.sub_head_name||'', parsed.fund_name||'', parsed.financial_year||'',
-                            parsed.quarter||'', parsed.month||'', parsed.category||'', parsed.file_reference||''
+                            parsed.quarter||'', parsed.month||'', parsed.category||'', parsed.file_reference||'',
+                            (parsed.file_extension||'').toLowerCase()
                         ].join('|');
 
                         if (dbDuplicates.has(parsed.original_filename)) {

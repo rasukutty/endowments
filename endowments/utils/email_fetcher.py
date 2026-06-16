@@ -532,8 +532,18 @@ def _get_oauth2_access_token(settings):
 	"""Exchange a refresh token for a new access token using Microsoft OAuth2."""
 	client_id = settings.oauth_client_id
 	tenant_id = settings.oauth_tenant_id
-	client_secret = settings.get_password("oauth_client_secret")
-	refresh_token = settings.get_password("oauth_refresh_token")
+	try:
+		client_secret = settings.get_password("oauth_client_secret")
+	except Exception:
+		client_secret = None
+
+	try:
+		refresh_token = settings.get_password("oauth_refresh_token")
+	except Exception:
+		refresh_token = None
+
+	if not refresh_token:
+		frappe.throw("Refresh Token is not set. Please provide the OAuth2 Refresh Token in Email Fetch Settings to continue.")
 
 	token_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token"
 	resp = requests.post(token_url, data={
