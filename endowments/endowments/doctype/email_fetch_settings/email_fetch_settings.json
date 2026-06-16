@@ -1,6 +1,6 @@
 {
  "actions": [],
- "creation": "2026-06-04 00:00:00.000000",
+ "creation": "2026-06-04 00:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -8,6 +8,7 @@
   "email_id",
   "col1",
   "is_active",
+  "auth_method",
   "sec_imap",
   "imap_host",
   "col2",
@@ -15,6 +16,13 @@
   "use_ssl",
   "col3",
   "email_password",
+  "sec_oauth",
+  "oauth_client_id",
+  "col_oauth1",
+  "oauth_tenant_id",
+  "oauth_client_secret",
+  "col_oauth2",
+  "oauth_refresh_token",
   "sec_schedule",
   "fetch_interval_minutes",
   "col4",
@@ -32,24 +40,35 @@
    "label": "Email Account"
   },
   {
+   "bold": 1,
+   "description": "The email address whose inbox will be monitored for incoming emails and attachments",
    "fieldname": "email_id",
    "fieldtype": "Data",
+   "in_list_view": 1,
    "label": "Email ID to Monitor",
    "options": "Email",
-   "reqd": 1,
-   "bold": 1,
-   "description": "The email address whose inbox will be monitored for incoming emails and attachments"
+   "reqd": 1
   },
   {
    "fieldname": "col1",
    "fieldtype": "Column Break"
   },
   {
+   "default": "0",
+   "description": "Turn on to allow the scheduler to fetch emails automatically",
    "fieldname": "is_active",
    "fieldtype": "Check",
-   "label": "Enable Auto Fetch",
-   "default": "0",
-   "description": "Turn on to allow the scheduler to fetch emails automatically"
+   "label": "Enable Auto Fetch"
+  },
+  {
+   "default": "Password",
+   "description": "Use OAuth2 for Microsoft 365 / Outlook accounts where Basic Authentication is disabled",
+   "fieldname": "auth_method",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Authentication Method",
+   "options": "Password\nOAuth2 - Microsoft 365",
+   "reqd": 1
   },
   {
    "fieldname": "sec_imap",
@@ -57,39 +76,87 @@
    "label": "IMAP Server Configuration"
   },
   {
+   "description": "e.g. imap.gmail.com or outlook.office365.com",
    "fieldname": "imap_host",
    "fieldtype": "Data",
+   "in_list_view": 1,
    "label": "IMAP Host",
-   "reqd": 1,
-   "description": "e.g. imap.gmail.com or outlook.office365.com"
+   "reqd": 1
   },
   {
    "fieldname": "col2",
    "fieldtype": "Column Break"
   },
   {
+   "default": "993",
    "fieldname": "imap_port",
    "fieldtype": "Int",
+   "in_list_view": 1,
    "label": "IMAP Port",
-   "default": "993",
    "reqd": 1
   },
   {
+   "default": "1",
    "fieldname": "use_ssl",
    "fieldtype": "Check",
-   "label": "Use SSL",
-   "default": "1"
+   "label": "Use SSL"
   },
   {
    "fieldname": "col3",
    "fieldtype": "Column Break"
   },
   {
+   "depends_on": "eval:doc.auth_method=='Password'",
+   "description": "Use an App Password if 2FA is enabled on the account",
    "fieldname": "email_password",
    "fieldtype": "Password",
    "label": "Email Password / App Password",
-   "reqd": 1,
-   "description": "Use an App Password if 2FA is enabled on the account"
+   "mandatory_depends_on": "eval:doc.auth_method=='Password'"
+  },
+  {
+   "depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'",
+   "description": "Register an app in Azure AD (portal.azure.com) with IMAP.AccessAsUser.All permission and enter the credentials below",
+   "fieldname": "sec_oauth",
+   "fieldtype": "Section Break",
+   "label": "OAuth2 Settings (Microsoft 365)"
+  },
+  {
+   "depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'",
+   "fieldname": "oauth_client_id",
+   "fieldtype": "Data",
+   "label": "Client ID (Application ID)",
+   "mandatory_depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'"
+  },
+  {
+   "fieldname": "col_oauth1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'",
+   "description": "Found in Azure AD > App registrations > your app > Overview",
+   "fieldname": "oauth_tenant_id",
+   "fieldtype": "Data",
+   "label": "Tenant ID (Directory ID)",
+   "mandatory_depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'"
+  },
+  {
+   "depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'",
+   "fieldname": "oauth_client_secret",
+   "fieldtype": "Password",
+   "label": "Client Secret",
+   "mandatory_depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'"
+  },
+  {
+   "fieldname": "col_oauth2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'",
+   "description": "Generate using the Microsoft OAuth2 flow with offline_access + IMAP.AccessAsUser.All scopes",
+   "fieldname": "oauth_refresh_token",
+   "fieldtype": "Password",
+   "label": "Refresh Token",
+   "mandatory_depends_on": "eval:doc.auth_method=='OAuth2 - Microsoft 365'"
   },
   {
    "fieldname": "sec_schedule",
@@ -97,24 +164,24 @@
    "label": "Fetch Schedule"
   },
   {
+   "default": "15",
+   "description": "How often to check for new emails (in minutes)",
    "fieldname": "fetch_interval_minutes",
    "fieldtype": "Select",
    "label": "Fetch Every",
    "options": "15\n30\n60",
-   "default": "15",
-   "reqd": 1,
-   "description": "How often to check for new emails (in minutes)"
+   "reqd": 1
   },
   {
    "fieldname": "col4",
    "fieldtype": "Column Break"
   },
   {
+   "description": "Automatically updated after each successful fetch",
    "fieldname": "last_fetched_at",
    "fieldtype": "Datetime",
    "label": "Last Fetched At",
-   "read_only": 1,
-   "description": "Automatically updated after each successful fetch"
+   "read_only": 1
   },
   {
    "fieldname": "sec_pdf",
@@ -122,10 +189,10 @@
    "label": "PDF Password Hints"
   },
   {
+   "description": "One per line. Supports placeholders: {pan}, {dob_ddmmyyyy}, {dob_ddmmyy}. These will be substituted from the matched Fund record. Example:\n{pan}\n{dob_ddmmyyyy}\n{pan}{dob_ddmmyyyy}",
    "fieldname": "pdf_password_hints",
    "fieldtype": "Small Text",
-   "label": "Password Patterns to Try",
-   "description": "One per line. Supports placeholders: {pan}, {dob_ddmmyyyy}, {dob_ddmmyy}. These will be substituted from the matched Fund record. Example:\n{pan}\n{dob_ddmmyyyy}\n{pan}{dob_ddmmyyyy}"
+   "label": "Password Patterns to Try"
   },
   {
    "fieldname": "sec_status",
@@ -148,7 +215,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-06-04 00:00:00.000000",
+ "modified": "2026-06-16 11:29:52.328614",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Email Fetch Settings",
@@ -158,15 +225,14 @@
    "create": 1,
    "delete": 1,
    "email": 1,
-   "export": 1,
    "print": 1,
    "read": 1,
-   "report": 1,
    "role": "System Manager",
    "share": 1,
    "write": 1
   }
  ],
+ "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
