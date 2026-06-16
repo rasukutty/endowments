@@ -1,7 +1,7 @@
 import frappe
 import re
 import os
-from frappe.utils import cint
+from frappe.utils import cint, now_datetime
 
 MONTH_TO_QUARTER = {
     'Apr': 'Q1', 'May': 'Q1', 'Jun': 'Q1',
@@ -70,6 +70,35 @@ def _validate_asset_sub_head(asset_head, sub_head):
 
 # ── Cached mapping table ───────────────────────────────────────────────────────
 _MAPPING_CACHE = None
+_STATUS_CACHE = None
+
+def _get_all_statuses():
+    """Return a dict keyed by lowercase name/shortcode → canonical status name. Cached per-request."""
+    global _STATUS_CACHE
+    if _STATUS_CACHE is not None:
+        return _STATUS_CACHE
+    rows = frappe.get_all('Current Fund Status', fields=['name', 'shortcode'])
+    _STATUS_CACHE = {}
+    for s in rows:
+        _STATUS_CACHE[s['name'].strip().lower()] = s['name']
+        if s.get('shortcode'):
+            _STATUS_CACHE[s['shortcode'].strip().lower()] = s['name']
+    return _STATUS_CACHE
+
+
+def _resolve_status_fast(token):
+    """Resolve Current Fund Status from cache — no DB calls after first load."""
+    if not token:
+        return None
+    tl = token.strip().lower()
+    cache = _get_all_statuses()
+    if tl in cache:
+        return cache[tl]
+    for k, v in cache.items():
+        if tl in k or k in tl:
+            return v
+    return None
+
 
 def _get_all_mappings():
     """
@@ -243,7 +272,7 @@ def parse_filename(filename):
             fy = fy.upper()
         month    = _normalise_month(month)
         quarter  = MONTH_TO_QUARTER.get(month, quarter.upper() if quarter else '')
-        category = category.upper()
+        category = category.strip().upper()
 
         fy_digits  = fy[2:]
         start_year = int('20' + fy_digits[:2]) if len(fy_digits) == 4 else 0
@@ -403,15 +432,17 @@ def parse_filenames(filenames, assign_quarter=True):
     results = []
     categories_found = set()
 
-    # Pre-load (and reset) mapping cache once for the whole batch
-    global _MAPPING_CACHE
+    # Pre-load (and reset) caches once for the whole batch
+    global _MAPPING_CACHE, _STATUS_CACHE
     _MAPPING_CACHE = None
+    _STATUS_CACHE = None
     _get_all_mappings()
+    _get_all_statuses()
 
     for f in filenames:
         parsed = parse_filename(f)
         if parsed['category']:
-            categories_found.add(parsed['category'])
+            categories_found.add(parsed['category'].strip().upper())
 
         # For fallback-parsed files (parseable=0), also try mapping-table resolution
         # so Status/Asset Head/Sub Head display in the review table
@@ -437,17 +468,42 @@ def parse_filenames(filenames, assign_quarter=True):
 
         results.append(parsed)
 
-    for code in categories_found:
-        if not frappe.db.exists('Fund Document Category', code):
-            doc = frappe.new_doc('Fund Document Category')
-            doc.category_code = code
-            doc.category_name = ''
-            doc.insert(ignore_permissions=True)
+    # Insert new category codes using INSERT IGNORE — silently skips existing records
+    if categories_found:
+        # Remove any whitespace-corrupted duplicates (name or category_code has spaces)
+        # that may have been created by earlier bugs
+        frappe.db.sql("""
+            DELETE FROM `tabFund Document Category`
+            WHERE (name != TRIM(name) OR category_code != TRIM(category_code))
+        """)
+
+        ts   = now_datetime()
+        user = frappe.session.user
+        # Use INSERT IGNORE directly — bulk_insert can misname records when category
+        # codes contain leading/trailing spaces, bypassing the primary-key conflict check.
+        for c in categories_found:
+            frappe.db.sql(
+                "INSERT IGNORE INTO `tabFund Document Category`"
+                " (name, category_code, category_name, creation, modified, modified_by, owner, docstatus, idx)"
+                " VALUES (%s, %s, '', %s, %s, %s, %s, 0, 0)",
+                (c, c, ts, ts, user, user),
+            )
     frappe.db.commit()
+
+    # Only surface categories that still need a name — skip ones that already have one
+    if categories_found:
+        existing_cats = frappe.get_all('Fund Document Category',
+            filters={'name': ['in', list(categories_found)]},
+            fields=['name', 'category_name'],
+        )
+        has_name = {c['name'] for c in existing_cats if (c.get('category_name') or '').strip()}
+        categories_needing_names = sorted(c for c in categories_found if c not in has_name)
+    else:
+        categories_needing_names = []
 
     return {
         'files': results,
-        'categories_found': sorted(list(categories_found)),
+        'categories_found': categories_needing_names,
     }
 
 
@@ -487,27 +543,37 @@ def check_duplicate_combinations(records):
     category, file_reference.
 
     Returns a list of original_filename values that are duplicates.
+    Uses a single bulk DB query instead of one query per record.
     """
     import json
     if isinstance(records, str):
         records = json.loads(records)
 
-    duplicates = []
+    if not records:
+        return []
+
+    # Warm caches once for the whole batch
+    global _MAPPING_CACHE, _STATUS_CACHE
+    _MAPPING_CACHE = None
+    _STATUS_CACHE = None
+    _get_all_mappings()
+    _get_all_statuses()
+
+    # Pre-process each record and collect all file_refs for the bulk query
+    processed = []
+    file_refs = set()
 
     for rec in records:
-        original_filename = rec.get('original_filename', '')
-        fund_name     = (rec.get('fund_name') or '').strip()
+        fund_name      = (rec.get('fund_name') or '').strip()
         financial_year = (rec.get('financial_year') or '').strip()
-        month         = (rec.get('month') or '').capitalize().strip()
+        month          = (rec.get('month') or '').capitalize().strip()
 
-        # Must have at least fund_name + FY + month to attempt a meaningful check
         if not fund_name or not financial_year or not month:
+            processed.append(None)
             continue
 
-        # Auto-derive quarter from month if not provided
-        quarter = (rec.get('quarter') or MONTH_TO_QUARTER.get(month, '')).strip()
+        quarter = (rec.get('quarter') or MONTH_TO_QUARTER.get(month, '')).strip() or None
 
-        # Resolve asset_head and sub_head text values
         asset_head_val = rec.get('_resolved_asset_head') or rec.get('asset_head', '') or None
         sub_head_val   = rec.get('_resolved_sub_head')   or rec.get('sub_head', '')   or None
         if not asset_head_val or not sub_head_val:
@@ -518,31 +584,63 @@ def check_duplicate_combinations(records):
                 if is_valid_m is True:
                     asset_head_val = ah_m
                     sub_head_val   = sh_m
-        status = (
-            _resolve_current_fund_status(rec.get('current_fund_status', ''))
-            or None
-        )
-        category  = (rec.get('category') or '').strip() or None
-        file_ref  = (rec.get('file_reference') or '').strip() or None
+
+        status   = _resolve_status_fast(rec.get('current_fund_status', '')) or None
+        category = (rec.get('category') or '').strip() or None
+        file_ref = (rec.get('file_reference') or '').strip() or None
 
         if not file_ref:
+            processed.append(None)
             continue
 
-        filters = {
-            'fund_name':      fund_name,
-            'financial_year': financial_year,
-            'month':          month,
-            'file_reference': file_ref,
-        }
-        if quarter:         filters['quarter']             = quarter
-        if category:        filters['category']            = category
-        if asset_head_val:  filters['asset_head']          = asset_head_val
-        if sub_head_val:    filters['sub_head']            = sub_head_val
-        if status:          filters['current_fund_status'] = status
+        file_refs.add(file_ref)
+        processed.append({
+            'original_filename': rec.get('original_filename', ''),
+            'fund_name':         fund_name,
+            'financial_year':    financial_year,
+            'month':             month,
+            'quarter':           quarter,
+            'category':          category,
+            'file_ref':          file_ref,
+            'asset_head':        (asset_head_val or '').strip(),
+            'sub_head':          (sub_head_val or '').strip(),
+            'status':            (status or '').strip(),
+        })
 
-        existing = frappe.get_all('Fund Document', filters=filters, pluck='name', limit=1)
-        if existing:
-            duplicates.append(original_filename)
+    if not file_refs:
+        return []
+
+    # Single bulk query — fetch all existing docs whose file_reference matches any input
+    existing_docs = frappe.get_all('Fund Document',
+        filters={'file_reference': ['in', list(file_refs)]},
+        fields=['file_reference', 'fund_name', 'financial_year', 'month', 'quarter',
+                'category', 'asset_head', 'sub_head', 'current_fund_status'],
+    )
+
+    # Group by file_ref for O(1) lookup per input record
+    existing_by_ref = {}
+    for doc in existing_docs:
+        ref = (doc.get('file_reference') or '').strip()
+        existing_by_ref.setdefault(ref, []).append(doc)
+
+    duplicates = []
+    for rec_data in processed:
+        if rec_data is None:
+            continue
+        for doc in existing_by_ref.get(rec_data['file_ref'], []):
+            # Mandatory fields
+            if ((doc.get('fund_name') or '').strip()      != rec_data['fund_name']      or
+                (doc.get('financial_year') or '').strip() != rec_data['financial_year'] or
+                (doc.get('month') or '').capitalize().strip() != rec_data['month']):
+                continue
+            # Optional fields — only check if provided in the input
+            if rec_data['quarter']    and (doc.get('quarter') or '').strip()             != rec_data['quarter']:    continue
+            if rec_data['category']   and (doc.get('category') or '').strip()            != rec_data['category']:   continue
+            if rec_data['asset_head'] and (doc.get('asset_head') or '').strip()          != rec_data['asset_head']: continue
+            if rec_data['sub_head']   and (doc.get('sub_head') or '').strip()            != rec_data['sub_head']:   continue
+            if rec_data['status']     and (doc.get('current_fund_status') or '').strip() != rec_data['status']:     continue
+            duplicates.append(rec_data['original_filename'])
+            break
 
     return duplicates
 
@@ -556,14 +654,27 @@ def save_fund_documents(records):
     saved = 0
     errors = []
 
-    for i, r in enumerate(records):
+    # Warm both caches once before the loop — never reset inside
+    global _MAPPING_CACHE, _STATUS_CACHE
+    _MAPPING_CACHE = None
+    _STATUS_CACHE = None
+    _get_all_mappings()
+    _get_all_statuses()
+
+    now  = now_datetime()
+    user = frappe.session.user
+
+    bulk_fields = [
+        'name', 'creation', 'modified', 'modified_by', 'owner', 'docstatus', 'idx',
+        'current_fund_status', 'asset_head', 'sub_head', 'file_reference',
+        'fund_name', 'financial_year', 'month', 'calendar_year', 'quarter',
+        'category', 'file', 'original_filename', 'file_extension', 'parseable',
+        'notes', 'source',
+    ]
+    rows = []
+
+    for r in records:
         try:
-            file_ref = r.get('file_reference', '').strip()
-
-            # Resolve status
-            status_id = _resolve_current_fund_status(r.get('current_fund_status', '')) or None
-
-            # Use pre-resolved text values from parse phase
             asset_head_val = r.get('_resolved_asset_head') or r.get('asset_head', '') or None
             sub_head_val   = r.get('_resolved_sub_head')   or r.get('sub_head', '')   or None
 
@@ -571,8 +682,6 @@ def save_fund_documents(records):
                 shortcode = r.get('asset_head_shortcode', '').strip()
                 sub_name  = r.get('sub_head_name', '').strip()
                 if shortcode and sub_name:
-                    global _MAPPING_CACHE
-                    _MAPPING_CACHE = None
                     ah_m, sh_m, is_valid_m = _find_mapping_by_tokens(shortcode, sub_name)
                     if is_valid_m is True:
                         asset_head_val = ah_m
@@ -582,30 +691,34 @@ def save_fund_documents(records):
                                        'error': f"No mapping found for Asset Head '{shortcode}' / Sub Head '{sub_name}' in Asset Head Sub Head master."})
                         continue
 
-            doc = frappe.new_doc('Fund Document')
-            doc.current_fund_status = status_id
-            doc.asset_head          = asset_head_val
-            doc.sub_head            = sub_head_val
-            doc.file_reference      = r.get('file_reference', '')
-            doc.fund_name           = r.get('fund_name', '')
-            doc.financial_year      = r.get('financial_year', '')
-            doc.month               = r.get('month', '')
-            doc.calendar_year       = cint(r.get('calendar_year', 0))
-            doc.quarter             = r.get('quarter', '')
-            doc.category            = r.get('category', '') or None
-            doc.file                = r.get('file_url', '')
-            doc.original_filename   = r.get('original_filename', '')
-            doc.file_extension      = r.get('file_extension', '')
-            doc.parseable           = cint(r.get('parseable', 0))
-            doc.notes               = r.get('notes', '')
-            doc.insert(ignore_permissions=True)
+            rows.append([
+                frappe.generate_hash(length=10),
+                now, now, user, user, 0, 0,
+                _resolve_status_fast(r.get('current_fund_status', '')),
+                asset_head_val,
+                sub_head_val,
+                r.get('file_reference', ''),
+                r.get('fund_name', ''),
+                r.get('financial_year', ''),
+                r.get('month', ''),
+                cint(r.get('calendar_year', 0)),
+                r.get('quarter', ''),
+                r.get('category', '') or None,
+                r.get('file_url', ''),
+                r.get('original_filename', ''),
+                r.get('file_extension', ''),
+                cint(r.get('parseable', 0)),
+                r.get('notes', ''),
+                'Manual Upload',
+            ])
             saved += 1
-            if (i + 1) % 100 == 0:
-                frappe.db.commit()
         except Exception as e:
             errors.append({'file': r.get('original_filename'), 'error': str(e)})
 
-    frappe.db.commit()
+    if rows:
+        frappe.db.bulk_insert('Fund Document', bulk_fields, rows)
+        frappe.db.commit()
+
     return {'saved': saved, 'errors': errors}
 
 

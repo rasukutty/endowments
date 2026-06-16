@@ -70,5 +70,77 @@
   "doctype": "Fund Document Category",
   "modified": "2026-06-05 13:18:06.338888",
   "name": "SOA"
+ },
+ {
+  "category_code": "PRES",
+  "category_name": "PRES",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-16 11:23:38.541658",
+  "name": "PRES"
+ },
+ {
+  "category_code": "OTHERS",
+  "category_name": "Others",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-16 11:23:38.542325",
+  "name": "OTHERS"
+ },
+ {
+  "category_code": "MO",
+  "category_name": "MO",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-16 11:23:38.541201",
+  "name": "MO"
+ },
+ {
+  "category_code": "IS",
+  "category_name": "IS",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-16 11:23:38.540672",
+  "name": "IS"
+ },
+ {
+  "category_code": "IR",
+  "category_name": "IR",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-16 11:23:08.796980",
+  "name": "IR"
+ },
+ {
+  "category_code": "IL",
+  "category_name": "IL",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-16 11:23:08.797272",
+  "name": "IL"
+ },
+ {
+  "category_code": "FS",
+  "category_name": "FS",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-16 11:23:08.794468",
+  "name": "FS"
+ },
+ {
+  "category_code": "AR",
+  "category_name": "AR",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-16 11:23:08.794734",
+  "name": "AR"
+ },
+ {
+  "category_code": "VPI",
+  "category_name": "VPI",
+  "docstatus": 0,
+  "doctype": "Fund Document Category",
+  "modified": "2026-06-16 11:23:38.543225",
+  "name": "VPI"
  }
 ]

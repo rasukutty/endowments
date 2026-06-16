@@ -908,7 +908,10 @@ $('#btn-save-cats').on('click', () => {
     const promises = [];
     $('#fdu-cat-tbody input').each(function() {
         const val = $(this).val().trim();
-        if (val) promises.push(frappe.db.set_value('Fund Document Category', $(this).data('code'), 'category_name', val));
+        if (val) promises.push(frappe.call({
+            method: 'endowments.endowments.page.fund_document_upload.fund_document_api.create_category',
+            args: { category_code: $(this).data('code'), category_name: val },
+        }));
     });
     Promise.all(promises).then(() => { $('#fdu-cat-section').hide(); showPreview(); });
 });
@@ -1030,7 +1033,7 @@ $('#btn-import').on('click', async () => {
 
     const records = new Array(allFilesToUpload.length);
     const total   = allFilesToUpload.length;
-    const BATCH   = 5;
+    const BATCH   = 20;
     let completed = 0;
 
     for (let start = 0; start < total; start += BATCH) {

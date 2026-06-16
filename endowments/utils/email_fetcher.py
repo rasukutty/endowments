@@ -8,11 +8,13 @@ import imaplib
 import email as email_lib
 import os
 import io
+import base64
 import tempfile
 from email.header import decode_header
 from email.utils import parseaddr, parsedate_to_datetime
 
 import frappe
+import requests
 from frappe.utils import now_datetime, get_files_path
 from frappe.utils.file_manager import save_file
 
@@ -490,7 +492,14 @@ def fetch_emails_scheduled():
 def _do_fetch():
 	settings = frappe.get_single("Email Fetch Settings")
 
-	if not settings.email_id or not settings.imap_host or not settings.email_password:
+	auth_method = settings.auth_method or "Password"
+	if auth_method == "OAuth2 - Microsoft 365":
+		missing = not settings.email_id or not settings.imap_host \
+			or not settings.oauth_client_id or not settings.oauth_tenant_id
+	else:
+		missing = not settings.email_id or not settings.imap_host or not settings.email_password
+
+	if missing:
 		frappe.log_error("Email Fetch Settings incomplete", "Email Fetcher")
 		return
 
@@ -519,12 +528,54 @@ def _do_fetch():
 		raise
 
 
+def _get_oauth2_access_token(settings):
+	"""Exchange a refresh token for a new access token using Microsoft OAuth2."""
+	client_id = settings.oauth_client_id
+	tenant_id = settings.oauth_tenant_id
+	client_secret = settings.get_password("oauth_client_secret")
+	refresh_token = settings.get_password("oauth_refresh_token")
+
+	token_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token"
+	resp = requests.post(token_url, data={
+		"client_id": client_id,
+		"client_secret": client_secret,
+		"refresh_token": refresh_token,
+		"grant_type": "refresh_token",
+		"scope": "https://outlook.office365.com/IMAP.AccessAsUser.All offline_access",
+	}, timeout=30)
+
+	if resp.status_code != 200:
+		error_desc = resp.json().get("error_description", resp.text)
+		frappe.throw(f"OAuth2 token refresh failed: {error_desc}")
+
+	data = resp.json()
+	new_refresh = data.get("refresh_token")
+	if new_refresh and new_refresh != refresh_token:
+		frappe.db.set_value("Email Fetch Settings", None, "oauth_refresh_token", new_refresh)
+		frappe.db.commit()
+
+	return data["access_token"]
+
+
+def _imap_xoauth2_login(mail, email_id, access_token):
+	"""Authenticate via XOAUTH2 SASL mechanism (required for Microsoft 365)."""
+	auth_string = f"user={email_id}\x01auth=Bearer {access_token}\x01\x01"
+	auth_bytes = base64.b64encode(auth_string.encode())
+
+	def auth_handler(challenge):
+		return auth_bytes
+
+	typ, dat = mail.authenticate("XOAUTH2", auth_handler)
+	if typ != "OK":
+		raise imaplib.IMAP4.error(dat[-1] if dat else b"XOAUTH2 authentication failed")
+
+
 def _fetch_and_save(settings):
 	host = settings.imap_host
 	port = int(settings.imap_port or 993)
 	use_ssl = int(settings.use_ssl or 1)
 	email_id = settings.email_id
-	password = settings.get_password("email_password")
+	auth_method = settings.auth_method or "Password"
 	password_hints = settings.pdf_password_hints or ""
 
 	if use_ssl:
@@ -532,7 +583,13 @@ def _fetch_and_save(settings):
 	else:
 		mail = imaplib.IMAP4(host, port)
 
-	mail.login(email_id, password)
+	if auth_method == "OAuth2 - Microsoft 365":
+		access_token = _get_oauth2_access_token(settings)
+		_imap_xoauth2_login(mail, email_id, access_token)
+	else:
+		password = settings.get_password("email_password")
+		mail.login(email_id, password)
+
 	mail.select("INBOX")
 
 	status, messages = mail.search(None, "UNSEEN")
