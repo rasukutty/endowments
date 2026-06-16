@@ -1855,5 +1855,37 @@
   "name": "Document Dashboard",
   "standard": 0,
   "title": "Document Dashboard"
+ },
+ {
+  "app": null,
+  "docstatus": 0,
+  "doctype": "Workspace Sidebar",
+  "for_user": null,
+  "header_icon": null,
+  "items": [
+   {
+    "child": 0,
+    "collapsible": 1,
+    "display_depends_on": null,
+    "filters": null,
+    "icon": null,
+    "indent": 0,
+    "keep_closed": 0,
+    "label": "Pipelines",
+    "link_to": "Pipelines",
+    "link_type": "Workspace",
+    "navigate_to_tab": null,
+    "route_options": null,
+    "show_arrow": 0,
+    "type": "Link",
+    "url": null
+   }
+  ],
+  "modified": "2026-06-16 11:42:59.107295",
+  "module": null,
+  "module_onboarding": null,
+  "name": "Pipelines",
+  "standard": 0,
+  "title": "Pipelines"
  }
 ]
