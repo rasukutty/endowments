@@ -295,6 +295,14 @@ $('<style id="pl-style">').text(`
     .pl-gue-act-edit { width: 100%; }
     .pl-gue-act-edit textarea { width: 100%; border: 1.5px solid var(--pl-accent); border-radius: 6px; padding: 7px 10px; font-size: 12px; font-family: var(--pl-sans); resize: vertical; outline: none; margin-top: 6px; }
     .pl-gue-act-edit-btns { display: flex; gap: 7px; margin-top: 6px; }
+    /* follow-up badges */
+    .pl-followup { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; border-radius: 4px; padding: 2px 7px; margin-top: 4px; white-space: nowrap; }
+    .fu-overdue  { background: #fee2e2; color: #b91c1c; }
+    .fu-today    { background: #fef3c7; color: #92400e; }
+    .fu-soon     { background: #fff7ed; color: #c2410c; }
+    .fu-upcoming { background: #dcfce7; color: #15803d; }
+    .pl-action-cell { display: flex; flex-direction: column; gap: 2px; }
+    .pl-gact-followup { margin-top: 6px; }
 
     @media print {
         body * { visibility: hidden; }
@@ -483,7 +491,10 @@ function fmtDate(d) {
     if (!d) return '—';
     const p = d.split('-');
     if (p.length < 2) return d;
-    return `${MONTH_NAMES[parseInt(p[1],10)-1]} '${p[0].slice(2)}`;
+    const mon = MONTH_NAMES[parseInt(p[1], 10) - 1];
+    const yr  = p[0];
+    const day = p[2] ? parseInt(p[2], 10) : null;
+    return day ? `${day} ${mon} ${yr}` : `${mon} ${yr}`;
 }
 
 function badge(status) {
@@ -493,6 +504,13 @@ function badge(status) {
 
 function esc(s) {
     return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function stripHTML(html) {
+    if (!html) return '';
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    return (tmp.textContent || tmp.innerText || '').trim();
 }
 
 // ── Parse last update month from Updates text ──────────────────
@@ -545,7 +563,7 @@ function parseLastActivity(updates) {
         lastEntry = {
             month: monthNum,
             year:  carryYear,
-            label: `${MONTH_NAMES[monthNum - 1]} '${String(carryYear).slice(2)}`
+            label: `${MONTH_NAMES[monthNum - 1]} ${carryYear}`
         };
     }
 
@@ -575,7 +593,7 @@ function activityFromMonth(monthStr) {
     const yr = parseInt(p[0], 10);
     const mo = parseInt(p[1], 10);
     if (!yr || !mo) return null;
-    return { month: mo, year: yr, label: `${MONTH_NAMES[mo - 1]} '${String(yr).slice(2)}` };
+    return { month: mo, year: yr, label: `${MONTH_NAMES[mo - 1]} ${yr}` };
 }
 
 function enrichRows(rows) {
@@ -595,9 +613,32 @@ function enrichRows(rows) {
     }));
 }
 
+// ── Follow-up date badge ───────────────────────────────────────
+function followupHTML(rec) {
+    if (!rec || rec.is_there_any_followup !== 'Yes' || !rec.if_yes) return '';
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const due   = new Date(rec.if_yes); due.setHours(0, 0, 0, 0);
+    const diff  = Math.round((due - today) / 86400000);
+    let cls, label;
+    if (diff < 0) {
+        cls = 'fu-overdue';
+        label = `⚠ Overdue by ${Math.abs(diff)} day${Math.abs(diff) !== 1 ? 's' : ''} · ${fmtDate(rec.if_yes)}`;
+    } else if (diff === 0) {
+        cls = 'fu-today';
+        label = `⏰ Due Today · ${fmtDate(rec.if_yes)}`;
+    } else if (diff <= 7) {
+        cls = 'fu-soon';
+        label = `⏳ Due in ${diff} day${diff !== 1 ? 's' : ''} · ${fmtDate(rec.if_yes)}`;
+    } else {
+        cls = 'fu-upcoming';
+        label = `📅 Follow-up · ${fmtDate(rec.if_yes)}`;
+    }
+    return `<span class="pl-followup ${cls}">${label}</span>`;
+}
+
 // ── Build the read-only HTML for one expand entry (all fields) ──
 function gueViewHTML(r) {
-    const mo = r._activity ? esc(r._activity.label) : fmtDate(r.month);
+    const mo = fmtDate(r.month);
     const detailsField   = r.details   ? `<div class="pl-gue-field"><span class="pl-gue-fl">Details</span><span class="pl-gue-fv">${esc(r.details)}</span></div>` : '';
     const keyPersonField = r.key_person ? `<div class="pl-gue-field"><span class="pl-gue-fl">Key Person</span><span class="pl-gue-fv">${esc(r.key_person)}</span></div>` : '';
     return `
@@ -607,17 +648,19 @@ function gueViewHTML(r) {
         </div>
         ${(detailsField || keyPersonField) ? `<div class="pl-gue-fields">${detailsField}${keyPersonField}</div>` : ''}
         <div class="pl-gue-sec-label">Updates</div>
-        <div class="pl-gue-body">${esc(r.updates || '—')}</div>`;
+        <div class="pl-gue-body">${r.updates || '—'}</div>`;
 }
 
 // ── Common group-level action section (one per fund group) ────
 function groupActionHTML(latestRec) {
+    const fu = followupHTML(latestRec);
     return `
         <div class="pl-gact-view">
             <span class="pl-gue-act-label">Next Action</span>
             <span class="pl-gue-act-text" id="pl-gact-text-${esc(latestRec.name)}">${esc(latestRec.action || '—')}</span>
             <button class="pl-action-edit-btn" data-name="${esc(latestRec.name)}">✏ Edit Action</button>
-        </div>`;
+        </div>
+        ${fu ? `<div class="pl-gact-followup">${fu}</div>` : ''}`;
 }
 
 // ── Group individual rows by fund name ────────────────────────
@@ -640,10 +683,12 @@ function groupByFund(rows) {
             details:    latest.details,
             key_person: latest.key_person,
             status:     latest.status,
-            action:     latest.action,
-            _activity:  latest._activity,
-            last_activity: latest.last_activity,
-            month:      first.month,   // earliest record = start month
+            action:              latest.action,
+            is_there_any_followup: latest.is_there_any_followup,
+            if_yes:              latest.if_yes,
+            _activity:           latest._activity,
+            last_activity:       latest.last_activity,
+            month:               first.month,   // earliest record = start month
         };
     });
 }
@@ -661,7 +706,7 @@ function loadData() {
         method: 'frappe.client.get_list',
         args: {
             doctype:  'Pipeline',
-            fields:   ['name','fund','month','details','key_person','updates','action','status'],
+            fields:   ['name','fund','month','details','key_person','updates','action','status','is_there_any_followup','if_yes'],
             limit_page_length: 0,
             order_by: 'name asc',
         },
@@ -716,34 +761,41 @@ function applyFilters() {
     const yearQ    =  document.getElementById('f-year').value;
     const staleQ   =  document.getElementById('f-stale').value;
 
+    // Filter individual rows by non-status criteria only
     filtered = allRows.filter(r => {
-        if (fundQ    && r.fund !== fundQ)                                  return false;
-        if (statusQ  && r.status   !== statusQ)                           return false;
-        if (detailsQ && r.details  !== detailsQ)                          return false;
-        if (fromQ    && r.month    && r.month < fromQ)                    return false;
-        if (toQ      && r.month    && r.month > toQ)                      return false;
-        if (yearQ    && (!r.month  || !r.month.startsWith(yearQ)))        return false;
-        if (kpiFilter && r.status  !== kpiFilter)                         return false;
-        if (staleQ === 'stale' && !isStale(r._activity))                  return false;
-        if (staleQ === 'fresh' &&  isStale(r._activity))                  return false;
+        if (fundQ    && r.fund    !== fundQ)                              return false;
+        if (detailsQ && r.details !== detailsQ)                          return false;
+        if (fromQ    && r.month   && r.month < fromQ)                    return false;
+        if (toQ      && r.month   && r.month > toQ)                      return false;
+        if (yearQ    && (!r.month || !r.month.startsWith(yearQ)))        return false;
         return true;
     });
 
+    // Group first, then apply status/stale/search filters at group level
+    // so all historical records for a fund are visible when filtering by status
+    let groups = groupByFund(filtered);
+
+    const effectiveStatus = statusQ || kpiFilter;
+    if (effectiveStatus) groups = groups.filter(g => g.status === effectiveStatus);
+
+    if (staleQ === 'stale') groups = groups.filter(g =>  isStale(g._activity));
+    if (staleQ === 'fresh') groups = groups.filter(g => !isStale(g._activity));
+
     const search = (document.getElementById('pl-search').value || '').toLowerCase();
     if (search) {
-        filtered = filtered.filter(r =>
-            ['fund','details','key_person','updates','action','status']
-                .some(k => (r[k] || '').toLowerCase().includes(search))
+        groups = groups.filter(g =>
+            ['fund','details','key_person','action','status'].some(k => (g[k] || '').toLowerCase().includes(search)) ||
+            g.records.some(r => (r.updates || '').toLowerCase().includes(search))
         );
     }
 
-    filtered.sort((a, b) => {
+    groups.sort((a, b) => {
         const av = (a[sortCol] || '').toString();
         const bv = (b[sortCol] || '').toString();
         return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
     });
 
-    groupedFiltered = groupByFund(filtered);
+    groupedFiltered = groups;
     curPage = 1;
     selectedNames.clear();
     updateBulkBar();
@@ -948,9 +1000,10 @@ function renderTable() {
         const checked    = allSel ? 'checked' : '';
 
         // Updates cell: one line per record with month label
-        let updLines = g.records.map(r => {
-            const mo   = r._activity ? r._activity.label : fmtDate(r.month);
-            const text = (r.updates || '').slice(0, 120) + ((r.updates || '').length > 120 ? '…' : '');
+        let updLines = [...g.records].reverse().map(r => {
+            const mo   = fmtDate(r.month);
+            const plain = stripHTML(r.updates);
+            const text  = plain.slice(0, 120) + (plain.length > 120 ? '…' : '');
             return `<div class="pl-upd-line"><span class="pl-upd-mo">${esc(mo)}</span>${esc(text) || '—'}</div>`;
         }).join('');
 
@@ -961,11 +1014,11 @@ function renderTable() {
             const nowYr      = now.getFullYear();
             const diffMonths = (nowYr - g._activity.year) * 12 + (nowMo - g._activity.month);
             if (diffMonths >= 1) {
-                const nowLabel  = `${MONTH_NAMES[nowMo - 1]} '${String(nowYr).slice(2)}`;
+                const nowLabel  = `${MONTH_NAMES[nowMo - 1]} ${nowYr}`;
                 // Gap starts from the month AFTER the last update
                 const nextMo    = g._activity.month === 12 ? 1 : g._activity.month + 1;
                 const nextYr    = g._activity.month === 12 ? g._activity.year + 1 : g._activity.year;
-                const nextLabel = `${MONTH_NAMES[nextMo - 1]} '${String(nextYr).slice(2)}`;
+                const nextLabel = `${MONTH_NAMES[nextMo - 1]} ${nextYr}`;
                 const rangeLabel = nextLabel === nowLabel ? nowLabel : `${nextLabel} → ${nowLabel}`;
                 updLines += `<div class="pl-upd-line pl-upd-noprogress"><span class="pl-upd-mo">${esc(rangeLabel)}</span>No further update</div>`;
             }
@@ -985,7 +1038,7 @@ function renderTable() {
             <td style="font-size:12px">${esc(g.details || '—')}</td>
             <td class="td-keyperson">${esc(g.key_person || '—')}</td>
             <td class="td-updates pl-upd-cell">${updLines || '—'}</td>
-            <td class="td-action-col">${esc((g.action || '').slice(0, 100)) || '—'}</td>
+            <td class="td-action-col"><div class="pl-action-cell">${esc((g.action || '').slice(0, 100)) || '—'}${followupHTML(g)}</div></td>
             <td>${badge(g.status)}</td>
             <td>${lastActivityHTML(g._activity)}</td>
             <td style="color:var(--pl-muted);font-size:12px;text-align:center">▼</td>
@@ -1225,7 +1278,8 @@ function exportCSV() {
             // Combine all records' updates into one cell with month labels
             let allUpd = g.records.map(r => {
                 const mo = r._activity ? r._activity.label : fmtDate(r.month);
-                return mo ? `${mo}: ${r.updates || ''}` : (r.updates || '');
+                const plain = stripHTML(r.updates);
+                return mo ? `${mo}: ${plain}` : plain;
             }).join('\n');
 
             // Append "no further update" note — skip for Regret status
@@ -1270,7 +1324,7 @@ function printPipeline() {
             <td>${fmtDate(r.month)}</td>
             <td>${r.details || ''}</td>
             <td>${r.key_person || ''}</td>
-            <td style="max-width:240px">${(r.updates||'').slice(0,300)}</td>
+            <td style="max-width:240px">${stripHTML(r.updates).slice(0,300)}</td>
             <td>${r.action || ''}</td>
             <td>${r.status || ''}</td>
             <td>${r._activity ? r._activity.label : '—'}</td>

@@ -36,7 +36,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-05 11:45:09.247591",
+ "modified": "2026-06-17 13:26:14.342498",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Asset Head Sub Head",
@@ -58,7 +58,10 @@
  ],
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,
+ "search_fields": "sub_head",
+ "show_title_field_in_link": 1,
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "title_field": "sub_head"
 }

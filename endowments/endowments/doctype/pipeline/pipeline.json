@@ -15,6 +15,7 @@
   "fund_members_present_in_the_meeting",
   "endowment_team_present_in_the_meeting",
   "updates",
+  "minutes_url",
   "action",
   "is_there_any_followup",
   "if_yes",
@@ -56,7 +57,7 @@
    "fieldname": "updates",
    "fieldtype": "Text Editor",
    "in_list_view": 1,
-   "label": "Breif Notes",
+   "label": "Brief Notes",
    "reqd": 1
   },
   {
@@ -70,7 +71,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
-   "options": "\nActive Engagement\nDormant Engagement\nInvested Engagement\nRegret"
+   "options": "\nActive Engagement\nDormant Engagement\nInvested\nRegret"
   },
   {
    "fieldname": "fund_members_present_in_the_meeting",
@@ -121,12 +122,17 @@
    "fieldname": "contact_number",
    "fieldtype": "Phone",
    "label": "Contact Number"
+  },
+  {
+   "fieldname": "minutes_url",
+   "fieldtype": "Data",
+   "label": "Minutes URL"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-17 12:55:37.541917",
+ "modified": "2026-06-17 13:31:17.269307",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Pipeline",

@@ -48,14 +48,15 @@
   },
   {
    "fieldname": "category",
-   "fieldtype": "Data",
-   "label": "Category"
+   "fieldtype": "Link",
+   "label": "Category",
+   "options": "Asset Head Sub Head"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-17 12:47:28.604256",
+ "modified": "2026-06-17 13:25:17.420872",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Fund Pipeline Master",

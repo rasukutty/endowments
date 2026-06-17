@@ -430,11 +430,15 @@ $('<style id="fdd-styles">').text(`
   }
   td.file-link a { color: var(--blue-md); text-decoration: none; font-weight: 500; }
   td.file-link a:hover { text-decoration: underline; }
+  td.c-file { text-align: center; width: 56px; }
+  td.c-file a { text-decoration: none; cursor: pointer; }
+  td.c-file a:hover .fdd-ext { opacity: 0.75; }
   .fdd-ext {
     display: inline-block; padding: 2px 6px; border-radius: 4px;
     font-size: 10px; font-weight: 700; text-transform: uppercase;
     margin-left: 4px; vertical-align: middle;
   }
+  td.c-file .fdd-ext { margin-left: 0; }
   .fdd-ext-pdf  { background: #fef2f2; color: var(--red);   border: 1px solid var(--red-bd); }
   .fdd-ext-xlsx,.fdd-ext-xls,.fdd-ext-xlsm
                 { background: var(--green-lt); color: var(--green); border: 1px solid var(--green-bd); }
@@ -1570,15 +1574,15 @@ page.main.html(`
       <table class="fdd-table">
         <thead><tr>
           <th class="fdd-main-cb-col"><input type="checkbox" class="fdd-main-head-cb" id="fdd-head-cb" title="Select all"></th>
-          <th>File</th>
-          <th data-col="current_fund_status" class="c-status">Status <span class="sort-icon">↕</span></th>
-          <th data-col="asset_head" class="c-ah">Asset Class <span class="sort-icon">↕</span></th>
-          <th data-col="sub_head" class="c-sh">Sub Asset Class <span class="sort-icon">↕</span></th>
           <th data-col="fund_name">Fund Name <span class="sort-icon">↕</span></th>
           <th data-col="financial_year" class="c-fy">FY <span class="sort-icon">↕</span></th>
           <th data-col="quarter" class="c-qtr">Quarter <span class="sort-icon">↕</span></th>
           <th data-col="month" class="c-mon">Month <span class="sort-icon">↕</span></th>
           <th data-col="category" class="c-cat">Category <span class="sort-icon">↕</span></th>
+          <th data-col="current_fund_status" class="c-status">Status <span class="sort-icon">↕</span></th>
+          <th data-col="asset_head" class="c-ah">Asset Class <span class="sort-icon">↕</span></th>
+          <th data-col="sub_head" class="c-sh">Sub Asset Class <span class="sort-icon">↕</span></th>
+          <th class="c-file">File</th>
           <th data-col="file_reference" class="c-ref">File Ref <span class="sort-icon">↕</span></th>
           <th class="c-action-col" style="width:80px">Action</th>
         </tr></thead>
@@ -2429,20 +2433,21 @@ function renderPage() {
                    data-mon="${_esc(r.month||'')}"
                    data-cat="${_esc(r.category||'')}"
                    data-ref="${_esc(r.file_reference||'')}"
-                   data-ext="${_esc(ext)}">📄 ${_esc(r.original_filename||'Open')}</a>`
-            : '<span style="color:var(--gray-300)">No file</span>';
+                   data-ext="${_esc(ext)}"
+                   title="${_esc(r.original_filename||'Open')}"><span class="fdd-ext ${extClass(ext)}">${ext ? ext.toUpperCase() : '📄'}</span></a>`
+            : '<span style="color:var(--gray-300)">—</span>';
         const isSel = mainSelected.has(r.name);
         return `<tr data-name="${r.name}" class="${isSel ? 'fdd-row-sel' : ''}">
             <td class="fdd-main-cb-col"><input type="checkbox" class="fdd-main-row-cb" ${isSel ? 'checked' : ''}></td>
-            <td class="file-link">${link}${ext ? ` <span class="fdd-ext ${extClass(ext)}">${ext}</span>` : ''}</td>
-            <td class="c-status">${r.current_fund_status ? `<span class="fdd-cat-chip">${_esc(r.current_fund_status)}</span>` : '—'}</td>
-            <td class="c-ah">${_esc(r.asset_head_name||r.asset_head||'—')}</td>
-            <td class="c-sh">${_esc(r.sub_head_name||r.sub_head||'—')}</td>
             <td class="fund-name fdd-fund-link" data-fund="${_esc(r.fund_name||'')}" title="View all ${_esc(r.fund_name||'')} documents">${_esc(r.fund_name||'—')}</td>
             <td class="c-fy">${r.financial_year ? `<span class="fdd-fy-chip">${r.financial_year}</span>` : '—'}</td>
             <td class="c-qtr">${r.quarter ? `<span class="fdd-qtr-chip">${r.quarter}</span>` : '—'}</td>
             <td class="c-mon">${r.month||'—'}</td>
             <td class="c-cat">${r.category ? `<span class="fdd-cat-chip" title="${_esc(_catLabel(r.category))}">${_esc(_catLabel(r.category))}</span>` : '—'}</td>
+            <td class="c-status">${r.current_fund_status ? `<span class="fdd-cat-chip">${_esc(r.current_fund_status)}</span>` : '—'}</td>
+            <td class="c-ah">${_esc(r.asset_head_name||r.asset_head||'—')}</td>
+            <td class="c-sh">${_esc(r.sub_head_name||r.sub_head||'—')}</td>
+            <td class="c-file">${link}</td>
             <td class="c-ref">${_esc(r.file_reference||'—')}</td>
             <td class="fdd-action-cell c-action-col">${currentTab === 'all' ? `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename this document">✏ Edit</button>` : ''}</td>
         </tr>`;
@@ -2502,30 +2507,37 @@ function enterEditMode(tr, r) {
 
     // Snapshot the current read-only cells (skip checkbox col and action col)
     const cells = tr.querySelectorAll('td');
-    // cell indices: 0=cb, 1=status, 2=ah, 3=sh, 4=fund, 5=fy, 6=qtr, 7=mon, 8=cat, 9=ref, 10=file, 11=action
+    // cell indices: 0=cb, 1=fund, 2=fy, 3=qtr, 4=mon, 5=cat, 6=status, 7=ah, 8=sh, 9=file(icon), 10=ref, 11=action
     const snap = {
-        current_fund_status: cells[1].innerHTML,
-        asset_head:          cells[2].innerHTML,
-        sub_head:            cells[3].innerHTML,
-        fund_name:           cells[4].innerHTML,
-        financial_year:      cells[5].innerHTML,
-        quarter:             cells[6].innerHTML,
-        month:               cells[7].innerHTML,
-        category:            cells[8].innerHTML,
-        file_reference:      cells[9].innerHTML,
+        fund_name:           cells[1].innerHTML,
+        financial_year:      cells[2].innerHTML,
+        quarter:             cells[3].innerHTML,
+        month:               cells[4].innerHTML,
+        category:            cells[5].innerHTML,
+        current_fund_status: cells[6].innerHTML,
+        asset_head:          cells[7].innerHTML,
+        sub_head:            cells[8].innerHTML,
+        file_reference:      cells[10].innerHTML,
     };
 
     const qtrOpts  = ['','Q1','Q2','Q3','Q4'].map(q => `<option value="${q}" ${r.quarter===q?'selected':''}>${q||'—'}</option>`).join('');
     const monOpts  = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
                      .map(m => `<option value="${m}" ${r.month===m?'selected':''}>${m||'—'}</option>`).join('');
 
-    cells[1].innerHTML = buildStatusSelect(r.current_fund_status||'', 'width:110px');
-    cells[2].innerHTML = `<select name="asset_head" style="min-width:100px">${buildAhSelect(r.asset_head)}</select>`;
-    cells[3].innerHTML = `<select name="sub_head"   style="min-width:100px"><option value="">Loading…</option></select>`;
+    cells[1].innerHTML = `<input name="fund_name"           value="${_esc(r.fund_name||'')}" placeholder="Fund Name" style="width:110px">`;
+    cells[2].innerHTML = `<input name="financial_year"      value="${_esc(r.financial_year||'')}" placeholder="FY2526" style="width:70px">`;
+    cells[3].innerHTML = `<select name="quarter" style="width:68px">${qtrOpts}</select>`;
+    cells[4].innerHTML = `<select name="month"   style="width:70px">${monOpts}</select>`;
+    cells[5].innerHTML = `<input name="category"            value="${_esc(r.category||'')}" placeholder="Category" style="width:70px">`;
+    cells[6].innerHTML = buildStatusSelect(r.current_fund_status||'', 'width:110px');
+    cells[7].innerHTML = `<select name="asset_head" style="min-width:100px">${buildAhSelect(r.asset_head)}</select>`;
+    cells[8].innerHTML = `<select name="sub_head"   style="min-width:100px"><option value="">Loading…</option></select>`;
+    // cells[9] = file icon — leave read-only
+    cells[10].innerHTML = `<input name="file_reference"      value="${_esc(r.file_reference||'')}" placeholder="File Ref" style="width:70px">`;
 
     // Load valid sub heads for current asset head, then wire change handler
-    const ahSel = cells[2].querySelector('select[name="asset_head"]');
-    const shSel = cells[3].querySelector('select[name="sub_head"]');
+    const ahSel = cells[7].querySelector('select[name="asset_head"]');
+    const shSel = cells[8].querySelector('select[name="sub_head"]');
 
     function reloadSubHeads(ahId, keepCurrentSh) {
         shSel.innerHTML = '<option value="">Loading…</option>';
@@ -2545,12 +2557,6 @@ function enterEditMode(tr, r) {
         // When asset_head changes, reload sub_heads without keeping the old sub_head
         reloadSubHeads(ahSel.value, '');
     });
-    cells[4].innerHTML = `<input name="fund_name"           value="${_esc(r.fund_name||'')}" placeholder="Fund Name" style="width:110px">`;
-    cells[5].innerHTML = `<input name="financial_year"      value="${_esc(r.financial_year||'')}" placeholder="FY2526" style="width:70px">`;
-    cells[6].innerHTML = `<select name="quarter" style="width:68px">${qtrOpts}</select>`;
-    cells[7].innerHTML = `<select name="month"   style="width:70px">${monOpts}</select>`;
-    cells[8].innerHTML = `<input name="category"            value="${_esc(r.category||'')}" placeholder="Category" style="width:70px">`;
-    cells[9].innerHTML = `<input name="file_reference"      value="${_esc(r.file_reference||'')}" placeholder="File Ref" style="width:70px">`;
     cells[11].innerHTML = `
         <button class="fdd-main-row-save"   title="Save changes and rename file">↩ Save & Rename</button>
         <button class="fdd-main-row-cancel" title="Cancel editing">✕</button>`;
@@ -2558,7 +2564,7 @@ function enterEditMode(tr, r) {
     // Cancel
     cells[11].querySelector('.fdd-main-row-cancel').addEventListener('click', () => {
         Object.entries(snap).forEach(([k, v]) => {
-            const cellIdx = {current_fund_status:1,asset_head:2,sub_head:3,fund_name:4,financial_year:5,quarter:6,month:7,category:8,file_reference:9}[k];
+            const cellIdx = {fund_name:1,financial_year:2,quarter:3,month:4,category:5,current_fund_status:6,asset_head:7,sub_head:8,file_reference:10}[k];
             if (cellIdx !== undefined) cells[cellIdx].innerHTML = v;
         });
         cells[11].innerHTML = `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename">✏ Edit</button>`;
