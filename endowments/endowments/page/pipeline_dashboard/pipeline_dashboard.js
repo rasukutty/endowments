@@ -744,7 +744,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         document.getElementById('pl-kpis').innerHTML =
             '<div style="color:var(--pl-muted);padding:10px 0">Loading…</div>';
         document.getElementById('pl-tbody').innerHTML =
-            `<tr><td colspan="15" class="pl-table-empty">Loading…</td></tr>`;
+            `<tr><td colspan="14" class="pl-table-empty">Loading…</td></tr>`;
 
         frappe.call({
             method: 'frappe.client.get_list',
@@ -793,7 +793,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             },
             error: () => {
                 document.getElementById('pl-tbody').innerHTML =
-                    `<tr><td colspan="15" class="pl-table-empty">Failed to load. Please refresh.</td></tr>`;
+                    `<tr><td colspan="14" class="pl-table-empty">Failed to load. Please refresh.</td></tr>`;
             }
         });
     }
@@ -1073,7 +1073,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         const pageGroups = groupedFiltered.slice(start, start + PAGE_SIZE);
 
         if (!groupedFiltered.length) {
-            tbody.innerHTML = `<tr><td colspan="15" class="pl-table-empty">No records found. Try adjusting filters.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="14" class="pl-table-empty">No records found. Try adjusting filters.</td></tr>`;
             document.getElementById('pl-table-title').textContent = 'All Records — 0 shown';
             renderPager();
             return;
@@ -1142,7 +1142,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
             const expandRow = `
         <tr class="pl-expand-row" id="pl-expand-g${gidx}">
-            <td class="pl-expand-cell" colspan="15">
+            <td class="pl-expand-cell" colspan="14">
                 <div class="pl-group-updates-list">
                     ${entriesHtml}
                     <div class="pl-group-action" id="pl-gact-${esc(latest.name)}">${groupActionHTML(latest)}</div>
@@ -1352,7 +1352,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
     // ─── EXPORT CSV (grouped — one row per fund, same format as table) ───
     function exportCSV() {
-        const header = ['S.No', 'Fund Name', 'Fund House', 'Start Month', 'Details', 'Key Person', 'Endowment Team', 'Updates', 'Next Action', 'Nature of Engagement', 'Status', 'Priority', 'Last Activity'];
+        const header = ['S.No', 'Fund Name', 'Fund House', 'Start Month', 'Details', 'Key Person', 'Updates', 'Next Action', 'Nature of Engagement', 'Status', 'Priority', 'Last Activity'];
 
         function q(v) {
             return '"' + String(v || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/"/g, '""') + '"';
@@ -1392,7 +1392,6 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                     fmtDate(g.month),
                     g.details || '',
                     g.key_person || '',
-                    g.endowment_team || '',
                     allUpd,
                     g.action || '',
                     g.nature_of_the_engagement || '',
@@ -1420,7 +1419,6 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             <td>${fmtDate(r.month)}</td>
             <td>${r.details || ''}</td>
             <td>${r.key_person || ''}</td>
-            <td>${r.endowment_team || ''}</td>
             <td style="max-width:200px">${stripHTML(r.updates).slice(0, 300)}</td>
             <td>${r.action || ''}</td>
             <td>${r.nature_of_the_engagement || ''}</td>
@@ -1447,7 +1445,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     <table>
         <thead><tr>
             <th>#</th><th>Fund Name</th><th>Fund House</th><th>Month</th><th>Details</th>
-            <th>Key Person</th><th>Endowment Team</th><th>Updates</th>
+            <th>Key Person</th><th>Updates</th>
             <th>Next Action</th><th>Nature of Engagement</th><th>Status</th><th>Priority</th><th>Last Activity</th>
         </tr></thead>
         <tbody>${rows}</tbody>
