@@ -7,12 +7,21 @@
  "engine": "InnoDB",
  "field_order": [
   "fund",
+  "fund_house",
+  "key_person",
+  "contact_number",
   "month",
   "details",
-  "key_person",
+  "fund_members_present_in_the_meeting",
+  "endowment_team_present_in_the_meeting",
   "updates",
+  "minutes_url",
   "action",
-  "status"
+  "is_there_any_followup",
+  "if_yes",
+  "nature_of_the_engagement",
+  "status",
+  "priority"
  ],
  "fields": [
   {
@@ -20,32 +29,35 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Fund",
-   "options": "fund name",
+   "options": "Fund Pipeline Master",
    "reqd": 1
   },
   {
    "fieldname": "month",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Month",
+   "label": "Date",
    "reqd": 1
   },
   {
    "fieldname": "details",
-   "fieldtype": "Data",
-   "label": "Details"
+   "fieldtype": "Link",
+   "label": "Details",
+   "options": "Pipeline Details"
   },
   {
+   "fetch_from": "fund.name_of_the_key_person",
    "fieldname": "key_person",
-   "fieldtype": "Small Text",
+   "fieldtype": "Data",
    "label": "Key Person",
    "reqd": 1
   },
   {
+   "description": "Please <a href=\"/desk/fund-document-dashboard\" rel=\"noopener noreferrer\">click here</a> to upload the files",
    "fieldname": "updates",
-   "fieldtype": "Small Text",
+   "fieldtype": "Text Editor",
    "in_list_view": 1,
-   "label": "Updates",
+   "label": "Brief Notes",
    "reqd": 1
   },
   {
@@ -54,18 +66,73 @@
    "label": "Action"
   },
   {
+   "depends_on": "eval:doc.nature_of_the_engagement==\"Pipeline\"",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
-   "options": "\nActive\nDormant\nRegret\nInvested",
+   "options": "\nActive Engagement\nDormant Engagement\nInvested\nRegret"
+  },
+  {
+   "fieldname": "fund_members_present_in_the_meeting",
+   "fieldtype": "Small Text",
+   "label": "Fund members present in the meeting"
+  },
+  {
+   "fieldname": "endowment_team_present_in_the_meeting",
+   "fieldtype": "Table MultiSelect",
+   "label": "Endowment team present in the meeting",
+   "options": "Pipeline Endowment Team"
+  },
+  {
+   "fieldname": "is_there_any_followup",
+   "fieldtype": "Select",
+   "label": "Is there any followup?",
+   "options": "\nYes\nNo",
    "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.is_there_any_followup==\"Yes\"",
+   "fieldname": "if_yes",
+   "fieldtype": "Date",
+   "label": "If Yes"
+  },
+  {
+   "fieldname": "nature_of_the_engagement",
+   "fieldtype": "Select",
+   "label": "Nature of the Engagement",
+   "options": "\nPipeline\nActive Investment\nGeneral Meeting\nAdhoc Meeting\nLPAC Meetings\nInternal Meetings\nOthers",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.status==\"Active Engagement\"",
+   "fieldname": "priority",
+   "fieldtype": "Select",
+   "label": "Priority",
+   "options": "\nHigh\nMedium\nLow"
+  },
+  {
+   "fetch_from": "fund.fund_house",
+   "fieldname": "fund_house",
+   "fieldtype": "Data",
+   "label": "Fund House"
+  },
+  {
+   "fetch_from": "fund.contact_details",
+   "fieldname": "contact_number",
+   "fieldtype": "Phone",
+   "label": "Contact Number"
+  },
+  {
+   "fieldname": "minutes_url",
+   "fieldtype": "Data",
+   "label": "Minutes URL"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-10 12:22:36.985237",
+ "modified": "2026-06-17 13:31:17.269307",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Pipeline",
@@ -89,5 +156,6 @@
  "rows_threshold_for_grid_search": 20,
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "track_changes": 1
 }
