@@ -1,9 +1,9 @@
 frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
-// ═══════════════════════════════════════════════════════════════
-// STYLES
-// ═══════════════════════════════════════════════════════════════
-$('<style id="pl-style">').text(`
+    // ═══════════════════════════════════════════════════════════════
+    // STYLES
+    // ═══════════════════════════════════════════════════════════════
+    $('<style id="pl-style">').text(`
     :root {
         --pl-bg:        #f0f4f8;
         --pl-card:      #ffffff;
@@ -295,6 +295,12 @@ $('<style id="pl-style">').text(`
     .pl-gue-act-edit { width: 100%; }
     .pl-gue-act-edit textarea { width: 100%; border: 1.5px solid var(--pl-accent); border-radius: 6px; padding: 7px 10px; font-size: 12px; font-family: var(--pl-sans); resize: vertical; outline: none; margin-top: 6px; }
     .pl-gue-act-edit-btns { display: flex; gap: 7px; margin-top: 6px; }
+    /* priority badges */
+    .badge-priority-high   { background: #fee2e2; color: #b91c1c; }
+    .badge-priority-medium { background: #fef3c7; color: #92400e; }
+    .badge-priority-low    { background: #dcfce7; color: #15803d; }
+    /* nature badge */
+    .badge-nature { background: #ede9fe; color: #6d28d9; font-size: 10px; }
     /* follow-up badges */
     .pl-followup { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; border-radius: 4px; padding: 2px 7px; margin-top: 4px; white-space: nowrap; }
     .fu-overdue  { background: #fee2e2; color: #b91c1c; }
@@ -311,31 +317,31 @@ $('<style id="pl-style">').text(`
     }
 `).appendTo('head');
 
-// ═══════════════════════════════════════════════════════════════
-// STATE
-// ═══════════════════════════════════════════════════════════════
-let allRows         = [];
-let filtered        = [];
-let groupedFiltered = [];
-let groupedAll      = []; // all funds unfiltered — used for KPIs and charts
-let sortCol   = 'month';
-let sortAsc   = false;
-let kpiFilter = null;
-let curPage   = 1;
-let   PAGE_SIZE  = 25;
-const STALE_DAYS = 60;
+    // ═══════════════════════════════════════════════════════════════
+    // STATE
+    // ═══════════════════════════════════════════════════════════════
+    let allRows = [];
+    let filtered = [];
+    let groupedFiltered = [];
+    let groupedAll = []; // all funds unfiltered — used for KPIs and charts
+    let sortCol = 'month';
+    let sortAsc = false;
+    let kpiFilter = null;
+    let curPage = 1;
+    let PAGE_SIZE = 25;
+    const STALE_DAYS = 60;
 
-let selectedNames = new Set();
-let donutChart = null, fundTypeChart = null, trendChart = null;
+    let selectedNames = new Set();
+    let donutChart = null, fundTypeChart = null, trendChart = null;
 
-// ═══════════════════════════════════════════════════════════════
-// PAGE SCAFFOLD
-// ═══════════════════════════════════════════════════════════════
-const appPage = frappe.ui.make_app_page({
-    parent: wrapper, title: 'Pipeline Dashboard', single_column: true,
-});
+    // ═══════════════════════════════════════════════════════════════
+    // PAGE SCAFFOLD
+    // ═══════════════════════════════════════════════════════════════
+    const appPage = frappe.ui.make_app_page({
+        parent: wrapper, title: 'Pipeline Dashboard', single_column: true,
+    });
 
-appPage.main.html(`
+    appPage.main.html(`
 <div class="pl-wrap">
 
     <!-- TOP BAR -->
@@ -359,10 +365,23 @@ appPage.main.html(`
             <label>Status</label>
             <select id="f-status">
                 <option value="">All</option>
-                <option>Active</option>
-                <option>Dormant</option>
-                <option>Regret</option>
+                <option>Active Engagement</option>
+                <option>Dormant Engagement</option>
                 <option>Invested</option>
+                <option>Regret</option>
+            </select>
+        </div>
+        <div class="pl-fg">
+            <label>Nature</label>
+            <select id="f-nature">
+                <option value="">All</option>
+                <option>Pipeline</option>
+                <option>Active Investment</option>
+                <option>General Meeting</option>
+                <option>Adhoc Meeting</option>
+                <option>LPAC Meetings</option>
+                <option>Internal Meetings</option>
+                <option>Others</option>
             </select>
         </div>
         <div class="pl-fg">
@@ -400,10 +419,10 @@ appPage.main.html(`
         <span class="pl-bulk-info" id="pl-bulk-info">0 selected</span>
         <select class="pl-bulk-select" id="pl-bulk-status">
             <option value="">Change status to…</option>
-            <option>Active</option>
-            <option>Dormant</option>
-            <option>Regret</option>
+            <option>Active Engagement</option>
+            <option>Dormant Engagement</option>
             <option>Invested</option>
+            <option>Regret</option>
         </select>
         <button class="pl-btn pl-btn-primary" id="pl-bulk-apply" style="padding:7px 14px;font-size:12px">Apply</button>
         <button class="pl-btn pl-btn-ghost"   id="pl-bulk-clear"  style="padding:7px 14px;font-size:12px;background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.3)">Clear</button>
@@ -446,13 +465,16 @@ appPage.main.html(`
                             <input type="checkbox" id="pl-cb-all" title="Select all on this page">
                         </th>
                         <th class="no-sort td-serial">#</th>
-                        <th data-col="fund">Fund</th>
+                        <th data-col="fund">Fund Name</th>
+                        <th data-col="fund_house">Fund House</th>
                         <th data-col="month">Month</th>
                         <th data-col="details">Details</th>
                         <th data-col="key_person">Key Person</th>
                         <th data-col="updates">Updates</th>
                         <th data-col="action">Next Action</th>
+                        <th data-col="nature_of_the_engagement">Nature of Engagement</th>
                         <th data-col="status">Status</th>
+                        <th data-col="priority">Priority</th>
                         <th data-col="last_activity" title="Parsed from Updates text">Last Activity</th>
                         <th class="no-sort" style="width:36px"></th>
                     </tr>
@@ -481,577 +503,646 @@ appPage.main.html(`
 </div>
 `);
 
-// ═══════════════════════════════════════════════════════════════
-// HELPERS
-// ═══════════════════════════════════════════════════════════════
-const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const MONTH_MAP   = { jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12 };
+    // ═══════════════════════════════════════════════════════════════
+    // HELPERS
+    // ═══════════════════════════════════════════════════════════════
+    const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const MONTH_MAP = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 
-function fmtDate(d) {
-    if (!d) return '—';
-    const p = d.split('-');
-    if (p.length < 2) return d;
-    const mon = MONTH_NAMES[parseInt(p[1], 10) - 1];
-    const yr  = p[0];
-    const day = p[2] ? parseInt(p[2], 10) : null;
-    return day ? `${day} ${mon} ${yr}` : `${mon} ${yr}`;
-}
+    function fmtDate(d) {
+        if (!d) return '—';
+        const p = d.split('-');
+        if (p.length < 2) return d;
+        const mon = MONTH_NAMES[parseInt(p[1], 10) - 1];
+        const yr = p[0];
+        const day = p[2] ? parseInt(p[2], 10) : null;
+        return day ? `${day} ${mon} ${yr}` : `${mon} ${yr}`;
+    }
 
-function badge(status) {
-    const cls = { Active:'badge-active', Dormant:'badge-dormant', Regret:'badge-regret', Invested:'badge-invested' }[status] || 'badge-default';
-    return `<span class="pl-badge ${cls}">${status || '—'}</span>`;
-}
+    function badge(status) {
+        const cls = {
+            'Active Engagement': 'badge-active',
+            'Dormant Engagement': 'badge-dormant',
+            'Invested': 'badge-invested',
+            'Regret': 'badge-regret',
+        }[status] || 'badge-default';
+        return `<span class="pl-badge ${cls}">${status || '—'}</span>`;
+    }
 
-function esc(s) {
-    return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
+    function priorityBadge(priority) {
+        if (!priority) return '—';
+        const cls = { High: 'badge-priority-high', Medium: 'badge-priority-medium', Low: 'badge-priority-low' }[priority] || 'badge-default';
+        return `<span class="pl-badge ${cls}">${priority}</span>`;
+    }
 
-function stripHTML(html) {
-    if (!html) return '';
-    const tmp = document.createElement('div');
-    tmp.innerHTML = html;
-    return (tmp.textContent || tmp.innerText || '').trim();
-}
+    function natureBadge(nature) {
+        if (!nature) return '—';
+        return `<span class="pl-badge badge-nature">${esc(nature)}</span>`;
+    }
 
-// ── Parse last update month from Updates text ──────────────────
-// Strategy: read "Update - <Month>" lines in text order.
-// Carry the last seen year forward (e.g. "'25" seen in Sept carries to Oct, Nov, Dec).
-// When months roll back (Dec → Jan/Feb), auto-increment the year.
-// Return the LAST update entry found in text — not the highest date.
-function parseLastActivity(updates) {
-    if (!updates) return null;
+    function esc(s) {
+        return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
 
-    // Process line by line so "Jan'26 - update" and "Update - Jan" both work
-    const lines = updates.split(/\r?\n|\r/);
+    function stripHTML(html) {
+        if (!html) return '';
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html;
+        return (tmp.textContent || tmp.innerText || '').trim();
+    }
 
-    let carryYear = null;
-    let prevMonth = null;
-    let lastEntry = null;
+    // ── Parse last update month from Updates text ──────────────────
+    // Strategy: read "Update - <Month>" lines in text order.
+    // Carry the last seen year forward (e.g. "'25" seen in Sept carries to Oct, Nov, Dec).
+    // When months roll back (Dec → Jan/Feb), auto-increment the year.
+    // Return the LAST update entry found in text — not the highest date.
+    function parseLastActivity(updates) {
+        if (!updates) return null;
 
-    for (const line of lines) {
-        // Carry year forward from any line that mentions one
-        const yearM = line.match(/'(\d{2})\b|\b(20\d{2})\b/);
-        if (yearM) {
-            carryYear = yearM[2] ? parseInt(yearM[2]) : 2000 + parseInt(yearM[1]);
-        }
+        // Process line by line so "Jan'26 - update" and "Update - Jan" both work
+        const lines = updates.split(/\r?\n|\r/);
 
-        // Only count lines that contain the word "update"
-        if (!/\bupdate\b/i.test(line)) continue;
+        let carryYear = null;
+        let prevMonth = null;
+        let lastEntry = null;
 
-        const monM = line.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\b/i);
-        if (!monM) continue;
-
-        const monthNum = MONTH_MAP[monM[1].toLowerCase()];
-        if (!monthNum) continue;
-
-        // If no year seen yet, scan full text once as fallback
-        if (!carryYear) {
-            const globalYear = updates.match(/'(\d{2})\b|\b(20\d{2})\b/);
-            if (globalYear) {
-                carryYear = globalYear[2] ? parseInt(globalYear[2]) : 2000 + parseInt(globalYear[1]);
-            } else {
-                carryYear = new Date().getFullYear() - 1;
+        for (const line of lines) {
+            // Carry year forward from any line that mentions one
+            const yearM = line.match(/'(\d{2})\b|\b(20\d{2})\b/);
+            if (yearM) {
+                carryYear = yearM[2] ? parseInt(yearM[2]) : 2000 + parseInt(yearM[1]);
             }
+
+            // Only count lines that contain the word "update"
+            if (!/\bupdate\b/i.test(line)) continue;
+
+            const monM = line.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\b/i);
+            if (!monM) continue;
+
+            const monthNum = MONTH_MAP[monM[1].toLowerCase()];
+            if (!monthNum) continue;
+
+            // If no year seen yet, scan full text once as fallback
+            if (!carryYear) {
+                const globalYear = updates.match(/'(\d{2})\b|\b(20\d{2})\b/);
+                if (globalYear) {
+                    carryYear = globalYear[2] ? parseInt(globalYear[2]) : 2000 + parseInt(globalYear[1]);
+                } else {
+                    carryYear = new Date().getFullYear() - 1;
+                }
+            }
+
+            // Auto-increment year when months roll back (Dec → Feb means new year)
+            if (prevMonth && monthNum < prevMonth - 2) {
+                carryYear = (carryYear || new Date().getFullYear()) + 1;
+            }
+            prevMonth = monthNum;
+
+            lastEntry = {
+                month: monthNum,
+                year: carryYear,
+                label: `${MONTH_NAMES[monthNum - 1]} ${carryYear}`
+            };
         }
 
-        // Auto-increment year when months roll back (Dec → Feb means new year)
-        if (prevMonth && monthNum < prevMonth - 2) {
-            carryYear = (carryYear || new Date().getFullYear()) + 1;
-        }
-        prevMonth = monthNum;
-
-        lastEntry = {
-            month: monthNum,
-            year:  carryYear,
-            label: `${MONTH_NAMES[monthNum - 1]} ${carryYear}`
-        };
+        return lastEntry;
     }
 
-    return lastEntry;
-}
+    function isStale(activity) {
+        if (!activity) return true;
+        const d = new Date(activity.year, activity.month - 1, 28);
+        const now = new Date();
+        return (now - d) / 86400000 > STALE_DAYS;
+    }
 
-function isStale(activity) {
-    if (!activity) return true;
-    const d   = new Date(activity.year, activity.month - 1, 28);
-    const now = new Date();
-    return (now - d) / 86400000 > STALE_DAYS;
-}
+    function lastActivityHTML(activity) {
+        if (!activity) return `<span class="la-none">—</span>`;
+        const stale = isStale(activity);
+        const cls = stale ? 'la-stale' : 'la-fresh';
+        const dot = stale ? 'la-dot-stale' : 'la-dot-fresh';
+        return `<span class="${cls}"><span class="la-dot ${dot}"></span>${activity.label}</span>`;
+    }
 
-function lastActivityHTML(activity) {
-    if (!activity) return `<span class="la-none">—</span>`;
-    const stale = isStale(activity);
-    const cls   = stale ? 'la-stale' : 'la-fresh';
-    const dot   = stale ? 'la-dot-stale' : 'la-dot-fresh';
-    return `<span class="${cls}"><span class="la-dot ${dot}"></span>${activity.label}</span>`;
-}
+    // ── Enrich rows with parsed last_activity ─────────────────────
+    function activityFromMonth(monthStr) {
+        if (!monthStr) return null;
+        const p = monthStr.split('-');
+        if (p.length < 2) return null;
+        const yr = parseInt(p[0], 10);
+        const mo = parseInt(p[1], 10);
+        if (!yr || !mo) return null;
+        return { month: mo, year: yr, label: `${MONTH_NAMES[mo - 1]} ${yr}` };
+    }
 
-// ── Enrich rows with parsed last_activity ─────────────────────
-function activityFromMonth(monthStr) {
-    if (!monthStr) return null;
-    const p = monthStr.split('-');
-    if (p.length < 2) return null;
-    const yr = parseInt(p[0], 10);
-    const mo = parseInt(p[1], 10);
-    if (!yr || !mo) return null;
-    return { month: mo, year: yr, label: `${MONTH_NAMES[mo - 1]} ${yr}` };
-}
-
-function enrichRows(rows) {
-    return rows.map((r, i) => {
-        const parsed = parseLastActivity(r.updates);
-        return {
+    function enrichRows(rows) {
+        return rows.map((r, i) => {
+            const parsed = parseLastActivity(r.updates);
+            return {
+                ...r,
+                _serial: i + 1,
+                _activity: parsed || activityFromMonth(r.month),
+                last_activity: '',
+            };
+        }).map(r => ({
             ...r,
-            _serial:       i + 1,
-            _activity:     parsed || activityFromMonth(r.month),
-            last_activity: '',
-        };
-    }).map(r => ({
-        ...r,
-        last_activity: r._activity
-            ? `${r._activity.year}-${String(r._activity.month).padStart(2,'0')}`
-            : '0000-00',
-    }));
-}
-
-// ── Follow-up date badge ───────────────────────────────────────
-function followupHTML(rec) {
-    if (!rec || rec.is_there_any_followup !== 'Yes' || !rec.if_yes) return '';
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const due   = new Date(rec.if_yes); due.setHours(0, 0, 0, 0);
-    const diff  = Math.round((due - today) / 86400000);
-    let cls, label;
-    if (diff < 0) {
-        cls = 'fu-overdue';
-        label = `⚠ Overdue by ${Math.abs(diff)} day${Math.abs(diff) !== 1 ? 's' : ''} · ${fmtDate(rec.if_yes)}`;
-    } else if (diff === 0) {
-        cls = 'fu-today';
-        label = `⏰ Due Today · ${fmtDate(rec.if_yes)}`;
-    } else if (diff <= 7) {
-        cls = 'fu-soon';
-        label = `⏳ Due in ${diff} day${diff !== 1 ? 's' : ''} · ${fmtDate(rec.if_yes)}`;
-    } else {
-        cls = 'fu-upcoming';
-        label = `📅 Follow-up · ${fmtDate(rec.if_yes)}`;
+            last_activity: r._activity
+                ? `${r._activity.year}-${String(r._activity.month).padStart(2, '0')}`
+                : '0000-00',
+        }));
     }
-    return `<span class="pl-followup ${cls}">${label}</span>`;
-}
 
-// ── Build the read-only HTML for one expand entry (all fields) ──
-function gueViewHTML(r) {
-    const mo = fmtDate(r.month);
-    const detailsField   = r.details   ? `<div class="pl-gue-field"><span class="pl-gue-fl">Details</span><span class="pl-gue-fv">${esc(r.details)}</span></div>` : '';
-    const keyPersonField = r.key_person ? `<div class="pl-gue-field"><span class="pl-gue-fl">Key Person</span><span class="pl-gue-fv">${esc(r.key_person)}</span></div>` : '';
-    return `
+    // ── Follow-up date badge ───────────────────────────────────────
+    function followupHTML(rec) {
+        if (!rec || rec.is_there_any_followup !== 'Yes' || !rec.if_yes) return '';
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const due = new Date(rec.if_yes); due.setHours(0, 0, 0, 0);
+        const diff = Math.round((due - today) / 86400000);
+        let cls, label;
+        if (diff < 0) {
+            cls = 'fu-overdue';
+            label = `⚠ Overdue by ${Math.abs(diff)} day${Math.abs(diff) !== 1 ? 's' : ''} · ${fmtDate(rec.if_yes)}`;
+        } else if (diff === 0) {
+            cls = 'fu-today';
+            label = `⏰ Due Today · ${fmtDate(rec.if_yes)}`;
+        } else if (diff <= 7) {
+            cls = 'fu-soon';
+            label = `⏳ Due in ${diff} day${diff !== 1 ? 's' : ''} · ${fmtDate(rec.if_yes)}`;
+        } else {
+            cls = 'fu-upcoming';
+            label = `📅 Follow-up · ${fmtDate(rec.if_yes)}`;
+        }
+        return `<span class="pl-followup ${cls}">${label}</span>`;
+    }
+
+    // ── Build the read-only HTML for one expand entry (all fields) ──
+    function gueViewHTML(r) {
+        const mo = fmtDate(r.month);
+        const detailsField = r.details ? `<div class="pl-gue-field"><span class="pl-gue-fl">Details</span><span class="pl-gue-fv">${esc(r.details)}</span></div>` : '';
+        const keyPersonField = r.key_person ? `<div class="pl-gue-field"><span class="pl-gue-fl">Key Person</span><span class="pl-gue-fv">${esc(r.key_person)}</span></div>` : '';
+        const natureField = r.nature_of_the_engagement ? `<div class="pl-gue-field"><span class="pl-gue-fl">Nature</span><span class="pl-gue-fv">${esc(r.nature_of_the_engagement)}</span></div>` : '';
+        return `
         <div class="pl-gue-header">
             <span class="pl-gue-month">${mo}</span>
             ${badge(r.status)}
+            ${r.nature_of_the_engagement ? `<span class="pl-badge badge-default" style="font-size:10px">${esc(r.nature_of_the_engagement)}</span>` : ''}
         </div>
-        ${(detailsField || keyPersonField) ? `<div class="pl-gue-fields">${detailsField}${keyPersonField}</div>` : ''}
+        ${(detailsField || keyPersonField || natureField) ? `<div class="pl-gue-fields">${detailsField}${keyPersonField}${natureField}</div>` : ''}
         <div class="pl-gue-sec-label">Updates</div>
         <div class="pl-gue-body">${r.updates || '—'}</div>`;
-}
+    }
 
-// ── Common group-level action section (one per fund group) ────
-function groupActionHTML(latestRec) {
-    const fu = followupHTML(latestRec);
-    return `
+    // ── Common group-level action section (one per fund group) ────
+    function groupActionHTML(latestRec) {
+        const fu = followupHTML(latestRec);
+        return `
         <div class="pl-gact-view">
             <span class="pl-gue-act-label">Next Action</span>
             <span class="pl-gue-act-text" id="pl-gact-text-${esc(latestRec.name)}">${esc(latestRec.action || '—')}</span>
             <button class="pl-action-edit-btn" data-name="${esc(latestRec.name)}">✏ Edit Action</button>
         </div>
         ${fu ? `<div class="pl-gact-followup">${fu}</div>` : ''}`;
-}
-
-// ── Group individual rows by fund name ────────────────────────
-function groupByFund(rows) {
-    const map = new Map();
-    rows.forEach(r => {
-        const key = (r.fund || '').trim().toLowerCase() || r.name;
-        if (!map.has(key)) map.set(key, { fundDisplay: r.fund || '—', records: [] });
-        map.get(key).records.push(r);
-    });
-    return [...map.values()].map((g, i) => {
-        g.records.sort((a, b) => (a.month || '').localeCompare(b.month || ''));
-        const first  = g.records[0];
-        const latest = g.records[g.records.length - 1];
-        return {
-            _gidx:      i,
-            fund:       g.fundDisplay,
-            records:    g.records,
-            names:      g.records.map(r => r.name),
-            details:    latest.details,
-            key_person: latest.key_person,
-            status:     latest.status,
-            action:              latest.action,
-            is_there_any_followup: latest.is_there_any_followup,
-            if_yes:              latest.if_yes,
-            _activity:           latest._activity,
-            last_activity:       latest.last_activity,
-            month:               first.month,   // earliest record = start month
-        };
-    });
-}
-
-// ═══════════════════════════════════════════════════════════════
-// DATA LOAD
-// ═══════════════════════════════════════════════════════════════
-function loadData() {
-    document.getElementById('pl-kpis').innerHTML =
-        '<div style="color:var(--pl-muted);padding:10px 0">Loading…</div>';
-    document.getElementById('pl-tbody').innerHTML =
-        `<tr><td colspan="11" class="pl-table-empty">Loading…</td></tr>`;
-
-    frappe.call({
-        method: 'frappe.client.get_list',
-        args: {
-            doctype:  'Pipeline',
-            fields:   ['name','fund','month','details','key_person','updates','action','status','is_there_any_followup','if_yes'],
-            limit_page_length: 0,
-            order_by: 'name asc',
-        },
-        callback: r => {
-            const raw = (r.message || []).map(row => ({ ...row, name: String(row.name) }));
-            allRows    = enrichRows(raw);
-            groupedAll = groupByFund(allRows);
-            populateYearFilter();
-            populateFundFilter();
-            populateDetailsFilter();
-            applyFilters();
-        },
-        error: () => {
-            document.getElementById('pl-tbody').innerHTML =
-                `<tr><td colspan="11" class="pl-table-empty">Failed to load. Please refresh.</td></tr>`;
-        }
-    });
-}
-
-function populateYearFilter() {
-    const sel   = document.getElementById('f-year');
-    const prev  = sel.value;
-    const years = [...new Set(allRows.map(r => r.month ? r.month.slice(0, 4) : null).filter(Boolean))].sort().reverse();
-    sel.innerHTML = '<option value="">All Years</option>' +
-        years.map(y => `<option value="${y}"${y === prev ? ' selected' : ''}>${y}</option>`).join('');
-}
-
-function populateFundFilter() {
-    const sel   = document.getElementById('f-fund');
-    const prev  = sel.value;
-    const funds = [...new Set(allRows.map(r => r.fund).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    sel.innerHTML = '<option value="">All Funds</option>' +
-        funds.map(f => `<option value="${esc(f)}"${f === prev ? ' selected' : ''}>${esc(f)}</option>`).join('');
-}
-
-function populateDetailsFilter() {
-    const sel   = document.getElementById('f-details');
-    const types = [...new Set(allRows.map(r => r.details).filter(Boolean))].sort();
-    sel.innerHTML = '<option value="">All</option>' +
-        types.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
-}
-
-// ═══════════════════════════════════════════════════════════════
-// FILTER + APPLY
-// ═══════════════════════════════════════════════════════════════
-function applyFilters() {
-    const fundQ    =  document.getElementById('f-fund').value;
-    const statusQ  =  document.getElementById('f-status').value;
-    const detailsQ =  document.getElementById('f-details').value;
-    const fromQ    =  document.getElementById('f-from').value;
-    const toQ      =  document.getElementById('f-to').value;
-    const yearQ    =  document.getElementById('f-year').value;
-    const staleQ   =  document.getElementById('f-stale').value;
-
-    // Filter individual rows by non-status criteria only
-    filtered = allRows.filter(r => {
-        if (fundQ    && r.fund    !== fundQ)                              return false;
-        if (detailsQ && r.details !== detailsQ)                          return false;
-        if (fromQ    && r.month   && r.month < fromQ)                    return false;
-        if (toQ      && r.month   && r.month > toQ)                      return false;
-        if (yearQ    && (!r.month || !r.month.startsWith(yearQ)))        return false;
-        return true;
-    });
-
-    // Group first, then apply status/stale/search filters at group level
-    // so all historical records for a fund are visible when filtering by status
-    let groups = groupByFund(filtered);
-
-    const effectiveStatus = statusQ || kpiFilter;
-    if (effectiveStatus) groups = groups.filter(g => g.status === effectiveStatus);
-
-    if (staleQ === 'stale') groups = groups.filter(g =>  isStale(g._activity));
-    if (staleQ === 'fresh') groups = groups.filter(g => !isStale(g._activity));
-
-    const search = (document.getElementById('pl-search').value || '').toLowerCase();
-    if (search) {
-        groups = groups.filter(g =>
-            ['fund','details','key_person','action','status'].some(k => (g[k] || '').toLowerCase().includes(search)) ||
-            g.records.some(r => (r.updates || '').toLowerCase().includes(search))
-        );
     }
 
-    groups.sort((a, b) => {
-        const av = (a[sortCol] || '').toString();
-        const bv = (b[sortCol] || '').toString();
-        return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
-    });
+    // ── Group individual rows by fund name ────────────────────────
+    function groupByFund(rows) {
+        const map = new Map();
+        rows.forEach(r => {
+            const key = (r.fund || '').trim().toLowerCase() || r.name;
+            if (!map.has(key)) map.set(key, { fundDisplay: r.fund || '—', records: [] });
+            map.get(key).records.push(r);
+        });
+        return [...map.values()].map((g, i) => {
+            g.records.sort((a, b) => (a.month || '').localeCompare(b.month || ''));
+            const first = g.records[0];
+            const latest = g.records[g.records.length - 1];
+            return {
+                _gidx: i,
+                fund: g.fundDisplay,
+                records: g.records,
+                names: g.records.map(r => r.name),
+                fund_house: latest.fund_house,
+                details: latest.details,
+                key_person: latest.key_person,
+                endowment_team: latest.endowment_team,
+                status: latest.status,
+                action: latest.action,
+                is_there_any_followup: latest.is_there_any_followup,
+                if_yes: latest.if_yes,
+                nature_of_the_engagement: latest.nature_of_the_engagement,
+                priority: latest.priority,
+                _activity: latest._activity,
+                last_activity: latest.last_activity,
+                month: first.month,   // earliest record = start month
+            };
+        });
+    }
 
-    groupedFiltered = groups;
-    curPage = 1;
-    selectedNames.clear();
-    updateBulkBar();
-    render();
-}
+    // ═══════════════════════════════════════════════════════════════
+    // DATA LOAD
+    // ═══════════════════════════════════════════════════════════════
+    function loadData() {
+        document.getElementById('pl-kpis').innerHTML =
+            '<div style="color:var(--pl-muted);padding:10px 0">Loading…</div>';
+        document.getElementById('pl-tbody').innerHTML =
+            `<tr><td colspan="15" class="pl-table-empty">Loading…</td></tr>`;
 
-// ═══════════════════════════════════════════════════════════════
-// RENDER
-// ═══════════════════════════════════════════════════════════════
-function render() {
-    renderKPIs();
-    renderCharts();
-    renderTable();
+        frappe.call({
+            method: 'frappe.client.get_list',
+            args: {
+                doctype: 'Pipeline',
+                fields: ['name', 'fund', 'fund_house', 'month', 'details', 'key_person', 'updates', 'action', 'status', 'is_there_any_followup', 'if_yes', 'nature_of_the_engagement', 'priority'],
+                limit_page_length: 0,
+                order_by: 'name asc',
+            },
+            callback: r => {
+                const raw = (r.message || []).map(row => ({ ...row, name: String(row.name) }));
+                allRows = enrichRows(raw);
 
-    const totalFunds   = groupedAll.length;
-    const funds        = groupedFiltered.length;
-    document.getElementById('pl-record-count').textContent =
-        funds === totalFunds
-            ? `${funds} fund${funds !== 1 ? 's' : ''}`
-            : `${funds} of ${totalFunds} fund${totalFunds !== 1 ? 's' : ''}`;
-}
+                // Fetch endowment team members (Table MultiSelect child table)
+                frappe.call({
+                    method: 'frappe.client.get_list',
+                    args: {
+                        doctype: 'Pipeline Endowment Team',
+                        fields: ['parent', 'team_member'],
+                        limit_page_length: 0,
+                    },
+                    callback: tr => {
+                        const teamMap = {};
+                        (tr.message || []).forEach(row => {
+                            if (!teamMap[row.parent]) teamMap[row.parent] = [];
+                            teamMap[row.parent].push(row.team_member);
+                        });
+                        allRows = allRows.map(row => ({
+                            ...row,
+                            endowment_team: (teamMap[row.name] || []).join(', '),
+                        }));
+                        groupedAll = groupByFund(allRows);
+                        populateYearFilter();
+                        populateFundFilter();
+                        populateDetailsFilter();
+                        applyFilters();
+                    },
+                    error: () => {
+                        groupedAll = groupByFund(allRows);
+                        populateYearFilter();
+                        populateFundFilter();
+                        populateDetailsFilter();
+                        applyFilters();
+                    }
+                });
+            },
+            error: () => {
+                document.getElementById('pl-tbody').innerHTML =
+                    `<tr><td colspan="15" class="pl-table-empty">Failed to load. Please refresh.</td></tr>`;
+            }
+        });
+    }
 
-// ─── KPI CARDS ────────────────────────────────────────────────
-function renderKPIs() {
-    // Count by unique fund groups (groupedAll), not individual records
-    const counts = {};
-    groupedAll.forEach(g => { counts[g.status] = (counts[g.status] || 0) + 1; });
-    const total    = groupedAll.length;
-    const invested = counts['Invested'] || 0;
-    const convRate = total ? Math.round(invested / total * 100) : 0;
-    const staleAct = groupedAll.filter(g => g.status === 'Active' && isStale(g._activity)).length;
+    function populateYearFilter() {
+        const sel = document.getElementById('f-year');
+        const prev = sel.value;
+        const years = [...new Set(allRows.map(r => r.month ? r.month.slice(0, 4) : null).filter(Boolean))].sort().reverse();
+        sel.innerHTML = '<option value="">All Years</option>' +
+            years.map(y => `<option value="${y}"${y === prev ? ' selected' : ''}>${y}</option>`).join('');
+    }
 
-    const DEFS = [
-        { key: null,       label: 'Total',       color: 'kpi-blue',   valColor: 'kv-blue',
-          value: total,    sub: 'all funds' },
-        { key: 'Active',   label: 'Active',       color: 'kpi-green',  valColor: 'kv-green',
-          value: counts['Active']   || 0, sub: 'being tracked' },
-        { key: 'Invested', label: 'Invested',     color: 'kpi-teal',   valColor: 'kv-teal',
-          value: invested,           sub: 'committed' },
-        { key: 'Dormant',  label: 'Dormant',      color: 'kpi-amber',  valColor: 'kv-amber',
-          value: counts['Dormant']  || 0, sub: 'on hold' },
-        { key: 'Regret',   label: 'Regret',       color: 'kpi-red',    valColor: 'kv-red',
-          value: counts['Regret']   || 0, sub: 'not proceeding' },
-        { key: null,       label: 'Conversion',   color: 'kpi-purple', valColor: 'kv-purple',
-          value: convRate + '%',     sub: `${invested} of ${total} invested`, noFilter: true },
-        { key: 'stale',    label: 'Stale Active', color: 'kpi-orange', valColor: 'kv-orange',
-          value: staleAct,           sub: `no update in ${STALE_DAYS}+ days`, staleFilter: true },
-    ];
+    function populateFundFilter() {
+        const sel = document.getElementById('f-fund');
+        const prev = sel.value;
+        const funds = [...new Set(allRows.map(r => r.fund).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        sel.innerHTML = '<option value="">All Funds</option>' +
+            funds.map(f => `<option value="${esc(f)}"${f === prev ? ' selected' : ''}>${esc(f)}</option>`).join('');
+    }
 
-    const grid = document.getElementById('pl-kpis');
-    grid.innerHTML = '';
-    DEFS.forEach(def => {
-        const isActive = !def.noFilter && !def.staleFilter && kpiFilter === def.key;
-        const div = document.createElement('div');
-        div.className = `pl-kpi ${def.color}${isActive ? ' kpi-active' : ''}`;
-        div.innerHTML = `
+    function populateDetailsFilter() {
+        const sel = document.getElementById('f-details');
+        const types = [...new Set(allRows.map(r => r.details).filter(Boolean))].sort();
+        sel.innerHTML = '<option value="">All</option>' +
+            types.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // FILTER + APPLY
+    // ═══════════════════════════════════════════════════════════════
+    function applyFilters() {
+        const fundQ = document.getElementById('f-fund').value;
+        const statusQ = document.getElementById('f-status').value;
+        const natureQ = document.getElementById('f-nature').value;
+        const detailsQ = document.getElementById('f-details').value;
+        const fromQ = document.getElementById('f-from').value;
+        const toQ = document.getElementById('f-to').value;
+        const yearQ = document.getElementById('f-year').value;
+        const staleQ = document.getElementById('f-stale').value;
+
+        // Filter individual rows by non-status criteria only
+        filtered = allRows.filter(r => {
+            if (fundQ && r.fund !== fundQ) return false;
+            if (detailsQ && r.details !== detailsQ) return false;
+            if (fromQ && r.month && r.month < fromQ) return false;
+            if (toQ && r.month && r.month > toQ) return false;
+            if (yearQ && (!r.month || !r.month.startsWith(yearQ))) return false;
+            return true;
+        });
+
+        // Group first, then apply status/nature/stale/search filters at group level
+        // so all historical records for a fund are visible when filtering by status
+        let groups = groupByFund(filtered);
+
+        const effectiveStatus = statusQ || kpiFilter;
+        if (effectiveStatus) groups = groups.filter(g => g.status === effectiveStatus);
+        if (natureQ) groups = groups.filter(g => g.nature_of_the_engagement === natureQ);
+
+        if (staleQ === 'stale') groups = groups.filter(g => isStale(g._activity));
+        if (staleQ === 'fresh') groups = groups.filter(g => !isStale(g._activity));
+
+        const search = (document.getElementById('pl-search').value || '').toLowerCase();
+        if (search) {
+            groups = groups.filter(g =>
+                ['fund', 'details', 'key_person', 'action', 'status', 'nature_of_the_engagement'].some(k => (g[k] || '').toLowerCase().includes(search)) ||
+                g.records.some(r => (r.updates || '').toLowerCase().includes(search))
+            );
+        }
+
+        groups.sort((a, b) => {
+            const av = (a[sortCol] || '').toString();
+            const bv = (b[sortCol] || '').toString();
+            return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+        });
+
+        groupedFiltered = groups;
+        curPage = 1;
+        selectedNames.clear();
+        updateBulkBar();
+        render();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // RENDER
+    // ═══════════════════════════════════════════════════════════════
+    function render() {
+        renderKPIs();
+        renderCharts();
+        renderTable();
+
+        const totalFunds = groupedAll.length;
+        const funds = groupedFiltered.length;
+        document.getElementById('pl-record-count').textContent =
+            funds === totalFunds
+                ? `${funds} fund${funds !== 1 ? 's' : ''}`
+                : `${funds} of ${totalFunds} fund${totalFunds !== 1 ? 's' : ''}`;
+    }
+
+    // ─── KPI CARDS ────────────────────────────────────────────────
+    function renderKPIs() {
+        // Count by unique fund groups (groupedAll), not individual records
+        const counts = {};
+        groupedAll.forEach(g => { counts[g.status] = (counts[g.status] || 0) + 1; });
+        const total = groupedAll.length;
+        const invested = counts['Invested'] || 0;
+        const convRate = total ? Math.round(invested / total * 100) : 0;
+        const staleAct = groupedAll.filter(g => g.status === 'Active Engagement' && isStale(g._activity)).length;
+
+        const DEFS = [
+            {
+                key: null, label: 'Total', color: 'kpi-blue', valColor: 'kv-blue',
+                value: total, sub: 'all funds'
+            },
+            {
+                key: 'Active Engagement', label: 'Active', color: 'kpi-green', valColor: 'kv-green',
+                value: counts['Active Engagement'] || 0, sub: 'being tracked'
+            },
+            {
+                key: 'Invested', label: 'Invested', color: 'kpi-teal', valColor: 'kv-teal',
+                value: invested, sub: 'committed'
+            },
+            {
+                key: 'Dormant Engagement', label: 'Dormant', color: 'kpi-amber', valColor: 'kv-amber',
+                value: counts['Dormant Engagement'] || 0, sub: 'on hold'
+            },
+            {
+                key: 'Regret', label: 'Regret', color: 'kpi-red', valColor: 'kv-red',
+                value: counts['Regret'] || 0, sub: 'not proceeding'
+            },
+            {
+                key: null, label: 'Conversion', color: 'kpi-purple', valColor: 'kv-purple',
+                value: convRate + '%', sub: `${invested} of ${total} invested`, noFilter: true
+            },
+            {
+                key: 'stale', label: 'Stale Active', color: 'kpi-orange', valColor: 'kv-orange',
+                value: staleAct, sub: `no update in ${STALE_DAYS}+ days`, staleFilter: true
+            },
+        ];
+
+        const grid = document.getElementById('pl-kpis');
+        grid.innerHTML = '';
+        DEFS.forEach(def => {
+            const isActive = !def.noFilter && !def.staleFilter && kpiFilter === def.key;
+            const div = document.createElement('div');
+            div.className = `pl-kpi ${def.color}${isActive ? ' kpi-active' : ''}`;
+            div.innerHTML = `
             <div class="pl-kpi-label">${def.label}</div>
             <div class="pl-kpi-value ${def.valColor}">${def.value}</div>
             <div class="pl-kpi-sub">${def.sub}</div>`;
-        if (!def.noFilter) {
-            div.style.cursor = 'pointer';
-            div.addEventListener('click', () => {
-                if (def.staleFilter) {
-                    const sel = document.getElementById('f-stale');
-                    sel.value = sel.value === 'stale' ? '' : 'stale';
-                    applyFilters();
-                } else {
-                    kpiFilter = isActive ? null : def.key;
-                    applyFilters();
-                }
-            });
-        } else {
-            div.style.cursor = 'default';
-        }
-        grid.appendChild(div);
-    });
-}
-
-// ─── CHARTS ───────────────────────────────────────────────────
-function renderCharts() {
-    renderDonut();
-    renderTopFunds();
-    renderTrend();
-}
-
-function renderDonut() {
-    if (donutChart) { donutChart.destroy(); donutChart = null; }
-    const counts = { Active:0, Invested:0, Dormant:0, Regret:0 };
-    groupedAll.forEach(g => { if (g.status in counts) counts[g.status]++; });
-    const labels = Object.keys(counts);
-    const data   = Object.values(counts);
-    if (data.every(v => !v)) return;
-
-    const total = groupedAll.length;
-    donutChart = new Chart(document.getElementById('pl-donut'), {
-        type: 'doughnut',
-        data: {
-            labels,
-            datasets: [{ data, backgroundColor: ['#15803d','#0891b2','#b45309','#b91c1c'], borderWidth: 2, borderColor: '#fff' }],
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false, cutout: '60%',
-            plugins: {
-                legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 10 } },
-                tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.parsed} fund${ctx.parsed !== 1 ? 's' : ''} (${total ? Math.round(ctx.parsed/total*100) : 0}%)` } }
+            if (!def.noFilter) {
+                div.style.cursor = 'pointer';
+                div.addEventListener('click', () => {
+                    if (def.staleFilter) {
+                        const sel = document.getElementById('f-stale');
+                        sel.value = sel.value === 'stale' ? '' : 'stale';
+                        applyFilters();
+                    } else {
+                        kpiFilter = isActive ? null : def.key;
+                        applyFilters();
+                    }
+                });
+            } else {
+                div.style.cursor = 'default';
             }
-        }
-    });
-}
-
-function renderTopFunds() {
-    if (fundTypeChart) { fundTypeChart.destroy(); fundTypeChart = null; }
-    // Top funds by number of update entries (records), show top 8
-    const sorted = [...groupedAll]
-        .filter(g => g.records && g.records.length > 0)
-        .sort((a, b) => b.records.length - a.records.length)
-        .slice(0, 8);
-    if (!sorted.length) return;
-
-    const labels = sorted.map(g => (g.fund || '—').length > 28 ? (g.fund || '—').slice(0, 26) + '…' : (g.fund || '—'));
-    const data   = sorted.map(g => g.records.length);
-    const STATUS_COLORS = { Active: '#15803d', Invested: '#0891b2', Dormant: '#b45309', Regret: '#b91c1c' };
-    const colors = sorted.map(g => STATUS_COLORS[g.status] || '#6b7280');
-
-    fundTypeChart = new Chart(document.getElementById('pl-topfunds'), {
-        type: 'bar',
-        data: {
-            labels,
-            datasets: [{ label: 'Updates', data, backgroundColor: colors, borderRadius: 4, maxBarThickness: 32 }],
-        },
-        options: {
-            indexAxis: 'y',
-            responsive: true, maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false },
-                tooltip: { callbacks: { label: ctx => `${ctx.parsed.x} update${ctx.parsed.x !== 1 ? 's' : ''} · ${sorted[ctx.dataIndex].status}` } }
-            },
-            scales: {
-                x: { beginAtZero: true, ticks: { stepSize: 1, precision: 0, font: { size: 11 } }, grid: { color: '#f1f5f9' } },
-                y: { ticks: { font: { size: 11 } }, grid: { display: false } },
-            }
-        }
-    });
-}
-
-function renderTrend() {
-    if (trendChart) { trendChart.destroy(); trendChart = null; }
-    // Count funds by their START month (first record per fund)
-    const monthly = {};
-    groupedAll.forEach(g => {
-        if (!g.month) return;
-        const ym = g.month.slice(0,7);
-        if (!monthly[ym]) monthly[ym] = { Active:0, Invested:0, Dormant:0, Regret:0 };
-        if (g.status in monthly[ym]) monthly[ym][g.status]++;
-    });
-    const labels = Object.keys(monthly).sort();
-    if (!labels.length) return;
-
-    const fmtL = ym => { const [y,m] = ym.split('-'); return `${MONTH_NAMES[parseInt(m,10)-1]} '${y.slice(2)}`; };
-    const SC   = { Active:'#15803d', Invested:'#0891b2', Dormant:'#b45309', Regret:'#b91c1c' };
-
-    trendChart = new Chart(document.getElementById('pl-trend'), {
-        type: 'bar',
-        data: {
-            labels: labels.map(fmtL),
-            datasets: Object.keys(SC).map(s => ({
-                label: s, data: labels.map(ym => monthly[ym][s] || 0),
-                backgroundColor: SC[s], borderRadius: 3, stack: 'stack',
-                maxBarThickness: 40, barPercentage: 0.65, categoryPercentage: 0.65,
-            })),
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 8 } } },
-            scales: {
-                x: { stacked: true, offset: true, grid: { display: false }, ticks: { font: { size: 11 }, maxTicksLimit: 14 } },
-                y: { stacked: true, beginAtZero: true, ticks: { font: { size: 11 }, stepSize: 1, precision: 0 }, grace: '10%' },
-            }
-        }
-    });
-}
-
-// ─── TABLE ────────────────────────────────────────────────────
-function renderTable() {
-    const tbody      = document.getElementById('pl-tbody');
-    const start      = (curPage - 1) * PAGE_SIZE;
-    const pageGroups = groupedFiltered.slice(start, start + PAGE_SIZE);
-
-    if (!groupedFiltered.length) {
-        tbody.innerHTML = `<tr><td colspan="11" class="pl-table-empty">No records found. Try adjusting filters.</td></tr>`;
-        document.getElementById('pl-table-title').textContent = 'All Records — 0 shown';
-        renderPager();
-        return;
+            grid.appendChild(div);
+        });
     }
 
-    const html = pageGroups.map((g, i) => {
-        const gidx       = start + i;
-        const stale      = isStale(g._activity);
-        const staleClass = stale ? 'stale-row' : '';
-        const allSel     = g.names.every(n => selectedNames.has(n));
-        const selClass   = allSel ? 'row-selected' : '';
-        const checked    = allSel ? 'checked' : '';
+    // ─── CHARTS ───────────────────────────────────────────────────
+    function renderCharts() {
+        renderDonut();
+        renderTopFunds();
+        renderTrend();
+    }
 
-        // Updates cell: one line per record with month label
-        let updLines = [...g.records].reverse().map(r => {
-            const mo   = fmtDate(r.month);
-            const plain = stripHTML(r.updates);
-            const text  = plain.slice(0, 120) + (plain.length > 120 ? '…' : '');
-            return `<div class="pl-upd-line"><span class="pl-upd-mo">${esc(mo)}</span>${esc(text) || '—'}</div>`;
-        }).join('');
+    function renderDonut() {
+        if (donutChart) { donutChart.destroy(); donutChart = null; }
+        const counts = { 'Active Engagement': 0, Invested: 0, 'Dormant Engagement': 0, Regret: 0 };
+        groupedAll.forEach(g => { if (g.status in counts) counts[g.status]++; });
+        const labels = Object.keys(counts);
+        const data = Object.values(counts);
+        if (data.every(v => !v)) return;
 
-        // Trailing "no further update" line — skip for Regret (no expectation of updates)
-        if (g._activity && g.status !== 'Regret') {
-            const now        = new Date();
-            const nowMo      = now.getMonth() + 1;
-            const nowYr      = now.getFullYear();
-            const diffMonths = (nowYr - g._activity.year) * 12 + (nowMo - g._activity.month);
-            if (diffMonths >= 1) {
-                const nowLabel  = `${MONTH_NAMES[nowMo - 1]} ${nowYr}`;
-                // Gap starts from the month AFTER the last update
-                const nextMo    = g._activity.month === 12 ? 1 : g._activity.month + 1;
-                const nextYr    = g._activity.month === 12 ? g._activity.year + 1 : g._activity.year;
-                const nextLabel = `${MONTH_NAMES[nextMo - 1]} ${nextYr}`;
-                const rangeLabel = nextLabel === nowLabel ? nowLabel : `${nextLabel} → ${nowLabel}`;
-                updLines += `<div class="pl-upd-line pl-upd-noprogress"><span class="pl-upd-mo">${esc(rangeLabel)}</span>No further update</div>`;
+        const total = groupedAll.length;
+        donutChart = new Chart(document.getElementById('pl-donut'), {
+            type: 'doughnut',
+            data: {
+                labels,
+                datasets: [{ data, backgroundColor: ['#15803d', '#0891b2', '#b45309', '#b91c1c'], borderWidth: 2, borderColor: '#fff' }],
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: '60%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 10 } },
+                    tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.parsed} fund${ctx.parsed !== 1 ? 's' : ''} (${total ? Math.round(ctx.parsed / total * 100) : 0}%)` } }
+                }
             }
+        });
+    }
+
+    function renderTopFunds() {
+        if (fundTypeChart) { fundTypeChart.destroy(); fundTypeChart = null; }
+        // Top funds by number of update entries (records), show top 8
+        const sorted = [...groupedAll]
+            .filter(g => g.records && g.records.length > 0)
+            .sort((a, b) => b.records.length - a.records.length)
+            .slice(0, 8);
+        if (!sorted.length) return;
+
+        const labels = sorted.map(g => (g.fund || '—').length > 28 ? (g.fund || '—').slice(0, 26) + '…' : (g.fund || '—'));
+        const data = sorted.map(g => g.records.length);
+        const STATUS_COLORS = { 'Active Engagement': '#15803d', Invested: '#0891b2', 'Dormant Engagement': '#b45309', Regret: '#b91c1c' };
+        const colors = sorted.map(g => STATUS_COLORS[g.status] || '#6b7280');
+
+        fundTypeChart = new Chart(document.getElementById('pl-topfunds'), {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{ label: 'Updates', data, backgroundColor: colors, borderRadius: 4, maxBarThickness: 32 }],
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true, maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: ctx => `${ctx.parsed.x} update${ctx.parsed.x !== 1 ? 's' : ''} · ${sorted[ctx.dataIndex].status}` } }
+                },
+                scales: {
+                    x: { beginAtZero: true, ticks: { stepSize: 1, precision: 0, font: { size: 11 } }, grid: { color: '#f1f5f9' } },
+                    y: { ticks: { font: { size: 11 } }, grid: { display: false } },
+                }
+            }
+        });
+    }
+
+    function renderTrend() {
+        if (trendChart) { trendChart.destroy(); trendChart = null; }
+        // Count funds by their START month (first record per fund)
+        const monthly = {};
+        groupedAll.forEach(g => {
+            if (!g.month) return;
+            const ym = g.month.slice(0, 7);
+            if (!monthly[ym]) monthly[ym] = { 'Active Engagement': 0, Invested: 0, 'Dormant Engagement': 0, Regret: 0 };
+            if (g.status in monthly[ym]) monthly[ym][g.status]++;
+        });
+        const labels = Object.keys(monthly).sort();
+        if (!labels.length) return;
+
+        const fmtL = ym => { const [y, m] = ym.split('-'); return `${MONTH_NAMES[parseInt(m, 10) - 1]} '${y.slice(2)}`; };
+        const SC = { 'Active Engagement': '#15803d', Invested: '#0891b2', 'Dormant Engagement': '#b45309', Regret: '#b91c1c' };
+
+        trendChart = new Chart(document.getElementById('pl-trend'), {
+            type: 'bar',
+            data: {
+                labels: labels.map(fmtL),
+                datasets: Object.keys(SC).map(s => ({
+                    label: s, data: labels.map(ym => monthly[ym][s] || 0),
+                    backgroundColor: SC[s], borderRadius: 3, stack: 'stack',
+                    maxBarThickness: 40, barPercentage: 0.65, categoryPercentage: 0.65,
+                })),
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 8 } } },
+                scales: {
+                    x: { stacked: true, offset: true, grid: { display: false }, ticks: { font: { size: 11 }, maxTicksLimit: 14 } },
+                    y: { stacked: true, beginAtZero: true, ticks: { font: { size: 11 }, stepSize: 1, precision: 0 }, grace: '10%' },
+                }
+            }
+        });
+    }
+
+    // ─── TABLE ────────────────────────────────────────────────────
+    function renderTable() {
+        const tbody = document.getElementById('pl-tbody');
+        const start = (curPage - 1) * PAGE_SIZE;
+        const pageGroups = groupedFiltered.slice(start, start + PAGE_SIZE);
+
+        if (!groupedFiltered.length) {
+            tbody.innerHTML = `<tr><td colspan="15" class="pl-table-empty">No records found. Try adjusting filters.</td></tr>`;
+            document.getElementById('pl-table-title').textContent = 'All Records — 0 shown';
+            renderPager();
+            return;
         }
 
-        const fundLabel = esc(g.fund || '—') +
-            (g.records.length > 1 ? `<br><span class="pl-upd-count">${g.records.length} entries</span>` : '');
+        const html = pageGroups.map((g, i) => {
+            const gidx = start + i;
+            const stale = isStale(g._activity);
+            const staleClass = stale ? 'stale-row' : '';
+            const allSel = g.names.every(n => selectedNames.has(n));
+            const selClass = allSel ? 'row-selected' : '';
+            const checked = allSel ? 'checked' : '';
 
-        const dataRow = `
+            // Updates cell: one line per record with month label
+            let updLines = [...g.records].reverse().map(r => {
+                const mo = fmtDate(r.month);
+                const plain = stripHTML(r.updates);
+                const text = plain.slice(0, 120) + (plain.length > 120 ? '…' : '');
+                return `<div class="pl-upd-line"><span class="pl-upd-mo">${esc(mo)}</span>${esc(text) || '—'}</div>`;
+            }).join('');
+
+            // Trailing "no further update" line — skip for Regret (no expectation of updates)
+            if (g._activity && g.status !== 'Regret' && g.status !== 'Invested') {
+                const now = new Date();
+                const nowMo = now.getMonth() + 1;
+                const nowYr = now.getFullYear();
+                const diffMonths = (nowYr - g._activity.year) * 12 + (nowMo - g._activity.month);
+                if (diffMonths >= 1) {
+                    const nowLabel = `${MONTH_NAMES[nowMo - 1]} ${nowYr}`;
+                    // Gap starts from the month AFTER the last update
+                    const nextMo = g._activity.month === 12 ? 1 : g._activity.month + 1;
+                    const nextYr = g._activity.month === 12 ? g._activity.year + 1 : g._activity.year;
+                    const nextLabel = `${MONTH_NAMES[nextMo - 1]} ${nextYr}`;
+                    const rangeLabel = nextLabel === nowLabel ? nowLabel : `${nextLabel} → ${nowLabel}`;
+                    updLines += `<div class="pl-upd-line pl-upd-noprogress"><span class="pl-upd-mo">${esc(rangeLabel)}</span>No further update</div>`;
+                }
+            }
+
+            const fundLabel = esc(g.fund || '—') +
+                (g.records.length > 1 ? `<br><span class="pl-upd-count">${g.records.length} entries</span>` : '');
+
+            const dataRow = `
         <tr class="pl-data-row ${staleClass} ${selClass}" data-gidx="${gidx}" data-expanded="false">
             <td class="td-cb" onclick="event.stopPropagation()">
                 <input type="checkbox" class="pl-row-cb" data-gidx="${gidx}" ${checked}>
             </td>
             <td class="td-serial">${gidx + 1}</td>
             <td class="td-fund">${fundLabel}</td>
+            <td style="font-size:12px;color:var(--pl-muted)">${esc(g.fund_house || '—')}</td>
             <td style="white-space:nowrap;color:var(--pl-muted);font-size:12px">${fmtDate(g.month)}</td>
             <td style="font-size:12px">${esc(g.details || '—')}</td>
             <td class="td-keyperson">${esc(g.key_person || '—')}</td>
             <td class="td-updates pl-upd-cell">${updLines || '—'}</td>
             <td class="td-action-col"><div class="pl-action-cell">${esc((g.action || '').slice(0, 100)) || '—'}${followupHTML(g)}</div></td>
+            <td style="font-size:12px">${natureBadge(g.nature_of_the_engagement)}</td>
             <td>${badge(g.status)}</td>
+            <td>${priorityBadge(g.priority)}</td>
             <td>${lastActivityHTML(g._activity)}</td>
             <td style="color:var(--pl-muted);font-size:12px;text-align:center">▼</td>
         </tr>`;
 
-        // Expand panel: one card per update entry (read-only), then one common action section
-        const latest      = g.records[g.records.length - 1];
-        const entriesHtml = g.records.map(r => `
+            // Expand panel: one card per update entry (read-only), then one common action section
+            const latest = g.records[g.records.length - 1];
+            const entriesHtml = g.records.map(r => `
             <div class="pl-gue" id="pl-gue-${esc(r.name)}">${gueViewHTML(r)}</div>`).join('');
 
-        const expandRow = `
+            const expandRow = `
         <tr class="pl-expand-row" id="pl-expand-g${gidx}">
-            <td class="pl-expand-cell" colspan="11">
+            <td class="pl-expand-cell" colspan="15">
                 <div class="pl-group-updates-list">
                     ${entriesHtml}
                     <div class="pl-group-action" id="pl-gact-${esc(latest.name)}">${groupActionHTML(latest)}</div>
@@ -1059,63 +1150,63 @@ function renderTable() {
             </td>
         </tr>`;
 
-        return dataRow + expandRow;
-    }).join('');
+            return dataRow + expandRow;
+        }).join('');
 
-    tbody.innerHTML = html;
+        tbody.innerHTML = html;
 
-    // Row click → toggle expand
-    tbody.querySelectorAll('.pl-data-row').forEach(tr => {
-        tr.addEventListener('click', () => {
-            const gidx   = tr.dataset.gidx;
-            const expRow = document.getElementById(`pl-expand-g${gidx}`);
-            if (!expRow) return;
-            const isOpen = tr.dataset.expanded === 'true';
-            tr.dataset.expanded = String(!isOpen);
-            expRow.classList.toggle('open', !isOpen);
+        // Row click → toggle expand
+        tbody.querySelectorAll('.pl-data-row').forEach(tr => {
+            tr.addEventListener('click', () => {
+                const gidx = tr.dataset.gidx;
+                const expRow = document.getElementById(`pl-expand-g${gidx}`);
+                if (!expRow) return;
+                const isOpen = tr.dataset.expanded === 'true';
+                tr.dataset.expanded = String(!isOpen);
+                expRow.classList.toggle('open', !isOpen);
+            });
         });
-    });
 
-    // Edit Action button (one per fund group, inside the common action section)
-    tbody.querySelectorAll('[id^="pl-gact-"] .pl-action-edit-btn').forEach(btn => {
-        btn.addEventListener('click', e => {
-            e.stopPropagation();
-            showActionEdit(btn.dataset.name);
+        // Edit Action button (one per fund group, inside the common action section)
+        tbody.querySelectorAll('[id^="pl-gact-"] .pl-action-edit-btn').forEach(btn => {
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
+                showActionEdit(btn.dataset.name);
+            });
         });
-    });
 
-    // Row checkboxes — select/deselect all records in the group
-    tbody.querySelectorAll('.pl-row-cb').forEach(cb => {
-        cb.addEventListener('change', () => {
-            const g = groupedFiltered[parseInt(cb.dataset.gidx)];
-            if (!g) return;
-            if (cb.checked) g.names.forEach(n => selectedNames.add(n));
-            else            g.names.forEach(n => selectedNames.delete(n));
-            cb.closest('tr').classList.toggle('row-selected', cb.checked);
-            updateBulkBar();
+        // Row checkboxes — select/deselect all records in the group
+        tbody.querySelectorAll('.pl-row-cb').forEach(cb => {
+            cb.addEventListener('change', () => {
+                const g = groupedFiltered[parseInt(cb.dataset.gidx)];
+                if (!g) return;
+                if (cb.checked) g.names.forEach(n => selectedNames.add(n));
+                else g.names.forEach(n => selectedNames.delete(n));
+                cb.closest('tr').classList.toggle('row-selected', cb.checked);
+                updateBulkBar();
+            });
         });
-    });
 
-    // Sync select-all checkbox state
-    const allCbs = [...tbody.querySelectorAll('.pl-row-cb')];
-    document.getElementById('pl-cb-all').checked =
-        allCbs.length > 0 && allCbs.every(cb => cb.checked);
+        // Sync select-all checkbox state
+        const allCbs = [...tbody.querySelectorAll('.pl-row-cb')];
+        document.getElementById('pl-cb-all').checked =
+            allCbs.length > 0 && allCbs.every(cb => cb.checked);
 
-    const fc = groupedFiltered.length;
-    const rc = filtered.length;
-    document.getElementById('pl-table-title').textContent =
-        `${kpiFilter || 'All'} Funds — ${fc} fund${fc !== 1 ? 's' : ''} · ${rc} record${rc !== 1 ? 's' : ''}`;
+        const fc = groupedFiltered.length;
+        const rc = filtered.length;
+        document.getElementById('pl-table-title').textContent =
+            `${kpiFilter || 'All'} Funds — ${fc} fund${fc !== 1 ? 's' : ''} · ${rc} record${rc !== 1 ? 's' : ''}`;
 
-    renderPager();
-}
+        renderPager();
+    }
 
-// ─── ACTION-ONLY INLINE EDIT (group level) ────────────────────
-function showActionEdit(name) {
-    const r       = allRows.find(x => x.name === name);
-    const gactDiv = document.getElementById(`pl-gact-${name}`);
-    if (!r || !gactDiv) return;
+    // ─── ACTION-ONLY INLINE EDIT (group level) ────────────────────
+    function showActionEdit(name) {
+        const r = allRows.find(x => x.name === name);
+        const gactDiv = document.getElementById(`pl-gact-${name}`);
+        if (!r || !gactDiv) return;
 
-    gactDiv.innerHTML = `
+        gactDiv.innerHTML = `
         <div class="pl-gact-view">
             <span class="pl-gue-act-label">Next Action</span>
             <div class="pl-gue-act-edit" style="flex:1">
@@ -1127,210 +1218,218 @@ function showActionEdit(name) {
             </div>
         </div>`;
 
-    document.getElementById(`ef-act-save-${name}`).addEventListener('click', e => {
-        e.stopPropagation();
-        const newAction = document.getElementById(`ef-action-${name}`).value.trim();
-        saveActionField(name, newAction);
-    });
-    document.getElementById(`ef-act-cancel-${name}`).addEventListener('click', e => {
-        e.stopPropagation();
-        rebuildGroupActionView(name);
-    });
-}
+        document.getElementById(`ef-act-save-${name}`).addEventListener('click', e => {
+            e.stopPropagation();
+            const newAction = document.getElementById(`ef-action-${name}`).value.trim();
+            saveActionField(name, newAction);
+        });
+        document.getElementById(`ef-act-cancel-${name}`).addEventListener('click', e => {
+            e.stopPropagation();
+            rebuildGroupActionView(name);
+        });
+    }
 
-function rebuildGroupActionView(name) {
-    const r       = allRows.find(x => x.name === name);
-    const gactDiv = document.getElementById(`pl-gact-${name}`);
-    if (!r || !gactDiv) return;
+    function rebuildGroupActionView(name) {
+        const r = allRows.find(x => x.name === name);
+        const gactDiv = document.getElementById(`pl-gact-${name}`);
+        if (!r || !gactDiv) return;
 
-    gactDiv.innerHTML = groupActionHTML(r);
-    gactDiv.querySelector('.pl-action-edit-btn')?.addEventListener('click', e => {
-        e.stopPropagation();
-        showActionEdit(name);
-    });
-}
+        gactDiv.innerHTML = groupActionHTML(r);
+        gactDiv.querySelector('.pl-action-edit-btn')?.addEventListener('click', e => {
+            e.stopPropagation();
+            showActionEdit(name);
+        });
+    }
 
-function saveActionField(name, newAction) {
-    const saveBtn = document.getElementById(`ef-act-save-${name}`);
-    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving…'; }
+    function saveActionField(name, newAction) {
+        const saveBtn = document.getElementById(`ef-act-save-${name}`);
+        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving…'; }
 
-    frappe.call({
-        method: 'frappe.client.set_value',
-        args: { doctype: 'Pipeline', name, fieldname: 'action', value: newAction },
-        callback: res => {
-            if (res.exc) {
+        frappe.call({
+            method: 'frappe.client.set_value',
+            args: { doctype: 'Pipeline', name, fieldname: 'action', value: newAction },
+            callback: res => {
+                if (res.exc) {
+                    frappe.show_alert({ message: 'Save failed. Please try again.', indicator: 'red' });
+                    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save'; }
+                    return;
+                }
+                // Update local allRows in memory
+                const idx = allRows.findIndex(x => x.name === name);
+                if (idx !== -1) {
+                    allRows[idx] = enrichRows([{ ...allRows[idx], action: newAction }])[0];
+                }
+                groupedAll = groupByFund(allRows);
+                // Update groupedFiltered in memory so main row reflects new action
+                const grp = groupedFiltered.find(g => g.names.includes(name));
+                if (grp && grp.names[grp.names.length - 1] === name) {
+                    grp.action = newAction;
+                    // Patch the action cell in the main data row directly
+                    const mainRow = document.querySelector(`tr.pl-data-row[data-gidx="${grp._gidx}"]`);
+                    if (mainRow) {
+                        const cells = mainRow.querySelectorAll('td');
+                        cells[7].textContent = (newAction || '').slice(0, 100) + ((newAction || '').length > 100 ? '…' : '') || '—';
+                    }
+                }
+                frappe.show_alert({ message: 'Action updated', indicator: 'green' });
+                // Restore the action view without collapsing the expand panel
+                rebuildGroupActionView(name);
+            },
+            error: () => {
                 frappe.show_alert({ message: 'Save failed. Please try again.', indicator: 'red' });
                 if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save'; }
-                return;
             }
-            // Update local allRows in memory
-            const idx = allRows.findIndex(x => x.name === name);
-            if (idx !== -1) {
-                allRows[idx] = enrichRows([{ ...allRows[idx], action: newAction }])[0];
-            }
-            groupedAll = groupByFund(allRows);
-            // Update groupedFiltered in memory so main row reflects new action
-            const grp = groupedFiltered.find(g => g.names.includes(name));
-            if (grp && grp.names[grp.names.length - 1] === name) {
-                grp.action = newAction;
-                // Patch the action cell in the main data row directly
-                const mainRow = document.querySelector(`tr.pl-data-row[data-gidx="${grp._gidx}"]`);
-                if (mainRow) {
-                    const cells = mainRow.querySelectorAll('td');
-                    cells[7].textContent = (newAction || '').slice(0, 100) + ((newAction || '').length > 100 ? '…' : '') || '—';
-                }
-            }
-            frappe.show_alert({ message: 'Action updated', indicator: 'green' });
-            // Restore the action view without collapsing the expand panel
-            rebuildGroupActionView(name);
-        },
-        error: () => {
-            frappe.show_alert({ message: 'Save failed. Please try again.', indicator: 'red' });
-            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save'; }
-        }
-    });
-}
-
-// ─── PAGINATION ───────────────────────────────────────────────
-function renderPager() {
-    const total = groupedFiltered.length;
-    const pages = Math.ceil(total / PAGE_SIZE);
-    const start = (curPage - 1) * PAGE_SIZE + 1;
-    const end   = Math.min(curPage * PAGE_SIZE, total);
-
-    document.getElementById('pl-pager-info').textContent =
-        total ? `Showing ${start}–${end} of ${total} funds` : '';
-
-    const nav = document.getElementById('pl-pager-nav');
-    if (pages <= 1) { nav.innerHTML = ''; return; }
-
-    const range = [];
-    for (let p = Math.max(1, curPage-3); p <= Math.min(pages, curPage+3); p++) range.push(p);
-
-    let html = `<button class="pl-pager-btn" id="pp-prev" ${curPage===1?'disabled':''}>‹</button>`;
-    if (range[0] > 1) html += `<button class="pl-pager-btn" data-p="1">1</button>`;
-    if (range[0] > 2) html += `<span style="padding:5px 3px;color:var(--pl-muted)">…</span>`;
-    range.forEach(p => { html += `<button class="pl-pager-btn${p===curPage?' active':''}" data-p="${p}">${p}</button>`; });
-    if (range[range.length-1] < pages-1) html += `<span style="padding:5px 3px;color:var(--pl-muted)">…</span>`;
-    if (range[range.length-1] < pages)   html += `<button class="pl-pager-btn" data-p="${pages}">${pages}</button>`;
-    html += `<button class="pl-pager-btn" id="pp-next" ${curPage===pages?'disabled':''}>›</button>`;
-
-    nav.innerHTML = html;
-    nav.querySelector('#pp-prev')?.addEventListener('click', () => { curPage--; renderTable(); });
-    nav.querySelector('#pp-next')?.addEventListener('click', () => { curPage++; renderTable(); });
-    nav.querySelectorAll('[data-p]').forEach(btn => {
-        btn.addEventListener('click', () => { curPage = parseInt(btn.dataset.p); renderTable(); });
-    });
-}
-
-// ─── BULK UPDATE ──────────────────────────────────────────────
-function updateBulkBar() {
-    const bar   = document.getElementById('pl-bulk-bar');
-    const count = selectedNames.size;
-    bar.classList.toggle('visible', count > 0);
-    document.getElementById('pl-bulk-info').textContent = `${count} record${count===1?'':'s'} selected`;
-}
-
-function bulkUpdateStatus(newStatus) {
-    if (!newStatus || !selectedNames.size) {
-        frappe.msgprint('Please select a status to apply.'); return;
+        });
     }
-    frappe.confirm(
-        `Change status of ${selectedNames.size} record(s) to <b>${newStatus}</b>?`,
-        () => {
-            const names = [...selectedNames];
-            let done = 0;
-            const finish = () => {
-                done++;
-                if (done < names.length) return;
-                frappe.show_alert({ message: `Updated ${names.length} records`, indicator: 'green' });
-                selectedNames.clear();
-                document.getElementById('pl-bulk-status').value = '';
-                loadData();
-            };
-            names.forEach(name => {
-                frappe.call({
-                    method: 'frappe.client.set_value',
-                    args: { doctype: 'Pipeline', name, fieldname: 'status', value: newStatus },
-                    callback: finish, error: finish,
+
+    // ─── PAGINATION ───────────────────────────────────────────────
+    function renderPager() {
+        const total = groupedFiltered.length;
+        const pages = Math.ceil(total / PAGE_SIZE);
+        const start = (curPage - 1) * PAGE_SIZE + 1;
+        const end = Math.min(curPage * PAGE_SIZE, total);
+
+        document.getElementById('pl-pager-info').textContent =
+            total ? `Showing ${start}–${end} of ${total} funds` : '';
+
+        const nav = document.getElementById('pl-pager-nav');
+        if (pages <= 1) { nav.innerHTML = ''; return; }
+
+        const range = [];
+        for (let p = Math.max(1, curPage - 3); p <= Math.min(pages, curPage + 3); p++) range.push(p);
+
+        let html = `<button class="pl-pager-btn" id="pp-prev" ${curPage === 1 ? 'disabled' : ''}>‹</button>`;
+        if (range[0] > 1) html += `<button class="pl-pager-btn" data-p="1">1</button>`;
+        if (range[0] > 2) html += `<span style="padding:5px 3px;color:var(--pl-muted)">…</span>`;
+        range.forEach(p => { html += `<button class="pl-pager-btn${p === curPage ? ' active' : ''}" data-p="${p}">${p}</button>`; });
+        if (range[range.length - 1] < pages - 1) html += `<span style="padding:5px 3px;color:var(--pl-muted)">…</span>`;
+        if (range[range.length - 1] < pages) html += `<button class="pl-pager-btn" data-p="${pages}">${pages}</button>`;
+        html += `<button class="pl-pager-btn" id="pp-next" ${curPage === pages ? 'disabled' : ''}>›</button>`;
+
+        nav.innerHTML = html;
+        nav.querySelector('#pp-prev')?.addEventListener('click', () => { curPage--; renderTable(); });
+        nav.querySelector('#pp-next')?.addEventListener('click', () => { curPage++; renderTable(); });
+        nav.querySelectorAll('[data-p]').forEach(btn => {
+            btn.addEventListener('click', () => { curPage = parseInt(btn.dataset.p); renderTable(); });
+        });
+    }
+
+    // ─── BULK UPDATE ──────────────────────────────────────────────
+    function updateBulkBar() {
+        const bar = document.getElementById('pl-bulk-bar');
+        const count = selectedNames.size;
+        bar.classList.toggle('visible', count > 0);
+        document.getElementById('pl-bulk-info').textContent = `${count} record${count === 1 ? '' : 's'} selected`;
+    }
+
+    function bulkUpdateStatus(newStatus) {
+        if (!newStatus || !selectedNames.size) {
+            frappe.msgprint('Please select a status to apply.'); return;
+        }
+        frappe.confirm(
+            `Change status of ${selectedNames.size} record(s) to <b>${newStatus}</b>?`,
+            () => {
+                const names = [...selectedNames];
+                let done = 0;
+                const finish = () => {
+                    done++;
+                    if (done < names.length) return;
+                    frappe.show_alert({ message: `Updated ${names.length} records`, indicator: 'green' });
+                    selectedNames.clear();
+                    document.getElementById('pl-bulk-status').value = '';
+                    loadData();
+                };
+                names.forEach(name => {
+                    frappe.call({
+                        method: 'frappe.client.set_value',
+                        args: { doctype: 'Pipeline', name, fieldname: 'status', value: newStatus },
+                        callback: finish, error: finish,
+                    });
                 });
-            });
-        }
-    );
-}
-
-// ─── EXPORT CSV (grouped — one row per fund, same format as table) ───
-function exportCSV() {
-    const header = ['S.No','Fund','Start Month','Details','Key Person','Updates','Next Action','Status','Last Activity'];
-
-    function q(v) {
-        return '"' + String(v || '').replace(/\r\n/g,'\n').replace(/\r/g,'\n').replace(/"/g,'""') + '"';
+            }
+        );
     }
 
-    const now     = new Date();
-    const nowMo   = now.getMonth() + 1;
-    const nowYr   = now.getFullYear();
-    const nowLabel = `${MONTH_NAMES[nowMo - 1]} '${String(nowYr).slice(2)}`;
+    // ─── EXPORT CSV (grouped — one row per fund, same format as table) ───
+    function exportCSV() {
+        const header = ['S.No', 'Fund Name', 'Fund House', 'Start Month', 'Details', 'Key Person', 'Endowment Team', 'Updates', 'Next Action', 'Nature of Engagement', 'Status', 'Priority', 'Last Activity'];
 
-    const rows = [
-        header.map(h => q(h)).join(','),
-        ...groupedFiltered.map((g, i) => {
-            // Combine all records' updates into one cell with month labels
-            let allUpd = g.records.map(r => {
-                const mo = r._activity ? r._activity.label : fmtDate(r.month);
-                const plain = stripHTML(r.updates);
-                return mo ? `${mo}: ${plain}` : plain;
-            }).join('\n');
+        function q(v) {
+            return '"' + String(v || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/"/g, '""') + '"';
+        }
 
-            // Append "no further update" note — skip for Regret status
-            if (g._activity && g.status !== 'Regret') {
-                const diff = (nowYr - g._activity.year) * 12 + (nowMo - g._activity.month);
-                if (diff >= 1) {
-                    const nextMo    = g._activity.month === 12 ? 1 : g._activity.month + 1;
-                    const nextYr    = g._activity.month === 12 ? g._activity.year + 1 : g._activity.year;
-                    const nextLabel = `${MONTH_NAMES[nextMo - 1]} '${String(nextYr).slice(2)}`;
-                    const rangeLabel = nextLabel === nowLabel ? nowLabel : `${nextLabel} → ${nowLabel}`;
-                    allUpd += `\n${rangeLabel}: No further update`;
+        const now = new Date();
+        const nowMo = now.getMonth() + 1;
+        const nowYr = now.getFullYear();
+        const nowLabel = `${MONTH_NAMES[nowMo - 1]} '${String(nowYr).slice(2)}`;
+
+        const rows = [
+            header.map(h => q(h)).join(','),
+            ...groupedFiltered.map((g, i) => {
+                // Combine all records' updates into one cell with month labels
+                let allUpd = g.records.map(r => {
+                    const mo = r._activity ? r._activity.label : fmtDate(r.month);
+                    const plain = stripHTML(r.updates);
+                    return mo ? `${mo}: ${plain}` : plain;
+                }).join('\n');
+
+                // Append "no further update" note — skip for Regret status
+                if (g._activity && g.status !== 'Regret' && g.status !== 'Invested') {
+                    const diff = (nowYr - g._activity.year) * 12 + (nowMo - g._activity.month);
+                    if (diff >= 1) {
+                        const nextMo = g._activity.month === 12 ? 1 : g._activity.month + 1;
+                        const nextYr = g._activity.month === 12 ? g._activity.year + 1 : g._activity.year;
+                        const nextLabel = `${MONTH_NAMES[nextMo - 1]} '${String(nextYr).slice(2)}`;
+                        const rangeLabel = nextLabel === nowLabel ? nowLabel : `${nextLabel} → ${nowLabel}`;
+                        allUpd += `\n${rangeLabel}: No further update`;
+                    }
                 }
-            }
 
-            return [
-                i + 1,
-                g.fund || '',
-                fmtDate(g.month),
-                g.details || '',
-                g.key_person || '',
-                allUpd,
-                g.action || '',
-                g.status || '',
-                g._activity ? g._activity.label : '',
-            ].map(q).join(',');
-        })
-    ];
+                return [
+                    i + 1,
+                    g.fund || '',
+                    g.fund_house || '',
+                    fmtDate(g.month),
+                    g.details || '',
+                    g.key_person || '',
+                    g.endowment_team || '',
+                    allUpd,
+                    g.action || '',
+                    g.nature_of_the_engagement || '',
+                    g.status || '',
+                    g.priority || '',
+                    g._activity ? g._activity.label : '',
+                ].map(q).join(',');
+            })
+        ];
 
-    const blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const a    = document.createElement('a');
-    a.href     = URL.createObjectURL(blob);
-    a.download = `aif_pipeline_${frappe.datetime.now_date()}.csv`;
-    a.click();
-}
+        const blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `aif_pipeline_${frappe.datetime.now_date()}.csv`;
+        a.click();
+    }
 
-// ─── PRINT ────────────────────────────────────────────────────
-function printPipeline() {
-    const rows = filtered.map((r, i) => `
+    // ─── PRINT ────────────────────────────────────────────────────
+    function printPipeline() {
+        const rows = filtered.map((r, i) => `
         <tr>
-            <td>${i+1}</td>
+            <td>${i + 1}</td>
             <td><strong>${r.fund || ''}</strong></td>
+            <td>${r.fund_house || ''}</td>
             <td>${fmtDate(r.month)}</td>
             <td>${r.details || ''}</td>
             <td>${r.key_person || ''}</td>
-            <td style="max-width:240px">${stripHTML(r.updates).slice(0,300)}</td>
+            <td>${r.endowment_team || ''}</td>
+            <td style="max-width:200px">${stripHTML(r.updates).slice(0, 300)}</td>
             <td>${r.action || ''}</td>
+            <td>${r.nature_of_the_engagement || ''}</td>
             <td>${r.status || ''}</td>
+            <td>${r.priority || ''}</td>
             <td>${r._activity ? r._activity.label : '—'}</td>
         </tr>`).join('');
 
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
     <title>AIF Pipeline — ${frappe.datetime.now_date()}</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1347,97 +1446,97 @@ function printPipeline() {
     <div class="sub">Generated: ${new Date().toLocaleString()} &nbsp;|&nbsp; ${filtered.length} records</div>
     <table>
         <thead><tr>
-            <th>#</th><th>Fund</th><th>Month</th><th>Fund Type</th>
-            <th>Key Person</th><th>Updates</th>
-            <th>Next Action</th><th>Status</th><th>Last Activity</th>
+            <th>#</th><th>Fund Name</th><th>Fund House</th><th>Month</th><th>Details</th>
+            <th>Key Person</th><th>Endowment Team</th><th>Updates</th>
+            <th>Next Action</th><th>Nature of Engagement</th><th>Status</th><th>Priority</th><th>Last Activity</th>
         </tr></thead>
         <tbody>${rows}</tbody>
     </table>
     <script>window.onload=()=>{window.print();}<\/script>
     </body></html>`;
 
-    const w = window.open('', '_blank');
-    w.document.write(html);
-    w.document.close();
-}
+        const w = window.open('', '_blank');
+        w.document.write(html);
+        w.document.close();
+    }
 
-// ═══════════════════════════════════════════════════════════════
-// COLUMN SORT
-// ═══════════════════════════════════════════════════════════════
-document.querySelectorAll('#pl-table thead th[data-col]').forEach(th => {
-    th.addEventListener('click', () => {
-        const col = th.dataset.col;
-        if (sortCol === col) sortAsc = !sortAsc;
-        else { sortCol = col; sortAsc = false; }
-        document.querySelectorAll('#pl-table thead th').forEach(t => t.classList.remove('sorted','asc'));
-        th.classList.add('sorted');
-        if (sortAsc) th.classList.add('asc');
+    // ═══════════════════════════════════════════════════════════════
+    // COLUMN SORT
+    // ═══════════════════════════════════════════════════════════════
+    document.querySelectorAll('#pl-table thead th[data-col]').forEach(th => {
+        th.addEventListener('click', () => {
+            const col = th.dataset.col;
+            if (sortCol === col) sortAsc = !sortAsc;
+            else { sortCol = col; sortAsc = false; }
+            document.querySelectorAll('#pl-table thead th').forEach(t => t.classList.remove('sorted', 'asc'));
+            th.classList.add('sorted');
+            if (sortAsc) th.classList.add('asc');
+            applyFilters();
+        });
+    });
+
+    // ═══════════════════════════════════════════════════════════════
+    // SELECT-ALL CHECKBOX
+    // ═══════════════════════════════════════════════════════════════
+    document.getElementById('pl-cb-all').addEventListener('change', function () {
+        const checked = this.checked;
+        const start = (curPage - 1) * PAGE_SIZE;
+        groupedFiltered.slice(start, start + PAGE_SIZE).forEach(g => {
+            if (checked) g.names.forEach(n => selectedNames.add(n));
+            else g.names.forEach(n => selectedNames.delete(n));
+        });
+        document.querySelectorAll('.pl-row-cb').forEach(cb => {
+            cb.checked = checked;
+            cb.closest('tr').classList.toggle('row-selected', checked);
+        });
+        updateBulkBar();
+    });
+
+    // ═══════════════════════════════════════════════════════════════
+    // EVENTS
+    // ═══════════════════════════════════════════════════════════════
+    document.getElementById('pl-page-size').addEventListener('change', function () {
+        PAGE_SIZE = parseInt(this.value);
+        curPage = 1;
+        renderTable();
+    });
+
+    document.getElementById('pl-btn-export').addEventListener('click', exportCSV);
+    document.getElementById('pl-btn-print').addEventListener('click', printPipeline);
+    document.getElementById('pl-btn-list').addEventListener('click', () => frappe.set_route('List', 'Pipeline'));
+    document.getElementById('pl-btn-refresh').addEventListener('click', loadData);
+    document.getElementById('pl-btn-apply').addEventListener('click', applyFilters);
+    document.getElementById('pl-search').addEventListener('input', applyFilters);
+
+    document.getElementById('pl-btn-reset').addEventListener('click', () => {
+        ['f-fund', 'f-status', 'f-details', 'f-from', 'f-to', 'f-year', 'f-stale'].forEach(id => document.getElementById(id).value = '');
+        kpiFilter = null;
         applyFilters();
     });
-});
 
-// ═══════════════════════════════════════════════════════════════
-// SELECT-ALL CHECKBOX
-// ═══════════════════════════════════════════════════════════════
-document.getElementById('pl-cb-all').addEventListener('change', function () {
-    const checked = this.checked;
-    const start   = (curPage - 1) * PAGE_SIZE;
-    groupedFiltered.slice(start, start + PAGE_SIZE).forEach(g => {
-        if (checked) g.names.forEach(n => selectedNames.add(n));
-        else         g.names.forEach(n => selectedNames.delete(n));
+    document.getElementById('pl-bulk-apply').addEventListener('click', () => {
+        bulkUpdateStatus(document.getElementById('pl-bulk-status').value);
     });
-    document.querySelectorAll('.pl-row-cb').forEach(cb => {
-        cb.checked = checked;
-        cb.closest('tr').classList.toggle('row-selected', checked);
+
+    document.getElementById('pl-bulk-clear').addEventListener('click', () => {
+        selectedNames.clear();
+        document.querySelectorAll('.pl-row-cb').forEach(cb => { cb.checked = false; });
+        document.querySelectorAll('.pl-data-row').forEach(tr => tr.classList.remove('row-selected'));
+        document.getElementById('pl-cb-all').checked = false;
+        updateBulkBar();
     });
-    updateBulkBar();
-});
 
-// ═══════════════════════════════════════════════════════════════
-// EVENTS
-// ═══════════════════════════════════════════════════════════════
-document.getElementById('pl-page-size').addEventListener('change', function () {
-    PAGE_SIZE = parseInt(this.value);
-    curPage   = 1;
-    renderTable();
-});
+    // ═══════════════════════════════════════════════════════════════
+    // CHART.JS + INIT
+    // ═══════════════════════════════════════════════════════════════
+    function loadChartJS(cb) {
+        if (window.Chart) return cb();
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+        s.onload = cb;
+        document.head.appendChild(s);
+    }
 
-document.getElementById('pl-btn-export') .addEventListener('click', exportCSV);
-document.getElementById('pl-btn-print')  .addEventListener('click', printPipeline);
-document.getElementById('pl-btn-list')   .addEventListener('click', () => frappe.set_route('List','Pipeline'));
-document.getElementById('pl-btn-refresh').addEventListener('click', loadData);
-document.getElementById('pl-btn-apply')  .addEventListener('click', applyFilters);
-document.getElementById('pl-search')     .addEventListener('input', applyFilters);
-
-document.getElementById('pl-btn-reset').addEventListener('click', () => {
-    ['f-fund','f-status','f-details','f-from','f-to','f-year','f-stale'].forEach(id => document.getElementById(id).value = '');
-    kpiFilter = null;
-    applyFilters();
-});
-
-document.getElementById('pl-bulk-apply').addEventListener('click', () => {
-    bulkUpdateStatus(document.getElementById('pl-bulk-status').value);
-});
-
-document.getElementById('pl-bulk-clear').addEventListener('click', () => {
-    selectedNames.clear();
-    document.querySelectorAll('.pl-row-cb').forEach(cb => { cb.checked = false; });
-    document.querySelectorAll('.pl-data-row').forEach(tr => tr.classList.remove('row-selected'));
-    document.getElementById('pl-cb-all').checked = false;
-    updateBulkBar();
-});
-
-// ═══════════════════════════════════════════════════════════════
-// CHART.JS + INIT
-// ═══════════════════════════════════════════════════════════════
-function loadChartJS(cb) {
-    if (window.Chart) return cb();
-    const s   = document.createElement('script');
-    s.src     = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
-    s.onload  = cb;
-    document.head.appendChild(s);
-}
-
-loadChartJS(loadData);
+    loadChartJS(loadData);
 
 };
