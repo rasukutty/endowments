@@ -16,7 +16,7 @@
   "fund_members_present_in_the_meeting",
   "endowment_team_present_in_the_meeting",
   "updates",
-  "minutes_url",
+  "meeting_documents",
   "is_there_any_followup",
   "if_yes"
  ],
@@ -102,9 +102,10 @@
    "label": "Fund House"
   },
   {
-   "fieldname": "minutes_url",
-   "fieldtype": "Data",
-   "label": "Minutes URL"
+   "fieldname": "meeting_documents",
+   "fieldtype": "Table MultiSelect",
+   "label": "Meeting Documents",
+   "options": "Pipeline Meeting Document"
   }
  ],
  "grid_page_length": 50,
