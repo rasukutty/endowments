@@ -8,10 +8,8 @@
  "field_order": [
   "fund_name",
   "fund_house",
-  "name_of_the_key_person",
-  "contact_details",
-  "email",
-  "category"
+  "category",
+  "key_persons"
  ],
  "fields": [
   {
@@ -30,33 +28,23 @@
    "reqd": 1
   },
   {
-   "fieldname": "name_of_the_key_person",
-   "fieldtype": "Data",
-   "in_list_view": 1,
-   "label": "Name of the key person",
-   "reqd": 1
-  },
-  {
-   "fieldname": "contact_details",
-   "fieldtype": "Phone",
-   "label": "Contact details"
-  },
-  {
-   "fieldname": "email",
-   "fieldtype": "Data",
-   "label": "Email"
-  },
-  {
    "fieldname": "category",
    "fieldtype": "Link",
+   "in_list_view": 1,
    "label": "Category",
    "options": "Asset Head Sub Head"
+  },
+  {
+   "fieldname": "key_persons",
+   "fieldtype": "Table",
+   "label": "Key Persons",
+   "options": "Fund Pipeline Key Person"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-17 13:25:17.420872",
+ "modified": "2026-06-17 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Fund Pipeline Master",

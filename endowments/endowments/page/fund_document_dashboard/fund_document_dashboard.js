@@ -667,6 +667,12 @@ $('<style id="fdd-styles">').text(`
     cursor:pointer; font-size:16px; color:var(--gray-500); display:flex; align-items:center; justify-content:center;
   }
   .fdd-drill-close:hover { background:var(--gray-200); color:var(--gray-900); }
+  .fdd-drill-dl {
+    padding:5px 12px; border:1.5px solid var(--blue-md); border-radius:7px;
+    background:#fff; color:var(--blue-md); font-size:12px; font-weight:600;
+    cursor:pointer; white-space:nowrap; margin-right:8px;
+  }
+  .fdd-drill-dl:hover { background:var(--blue-lt); }
   .fdd-drill-search {
     padding:10px 22px 8px; border-bottom:1px solid var(--gray-100); flex-shrink:0;
   }
@@ -1931,7 +1937,7 @@ let allAssetHeads = [];           // [{id, label, shortcode}]
 let subHeadCache  = {};           // { asset_head_id: [{id, label}] }
 let sortCol = 'financial_year', sortAsc = false;
 let currentPage = 1, currentTab = 'clean';
-const PAGE_SIZE   = 10;
+const PAGE_SIZE   = 50;
 const MONTH_ORDER = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
 const QTR_ORDER   = ['Q1','Q2','Q3','Q4'];
 const selections  = { ah: new Set(), sh: new Set(), fund: new Set(), fy: new Set(), qtr: new Set(), mon: new Set(), cat: new Set(), 'comp-fy': new Set(), 'comp-fund': new Set(), 'comp-cat': new Set() };
@@ -2195,6 +2201,7 @@ function updateKPICards() {
 function showKpiDrillDown(title, rows) {
     const overlay = document.createElement('div');
     overlay.className = 'fdd-drill-overlay';
+    let visibleRows = rows;
 
     function buildRows(list) {
         if (!list.length) return `<div class="fdd-drill-empty">No results found</div>`;
@@ -2209,11 +2216,16 @@ function showKpiDrillDown(title, rows) {
             </div>`).join('');
     }
 
+    const hasSub = rows.some(r => r.sub);
+
     overlay.innerHTML = `
       <div class="fdd-drill-modal">
         <div class="fdd-drill-hdr">
           <span class="fdd-drill-title">${title}</span>
-          <button class="fdd-drill-close">✕</button>
+          <div style="display:flex;align-items:center">
+            <button class="fdd-drill-dl" id="fdd-drill-dl-btn">⬇ Download CSV</button>
+            <button class="fdd-drill-close">✕</button>
+          </div>
         </div>
         <div class="fdd-drill-search">
           <input type="text" placeholder="Search…" id="fdd-drill-search-input">
@@ -2228,8 +2240,28 @@ function showKpiDrillDown(title, rows) {
 
     overlay.querySelector('#fdd-drill-search-input').addEventListener('input', function() {
         const q = this.value.toLowerCase();
-        const filtered = q ? rows.filter(r => r.name.toLowerCase().includes(q)) : rows;
-        overlay.querySelector('#fdd-drill-body').innerHTML = buildRows(filtered);
+        visibleRows = q ? rows.filter(r => r.name.toLowerCase().includes(q) || (r.sub||'').toLowerCase().includes(q)) : rows;
+        overlay.querySelector('#fdd-drill-body').innerHTML = buildRows(visibleRows);
+    });
+
+    overlay.querySelector('#fdd-drill-dl-btn').addEventListener('click', () => {
+        const headers = hasSub ? ['#','Name','Sub','Docs'] : ['#','Name','Docs'];
+        const csvRows = [
+            headers.join(','),
+            ...visibleRows.map((r, i) => {
+                const cells = hasSub
+                    ? [i+1, `"${(r.name||'').replace(/"/g,'""')}"`, `"${(r.sub||'').replace(/"/g,'""')}"`, r.count]
+                    : [i+1, `"${(r.name||'').replace(/"/g,'""')}"`, r.count];
+                return cells.join(',');
+            })
+        ];
+        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href     = url;
+        a.download = `${title.replace(/[^a-z0-9]/gi,'_')}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
     });
 }
 

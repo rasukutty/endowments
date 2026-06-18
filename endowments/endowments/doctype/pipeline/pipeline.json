@@ -8,20 +8,17 @@
  "field_order": [
   "fund",
   "fund_house",
-  "key_person",
-  "contact_number",
+  "key_persons",
   "month",
+  "nature_of_the_engagement",
+  "status",
   "details",
   "fund_members_present_in_the_meeting",
   "endowment_team_present_in_the_meeting",
   "updates",
   "minutes_url",
-  "action",
   "is_there_any_followup",
-  "if_yes",
-  "nature_of_the_engagement",
-  "status",
-  "priority"
+  "if_yes"
  ],
  "fields": [
   {
@@ -46,24 +43,18 @@
    "options": "Pipeline Details"
   },
   {
-   "fetch_from": "fund.name_of_the_key_person",
-   "fieldname": "key_person",
-   "fieldtype": "Data",
-   "label": "Key Person",
-   "reqd": 1
+   "fieldname": "key_persons",
+   "fieldtype": "Table",
+   "label": "Key Persons",
+   "options": "Fund Pipeline Key Person"
   },
   {
    "description": "Please <a href=\"/desk/fund-document-dashboard\" rel=\"noopener noreferrer\">click here</a> to upload the files",
    "fieldname": "updates",
-   "fieldtype": "Text Editor",
+   "fieldtype": "Small Text",
    "in_list_view": 1,
    "label": "Brief Notes",
    "reqd": 1
-  },
-  {
-   "fieldname": "action",
-   "fieldtype": "Small Text",
-   "label": "Action"
   },
   {
    "depends_on": "eval:doc.nature_of_the_engagement==\"Pipeline\"",
@@ -75,7 +66,7 @@
   },
   {
    "fieldname": "fund_members_present_in_the_meeting",
-   "fieldtype": "Small Text",
+   "fieldtype": "Data",
    "label": "Fund members present in the meeting"
   },
   {
@@ -95,33 +86,20 @@
    "depends_on": "eval:doc.is_there_any_followup==\"Yes\"",
    "fieldname": "if_yes",
    "fieldtype": "Date",
-   "label": "If Yes"
+   "label": "If yes, mention date"
   },
   {
    "fieldname": "nature_of_the_engagement",
    "fieldtype": "Select",
    "label": "Nature of the Engagement",
-   "options": "\nPipeline\nActive Investment\nGeneral Meeting\nAdhoc Meeting\nLPAC Meetings\nInternal Meetings\nOthers",
+   "options": "\nPipeline\nActive Investment\nGeneral Meeting\nInternal Meeting\nOthers",
    "reqd": 1
-  },
-  {
-   "depends_on": "eval:doc.status==\"Active Engagement\"",
-   "fieldname": "priority",
-   "fieldtype": "Select",
-   "label": "Priority",
-   "options": "\nHigh\nMedium\nLow"
   },
   {
    "fetch_from": "fund.fund_house",
    "fieldname": "fund_house",
    "fieldtype": "Data",
    "label": "Fund House"
-  },
-  {
-   "fetch_from": "fund.contact_details",
-   "fieldname": "contact_number",
-   "fieldtype": "Phone",
-   "label": "Contact Number"
   },
   {
    "fieldname": "minutes_url",
@@ -132,7 +110,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-17 13:31:17.269307",
+ "modified": "2026-06-17 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Pipeline",

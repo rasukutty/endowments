@@ -62,6 +62,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         background: #fff; outline: none; min-width: 140px; font-family: var(--pl-sans);
     }
     .pl-fg input:focus, .pl-fg select:focus { border-color: var(--pl-accent); }
+    .pl-fg select:disabled { background: var(--pl-bg,#f8fafc); color: #aaa; cursor: not-allowed; border-style: dashed; }
     .pl-filter-btns { display: flex; gap: 8px; align-self: flex-end; }
 
     /* ── BULK BAR ── */
@@ -113,6 +114,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         display: grid; grid-template-columns: 240px 1fr 1fr; gap: 16px;
         margin-bottom: 20px; align-items: start;
     }
+    .pl-charts-row-2col { grid-template-columns: 1fr 1fr !important; }
     @media (max-width: 1000px) { .pl-charts-row { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 640px)  { .pl-charts-row { grid-template-columns: 1fr; } }
     .pl-chart-card {
@@ -165,7 +167,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     table.pl-table tbody tr.pl-data-row.row-selected { background: #eff6ff; }
     table.pl-table td { padding: 10px 12px; vertical-align: middle; color: var(--pl-text); word-break: break-word; }
     .td-fund     { font-weight: 600; min-width: 180px; white-space: normal; }
-    .td-updates  { width: 22%; font-size: 12px; color: var(--pl-muted); white-space: normal; }
+    .td-updates  { width: 30%; min-width: 320px; font-size: 12px; color: var(--pl-muted); white-space: normal; }
     .td-action-col { width: 13%; font-size: 12px; color: var(--pl-muted); white-space: normal; }
     .td-keyperson { width: 12%; font-size: 12px; white-space: normal; }
     .td-serial   { color: var(--pl-muted); font-size: 12px; width: 32px; white-space: nowrap; }
@@ -269,7 +271,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     /* ── GROUPED UPDATES CELL ── */
     .pl-upd-cell { font-size: 12px; line-height: 1.5; }
     .pl-upd-line { padding: 2px 0; color: var(--pl-muted); }
-    .pl-upd-mo   { display: inline-block; font-weight: 700; color: var(--pl-blue); margin-right: 6px; font-size: 11px; min-width: 52px; }
+    .pl-upd-mo   { display: inline-block; font-weight: 700; color: var(--pl-blue); margin-right: 8px; font-size: 11px; min-width: 90px; white-space: nowrap; }
     .pl-upd-count { font-size: 11px; font-weight: 400; color: var(--pl-muted); margin-left: 4px; }
     .pl-upd-noprogress { color: var(--pl-red) !important; font-style: italic; opacity: .85; }
     .pl-upd-noprogress .pl-upd-mo { color: var(--pl-muted) !important; font-style: normal; }
@@ -327,18 +329,19 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     let sortCol = 'month';
     let sortAsc = false;
     let kpiFilter = null;
+    let kpiSpecialFilter = null; // 'highPriority' | 'overdue' | 'dueWeek' | 'meetings'
     let curPage = 1;
-    let PAGE_SIZE = 25;
+    let PAGE_SIZE = 50;
     const STALE_DAYS = 60;
 
     let selectedNames = new Set();
-    let donutChart = null, fundTypeChart = null, trendChart = null;
+    let donutChart = null, followupTimelineChart = null;
 
     // ═══════════════════════════════════════════════════════════════
     // PAGE SCAFFOLD
     // ═══════════════════════════════════════════════════════════════
     const appPage = frappe.ui.make_app_page({
-        parent: wrapper, title: 'Pipeline Dashboard', single_column: true,
+        parent: wrapper, title: 'Engagement Dashboard', single_column: true,
     });
 
     appPage.main.html(`
@@ -346,7 +349,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
     <!-- TOP BAR -->
     <div class="pl-topbar">
-        <div class="pl-topbar-title">AIF Pipeline <span id="pl-record-count"></span></div>
+        <div class="pl-topbar-title"><span id="pl-record-count"></span></div>
         <div class="pl-actions">
             <button class="pl-btn pl-btn-outline" id="pl-btn-export">⬇ Export CSV</button>
             <button class="pl-btn pl-btn-ghost"   id="pl-btn-print">🖨 Print</button>
@@ -357,20 +360,6 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
     <!-- FILTERS -->
     <div class="pl-filters">
-        <div class="pl-fg">
-            <label>Fund</label>
-            <select id="f-fund"><option value="">All Funds</option></select>
-        </div>
-        <div class="pl-fg">
-            <label>Status</label>
-            <select id="f-status">
-                <option value="">All</option>
-                <option>Active Engagement</option>
-                <option>Dormant Engagement</option>
-                <option>Invested</option>
-                <option>Regret</option>
-            </select>
-        </div>
         <div class="pl-fg">
             <label>Nature</label>
             <select id="f-nature">
@@ -383,6 +372,16 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                 <option>Internal Meetings</option>
                 <option>Others</option>
             </select>
+        </div>
+        <div class="pl-fg">
+            <label>Status</label>
+            <select id="f-status" disabled>
+                <option value="">All</option>
+            </select>
+        </div>
+        <div class="pl-fg">
+            <label>Fund</label>
+            <select id="f-fund"><option value="">All Funds</option></select>
         </div>
         <div class="pl-fg">
             <label>Details</label>
@@ -432,18 +431,14 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     <div class="pl-kpi-row" id="pl-kpis"></div>
 
     <!-- CHARTS -->
-    <div class="pl-charts-row">
+    <div class="pl-charts-row pl-charts-row-2col">
         <div class="pl-chart-card">
             <h4>Status Breakdown</h4>
             <div class="chart-wrap"><canvas id="pl-donut"></canvas></div>
         </div>
         <div class="pl-chart-card">
-            <h4>Top Funds by Updates</h4>
-            <div class="chart-wrap"><canvas id="pl-topfunds"></canvas></div>
-        </div>
-        <div class="pl-chart-card">
-            <h4>Funds by Start Month</h4>
-            <div class="chart-wrap"><canvas id="pl-trend"></canvas></div>
+            <h4>Follow-up Timeline (Next 8 Weeks)</h4>
+            <div class="chart-wrap"><canvas id="pl-followup-timeline"></canvas></div>
         </div>
     </div>
 
@@ -468,13 +463,9 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                         <th data-col="fund">Fund Name</th>
                         <th data-col="fund_house">Fund House</th>
                         <th data-col="month">Month</th>
-                        <th data-col="details">Details</th>
-                        <th data-col="key_person">Key Person</th>
-                        <th data-col="updates">Updates</th>
-                        <th data-col="action">Next Action</th>
+                        <th data-col="updates">Details / Notes</th>
                         <th data-col="nature_of_the_engagement">Nature of Engagement</th>
                         <th data-col="status">Status</th>
-                        <th data-col="priority">Priority</th>
                         <th data-col="last_activity" title="Parsed from Updates text">Last Activity</th>
                         <th class="no-sort" style="width:36px"></th>
                     </tr>
@@ -490,8 +481,8 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                     <select class="pl-page-size" id="pl-page-size">
                         <option value="5">5</option>
                         <option value="10">10</option>
-                        <option value="25" selected>25</option>
-                        <option value="50">50</option>
+                        <option value="25">25</option>
+                        <option value="50" selected>50</option>
                         <option value="100">100</option>
                     </select>
                 </div>
@@ -518,6 +509,13 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         const day = p[2] ? parseInt(p[2], 10) : null;
         return day ? `${day} ${mon} ${yr}` : `${mon} ${yr}`;
     }
+    function fmtMonth(d) {
+        if (!d) return '—';
+        const p = d.split('-');
+        if (p.length < 2) return d;
+        const mon = MONTH_NAMES[parseInt(p[1], 10) - 1];
+        return `${mon} ${p[0]}`;
+    }
 
     function badge(status) {
         const cls = {
@@ -529,11 +527,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         return `<span class="pl-badge ${cls}">${status || '—'}</span>`;
     }
 
-    function priorityBadge(priority) {
-        if (!priority) return '—';
-        const cls = { High: 'badge-priority-high', Medium: 'badge-priority-medium', Low: 'badge-priority-low' }[priority] || 'badge-default';
-        return `<span class="pl-badge ${cls}">${priority}</span>`;
-    }
+
 
     function natureBadge(nature) {
         if (!nature) return '—';
@@ -677,30 +671,68 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     // ── Build the read-only HTML for one expand entry (all fields) ──
     function gueViewHTML(r) {
         const mo = fmtDate(r.month);
-        const detailsField = r.details ? `<div class="pl-gue-field"><span class="pl-gue-fl">Details</span><span class="pl-gue-fv">${esc(r.details)}</span></div>` : '';
-        const keyPersonField = r.key_person ? `<div class="pl-gue-field"><span class="pl-gue-fl">Key Person</span><span class="pl-gue-fv">${esc(r.key_person)}</span></div>` : '';
-        const natureField = r.nature_of_the_engagement ? `<div class="pl-gue-field"><span class="pl-gue-fl">Nature</span><span class="pl-gue-fv">${esc(r.nature_of_the_engagement)}</span></div>` : '';
+
+        const field = (label, val) => val
+            ? `<div class="pl-gue-field"><span class="pl-gue-fl">${label}</span><span class="pl-gue-fv">${esc(val)}</span></div>`
+            : '';
+
+        // Key persons mini-table
+        const kpRows = (r.key_persons_list || []);
+        const keyPersonsHTML = kpRows.length ? `
+        <div class="pl-gue-sec-label">Key Persons</div>
+        <div style="margin-bottom:10px;overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                <thead>
+                    <tr style="background:var(--subtle-fg,#f4f5f6);">
+                        <th style="padding:5px 8px;text-align:left;color:#555;font-weight:600;">Name</th>
+                        <th style="padding:5px 8px;text-align:left;color:#555;font-weight:600;">Contact</th>
+                        <th style="padding:5px 8px;text-align:left;color:#555;font-weight:600;">Email</th>
+                        <th style="padding:5px 8px;text-align:left;color:#555;font-weight:600;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${kpRows.map(p => {
+                        const inactive = p.status === 'Inactive';
+                        const st = inactive ? 'opacity:0.5;text-decoration:line-through;' : '';
+                        const badge = inactive
+                            ? `<span style="background:#f0f0f0;color:#888;border-radius:3px;padding:1px 5px;font-size:11px;">Inactive</span>`
+                            : `<span style="background:#e6f4ea;color:#1a7340;border-radius:3px;padding:1px 5px;font-size:11px;">Active</span>`;
+                        return `<tr style="${st}">
+                            <td style="padding:5px 8px;">${esc(p.key_person || '')}</td>
+                            <td style="padding:5px 8px;">${esc(p.contact || '')}</td>
+                            <td style="padding:5px 8px;">${esc(p.email || '')}</td>
+                            <td style="padding:5px 8px;">${badge}</td>
+                        </tr>`;
+                    }).join('')}
+                </tbody>
+            </table>
+        </div>` : '';
+
+        const metaFields = [
+            field('Date', mo),
+            field('Fund', r.fund),
+            field('Fund House', r.fund_house),
+            field('Details', r.details),
+            field('Nature of Engagement', r.nature_of_the_engagement),
+            field('Status', r.status),
+            field('Fund Members Present', r.fund_members_present_in_the_meeting),
+            r.endowment_team ? field('Endowment Team Present', r.endowment_team) : '',
+            r.minutes_url ? `<div class="pl-gue-field"><span class="pl-gue-fl">Minutes URL</span><span class="pl-gue-fv"><a href="${esc(r.minutes_url)}" target="_blank">${esc(r.minutes_url)}</a></span></div>` : '',
+            field('Follow-up?', r.is_there_any_followup),
+            r.is_there_any_followup === 'Yes' ? field('Follow-up Date', fmtDate(r.if_yes)) : '',
+        ].filter(Boolean).join('');
+
         return `
-        <div class="pl-gue-header">
-            <span class="pl-gue-month">${mo}</span>
-            ${badge(r.status)}
-            ${r.nature_of_the_engagement ? `<span class="pl-badge badge-default" style="font-size:10px">${esc(r.nature_of_the_engagement)}</span>` : ''}
-        </div>
-        ${(detailsField || keyPersonField || natureField) ? `<div class="pl-gue-fields">${detailsField}${keyPersonField}${natureField}</div>` : ''}
-        <div class="pl-gue-sec-label">Updates</div>
+        <div class="pl-gue-fields">${metaFields}</div>
+        ${keyPersonsHTML}
+        <div class="pl-gue-sec-label">Brief Notes</div>
         <div class="pl-gue-body">${r.updates || '—'}</div>`;
     }
 
     // ── Common group-level action section (one per fund group) ────
     function groupActionHTML(latestRec) {
         const fu = followupHTML(latestRec);
-        return `
-        <div class="pl-gact-view">
-            <span class="pl-gue-act-label">Next Action</span>
-            <span class="pl-gue-act-text" id="pl-gact-text-${esc(latestRec.name)}">${esc(latestRec.action || '—')}</span>
-            <button class="pl-action-edit-btn" data-name="${esc(latestRec.name)}">✏ Edit Action</button>
-        </div>
-        ${fu ? `<div class="pl-gact-followup">${fu}</div>` : ''}`;
+        return fu ? `<div class="pl-gact-followup">${fu}</div>` : '';
     }
 
     // ── Group individual rows by fund name ────────────────────────
@@ -722,14 +754,12 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                 names: g.records.map(r => r.name),
                 fund_house: latest.fund_house,
                 details: latest.details,
-                key_person: latest.key_person,
                 endowment_team: latest.endowment_team,
                 status: latest.status,
                 action: latest.action,
                 is_there_any_followup: latest.is_there_any_followup,
                 if_yes: latest.if_yes,
                 nature_of_the_engagement: latest.nature_of_the_engagement,
-                priority: latest.priority,
                 _activity: latest._activity,
                 last_activity: latest.last_activity,
                 month: first.month,   // earliest record = start month
@@ -744,13 +774,13 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         document.getElementById('pl-kpis').innerHTML =
             '<div style="color:var(--pl-muted);padding:10px 0">Loading…</div>';
         document.getElementById('pl-tbody').innerHTML =
-            `<tr><td colspan="15" class="pl-table-empty">Loading…</td></tr>`;
+            `<tr><td colspan="10" class="pl-table-empty">Loading…</td></tr>`;
 
         frappe.call({
             method: 'frappe.client.get_list',
             args: {
                 doctype: 'Pipeline',
-                fields: ['name', 'fund', 'fund_house', 'month', 'details', 'key_person', 'updates', 'action', 'status', 'is_there_any_followup', 'if_yes', 'nature_of_the_engagement', 'priority'],
+                fields: ['name', 'fund', 'fund_house', 'month', 'details', 'updates', 'status', 'is_there_any_followup', 'if_yes', 'nature_of_the_engagement', 'fund_members_present_in_the_meeting', 'minutes_url'],
                 limit_page_length: 0,
                 order_by: 'name asc',
             },
@@ -758,7 +788,10 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                 const raw = (r.message || []).map(row => ({ ...row, name: String(row.name) }));
                 allRows = enrichRows(raw);
 
-                // Fetch endowment team members (Table MultiSelect child table)
+                // Build a set of pipeline record names for client-side filtering of shared child doctypes
+                const pipelineNames = new Set(allRows.map(r => r.name));
+
+                // Step 1: fetch endowment team
                 frappe.call({
                     method: 'frappe.client.get_list',
                     args: {
@@ -776,24 +809,45 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                             ...row,
                             endowment_team: (teamMap[row.name] || []).join(', '),
                         }));
-                        groupedAll = groupByFund(allRows);
-                        populateYearFilter();
-                        populateFundFilter();
-                        populateDetailsFilter();
-                        applyFilters();
+
+                        // Step 2: fetch key persons — filter client-side by whether parent is a Pipeline record
+                        frappe.call({
+                            method: 'frappe.client.get_list',
+                            args: {
+                                doctype: 'Fund Pipeline Key Person',
+                                fields: ['parent', 'key_person', 'contact', 'email', 'status'],
+                                limit_page_length: 0,
+                            },
+                            callback: kr => {
+                                const keyPersonMap = {};
+                                (kr.message || []).forEach(row => {
+                                    if (!pipelineNames.has(row.parent)) return; // skip Fund Pipeline Master rows
+                                    if (!keyPersonMap[row.parent]) keyPersonMap[row.parent] = [];
+                                    keyPersonMap[row.parent].push(row);
+                                });
+                                allRows = allRows.map(row => ({
+                                    ...row,
+                                    key_persons_list: keyPersonMap[row.name] || [],
+                                }));
+                                finishLoad();
+                            },
+                            error: () => finishLoad(),
+                        });
                     },
-                    error: () => {
-                        groupedAll = groupByFund(allRows);
-                        populateYearFilter();
-                        populateFundFilter();
-                        populateDetailsFilter();
-                        applyFilters();
-                    }
+                    error: () => finishLoad(),
                 });
+
+                function finishLoad() {
+                    groupedAll = groupByFund(allRows);
+                    populateYearFilter();
+                    populateFundFilter();
+                    populateDetailsFilter();
+                    applyFilters();
+                }
             },
             error: () => {
                 document.getElementById('pl-tbody').innerHTML =
-                    `<tr><td colspan="15" class="pl-table-empty">Failed to load. Please refresh.</td></tr>`;
+                    `<tr><td colspan="10" class="pl-table-empty">Failed to load. Please refresh.</td></tr>`;
             }
         });
     }
@@ -851,16 +905,49 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         const effectiveStatus = statusQ || kpiFilter;
         if (effectiveStatus) groups = groups.filter(g => g.status === effectiveStatus);
         if (natureQ) groups = groups.filter(g => g.nature_of_the_engagement === natureQ);
-
         if (staleQ === 'stale') groups = groups.filter(g => isStale(g._activity));
         if (staleQ === 'fresh') groups = groups.filter(g => !isStale(g._activity));
 
+        if (kpiSpecialFilter) {
+            const todaySF = new Date(); todaySF.setHours(0, 0, 0, 0);
+            const curYMSF = new Date().toISOString().slice(0, 7);
+            if (kpiSpecialFilter === 'overdue') {
+                groups = groups.filter(g => g.is_there_any_followup === 'Yes' && g.if_yes && new Date(g.if_yes) < todaySF);
+            } else if (kpiSpecialFilter === 'dueWeek') {
+                groups = groups.filter(g => {
+                    if (g.is_there_any_followup !== 'Yes' || !g.if_yes) return false;
+                    const d = new Date(g.if_yes); d.setHours(0, 0, 0, 0);
+                    const diff = Math.round((d - todaySF) / 86400000);
+                    return diff >= 0 && diff <= 7;
+                });
+            } else if (kpiSpecialFilter === 'meetings') {
+                groups = groups.filter(g => g.records.some(r =>
+                    r.nature_of_the_engagement && r.nature_of_the_engagement !== 'Pipeline' &&
+                    r.month && r.month.slice(0, 7) === curYMSF
+                ));
+            }
+        }
+
         const search = (document.getElementById('pl-search').value || '').toLowerCase();
         if (search) {
-            groups = groups.filter(g =>
-                ['fund', 'details', 'key_person', 'action', 'status', 'nature_of_the_engagement'].some(k => (g[k] || '').toLowerCase().includes(search)) ||
-                g.records.some(r => (r.updates || '').toLowerCase().includes(search))
-            );
+            groups = groups.filter(g => {
+                // Search group-level fields
+                const groupFields = ['fund', 'fund_house', 'details', 'status', 'nature_of_the_engagement', 'endowment_team'];
+                if (groupFields.some(k => (g[k] || '').toLowerCase().includes(search))) return true;
+                // Search all individual record fields + key persons
+                return g.records.some(r => {
+                    const recordFields = ['fund', 'fund_house', 'details', 'status', 'nature_of_the_engagement',
+                        'updates', 'fund_members_present_in_the_meeting', 'endowment_team', 'minutes_url'];
+                    if (recordFields.some(k => (r[k] || '').toLowerCase().includes(search))) return true;
+                    // Search key persons (name, contact, email)
+                    if ((r.key_persons_list || []).some(p =>
+                        (p.key_person || '').toLowerCase().includes(search) ||
+                        (p.contact || '').toLowerCase().includes(search) ||
+                        (p.email || '').toLowerCase().includes(search)
+                    )) return true;
+                    return false;
+                });
+            });
         }
 
         groups.sort((a, b) => {
@@ -900,7 +987,17 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         const total = groupedAll.length;
         const invested = counts['Invested'] || 0;
         const convRate = total ? Math.round(invested / total * 100) : 0;
-        const staleAct = groupedAll.filter(g => g.status === 'Active Engagement' && isStale(g._activity)).length;
+        const staleAct   = groupedAll.filter(g => g.status === 'Active Engagement' && isStale(g._activity)).length;
+        const today      = new Date(); today.setHours(0, 0, 0, 0);
+        const overdueFu  = groupedAll.filter(g => g.is_there_any_followup === 'Yes' && g.if_yes && new Date(g.if_yes) < today).length;
+        const dueWeek    = groupedAll.filter(g => {
+            if (g.is_there_any_followup !== 'Yes' || !g.if_yes) return false;
+            const d = new Date(g.if_yes); d.setHours(0,0,0,0);
+            const diff = Math.round((d - today) / 86400000);
+            return diff >= 0 && diff <= 7;
+        }).length;
+        const curYM      = new Date().toISOString().slice(0, 7);
+        const meetingsMo = allRows.filter(r => r.nature_of_the_engagement && r.nature_of_the_engagement !== 'Pipeline' && r.month && r.month.slice(0,7) === curYM).length;
 
         const DEFS = [
             {
@@ -931,12 +1028,26 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                 key: 'stale', label: 'Stale Active', color: 'kpi-orange', valColor: 'kv-orange',
                 value: staleAct, sub: `no update in ${STALE_DAYS}+ days`, staleFilter: true
             },
+            {
+                key: null, label: 'Overdue Follow-ups', color: 'kpi-red', valColor: 'kv-red',
+                value: overdueFu, sub: 'past due date', specialFilter: 'overdue'
+            },
+            {
+                key: null, label: 'Due This Week', color: 'kpi-amber', valColor: 'kv-amber',
+                value: dueWeek, sub: 'follow-up in 7 days', specialFilter: 'dueWeek'
+            },
+            {
+                key: null, label: 'Meetings This Month', color: 'kpi-teal', valColor: 'kv-teal',
+                value: meetingsMo, sub: 'non-pipeline meetings', specialFilter: 'meetings'
+            },
         ];
 
         const grid = document.getElementById('pl-kpis');
         grid.innerHTML = '';
         DEFS.forEach(def => {
-            const isActive = !def.noFilter && !def.staleFilter && kpiFilter === def.key;
+            const isStatusActive = !def.noFilter && !def.staleFilter && !def.specialFilter && kpiFilter === def.key;
+            const isSpecialActive = def.specialFilter && kpiSpecialFilter === def.specialFilter;
+            const isActive = isStatusActive || isSpecialActive;
             const div = document.createElement('div');
             div.className = `pl-kpi ${def.color}${isActive ? ' kpi-active' : ''}`;
             div.innerHTML = `
@@ -947,11 +1058,17 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                 div.style.cursor = 'pointer';
                 div.addEventListener('click', () => {
                     if (def.staleFilter) {
+                        kpiSpecialFilter = null;
                         const sel = document.getElementById('f-stale');
                         sel.value = sel.value === 'stale' ? '' : 'stale';
                         applyFilters();
+                    } else if (def.specialFilter) {
+                        kpiSpecialFilter = isSpecialActive ? null : def.specialFilter;
+                        kpiFilter = null;
+                        applyFilters();
                     } else {
-                        kpiFilter = isActive ? null : def.key;
+                        kpiFilter = isStatusActive ? null : def.key;
+                        kpiSpecialFilter = null;
                         applyFilters();
                     }
                 });
@@ -965,8 +1082,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     // ─── CHARTS ───────────────────────────────────────────────────
     function renderCharts() {
         renderDonut();
-        renderTopFunds();
-        renderTrend();
+        renderFollowupTimeline();
     }
 
     function renderDonut() {
@@ -994,73 +1110,31 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         });
     }
 
-    function renderTopFunds() {
-        if (fundTypeChart) { fundTypeChart.destroy(); fundTypeChart = null; }
-        // Top funds by number of update entries (records), show top 8
-        const sorted = [...groupedAll]
-            .filter(g => g.records && g.records.length > 0)
-            .sort((a, b) => b.records.length - a.records.length)
-            .slice(0, 8);
-        if (!sorted.length) return;
-
-        const labels = sorted.map(g => (g.fund || '—').length > 28 ? (g.fund || '—').slice(0, 26) + '…' : (g.fund || '—'));
-        const data = sorted.map(g => g.records.length);
-        const STATUS_COLORS = { 'Active Engagement': '#15803d', Invested: '#0891b2', 'Dormant Engagement': '#b45309', Regret: '#b91c1c' };
-        const colors = sorted.map(g => STATUS_COLORS[g.status] || '#6b7280');
-
-        fundTypeChart = new Chart(document.getElementById('pl-topfunds'), {
-            type: 'bar',
-            data: {
-                labels,
-                datasets: [{ label: 'Updates', data, backgroundColor: colors, borderRadius: 4, maxBarThickness: 32 }],
-            },
-            options: {
-                indexAxis: 'y',
-                responsive: true, maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: { callbacks: { label: ctx => `${ctx.parsed.x} update${ctx.parsed.x !== 1 ? 's' : ''} · ${sorted[ctx.dataIndex].status}` } }
-                },
-                scales: {
-                    x: { beginAtZero: true, ticks: { stepSize: 1, precision: 0, font: { size: 11 } }, grid: { color: '#f1f5f9' } },
-                    y: { ticks: { font: { size: 11 } }, grid: { display: false } },
-                }
-            }
-        });
-    }
-
-    function renderTrend() {
-        if (trendChart) { trendChart.destroy(); trendChart = null; }
-        // Count funds by their START month (first record per fund)
-        const monthly = {};
+    function renderFollowupTimeline() {
+        if (followupTimelineChart) { followupTimelineChart.destroy(); followupTimelineChart = null; }
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const weeks = Array(8).fill(0);
+        const overdue = { label: 'Overdue', count: 0 };
         groupedAll.forEach(g => {
-            if (!g.month) return;
-            const ym = g.month.slice(0, 7);
-            if (!monthly[ym]) monthly[ym] = { 'Active Engagement': 0, Invested: 0, 'Dormant Engagement': 0, Regret: 0 };
-            if (g.status in monthly[ym]) monthly[ym][g.status]++;
+            if (g.is_there_any_followup !== 'Yes' || !g.if_yes) return;
+            const due = new Date(g.if_yes); due.setHours(0, 0, 0, 0);
+            const diff = Math.round((due - today) / 86400000);
+            if (diff < 0) { overdue.count++; return; }
+            if (diff <= 55) weeks[Math.floor(diff / 7)]++;
         });
-        const labels = Object.keys(monthly).sort();
-        if (!labels.length) return;
-
-        const fmtL = ym => { const [y, m] = ym.split('-'); return `${MONTH_NAMES[parseInt(m, 10) - 1]} '${y.slice(2)}`; };
-        const SC = { 'Active Engagement': '#15803d', Invested: '#0891b2', 'Dormant Engagement': '#b45309', Regret: '#b91c1c' };
-
-        trendChart = new Chart(document.getElementById('pl-trend'), {
+        const labels = ['Overdue', ...Array.from({ length: 8 }, (_, i) => `Wk ${i + 1}`)];
+        const data   = [overdue.count, ...weeks];
+        const colors = ['#b91c1c', ...Array(8).fill('#2563eb')];
+        if (!data.some(v => v)) return;
+        followupTimelineChart = new Chart(document.getElementById('pl-followup-timeline'), {
             type: 'bar',
-            data: {
-                labels: labels.map(fmtL),
-                datasets: Object.keys(SC).map(s => ({
-                    label: s, data: labels.map(ym => monthly[ym][s] || 0),
-                    backgroundColor: SC[s], borderRadius: 3, stack: 'stack',
-                    maxBarThickness: 40, barPercentage: 0.65, categoryPercentage: 0.65,
-                })),
-            },
+            data: { labels, datasets: [{ label: 'Follow-ups', data, backgroundColor: colors, borderRadius: 4, maxBarThickness: 36 }] },
             options: {
                 responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 8 } } },
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.parsed.y} follow-up${ctx.parsed.y !== 1 ? 's' : ''}` } } },
                 scales: {
-                    x: { stacked: true, offset: true, grid: { display: false }, ticks: { font: { size: 11 }, maxTicksLimit: 14 } },
-                    y: { stacked: true, beginAtZero: true, ticks: { font: { size: 11 }, stepSize: 1, precision: 0 }, grace: '10%' },
+                    x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                    y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0, font: { size: 11 } }, grid: { color: '#f1f5f9' } }
                 }
             }
         });
@@ -1073,7 +1147,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         const pageGroups = groupedFiltered.slice(start, start + PAGE_SIZE);
 
         if (!groupedFiltered.length) {
-            tbody.innerHTML = `<tr><td colspan="15" class="pl-table-empty">No records found. Try adjusting filters.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="10" class="pl-table-empty">No records found. Try adjusting filters.</td></tr>`;
             document.getElementById('pl-table-title').textContent = 'All Records — 0 shown';
             renderPager();
             return;
@@ -1090,9 +1164,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             // Updates cell: one line per record with month label
             let updLines = [...g.records].reverse().map(r => {
                 const mo = fmtDate(r.month);
-                const plain = stripHTML(r.updates);
-                const text = plain.slice(0, 120) + (plain.length > 120 ? '…' : '');
-                return `<div class="pl-upd-line"><span class="pl-upd-mo">${esc(mo)}</span>${esc(text) || '—'}</div>`;
+                return `<div class="pl-upd-line"><span class="pl-upd-mo">${esc(mo)}</span></div>`;
             }).join('');
 
             // Trailing "no further update" line — skip for Regret (no expectation of updates)
@@ -1123,14 +1195,10 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             <td class="td-serial">${gidx + 1}</td>
             <td class="td-fund">${fundLabel}</td>
             <td style="font-size:12px;color:var(--pl-muted)">${esc(g.fund_house || '—')}</td>
-            <td style="white-space:nowrap;color:var(--pl-muted);font-size:12px">${fmtDate(g.month)}</td>
-            <td style="font-size:12px">${esc(g.details || '—')}</td>
-            <td class="td-keyperson">${esc(g.key_person || '—')}</td>
-            <td class="td-updates pl-upd-cell">${updLines || '—'}</td>
-            <td class="td-action-col"><div class="pl-action-cell">${esc((g.action || '').slice(0, 100)) || '—'}${followupHTML(g)}</div></td>
+            <td style="white-space:nowrap;color:var(--pl-muted);font-size:12px">${fmtMonth(g.month)}</td>
+            <td class="td-updates pl-upd-cell">${g.details ? `<div style="font-size:11px;color:var(--pl-muted);margin-bottom:4px;font-weight:500">${esc(g.details)}</div>` : ''}${updLines || '—'}</td>
             <td style="font-size:12px">${natureBadge(g.nature_of_the_engagement)}</td>
-            <td>${badge(g.status)}</td>
-            <td>${priorityBadge(g.priority)}</td>
+            <td>${badge(g.status)}${followupHTML(g) ? `<div style="margin-top:4px">${followupHTML(g)}</div>` : ''}</td>
             <td>${lastActivityHTML(g._activity)}</td>
             <td style="color:var(--pl-muted);font-size:12px;text-align:center">▼</td>
         </tr>`;
@@ -1142,7 +1210,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
             const expandRow = `
         <tr class="pl-expand-row" id="pl-expand-g${gidx}">
-            <td class="pl-expand-cell" colspan="15">
+            <td class="pl-expand-cell" colspan="10">
                 <div class="pl-group-updates-list">
                     ${entriesHtml}
                     <div class="pl-group-action" id="pl-gact-${esc(latest.name)}">${groupActionHTML(latest)}</div>
@@ -1264,12 +1332,6 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                 const grp = groupedFiltered.find(g => g.names.includes(name));
                 if (grp && grp.names[grp.names.length - 1] === name) {
                     grp.action = newAction;
-                    // Patch the action cell in the main data row directly
-                    const mainRow = document.querySelector(`tr.pl-data-row[data-gidx="${grp._gidx}"]`);
-                    if (mainRow) {
-                        const cells = mainRow.querySelectorAll('td');
-                        cells[7].textContent = (newAction || '').slice(0, 100) + ((newAction || '').length > 100 ? '…' : '') || '—';
-                    }
                 }
                 frappe.show_alert({ message: 'Action updated', indicator: 'green' });
                 // Restore the action view without collapsing the expand panel
@@ -1352,7 +1414,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
     // ─── EXPORT CSV (grouped — one row per fund, same format as table) ───
     function exportCSV() {
-        const header = ['S.No', 'Fund Name', 'Fund House', 'Start Month', 'Details', 'Key Person', 'Endowment Team', 'Updates', 'Next Action', 'Nature of Engagement', 'Status', 'Priority', 'Last Activity'];
+        const header = ['S.No', 'Fund Name', 'Fund House', 'Start Month', 'Details', 'Brief Notes', 'Nature of Engagement', 'Status', 'Last Activity'];
 
         function q(v) {
             return '"' + String(v || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/"/g, '""') + '"';
@@ -1368,7 +1430,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             ...groupedFiltered.map((g, i) => {
                 // Combine all records' updates into one cell with month labels
                 let allUpd = g.records.map(r => {
-                    const mo = r._activity ? r._activity.label : fmtDate(r.month);
+                    const mo = r._activity ? r._activity.label : fmtMonth(r.month);
                     const plain = stripHTML(r.updates);
                     return mo ? `${mo}: ${plain}` : plain;
                 }).join('\n');
@@ -1389,15 +1451,11 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                     i + 1,
                     g.fund || '',
                     g.fund_house || '',
-                    fmtDate(g.month),
+                    fmtMonth(g.month),
                     g.details || '',
-                    g.key_person || '',
-                    g.endowment_team || '',
                     allUpd,
-                    g.action || '',
                     g.nature_of_the_engagement || '',
                     g.status || '',
-                    g.priority || '',
                     g._activity ? g._activity.label : '',
                 ].map(q).join(',');
             })
@@ -1417,20 +1475,15 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             <td>${i + 1}</td>
             <td><strong>${r.fund || ''}</strong></td>
             <td>${r.fund_house || ''}</td>
-            <td>${fmtDate(r.month)}</td>
-            <td>${r.details || ''}</td>
-            <td>${r.key_person || ''}</td>
-            <td>${r.endowment_team || ''}</td>
-            <td style="max-width:200px">${stripHTML(r.updates).slice(0, 300)}</td>
-            <td>${r.action || ''}</td>
+            <td>${fmtMonth(r.month)}</td>
+            <td>${r.details ? `<strong>${r.details}</strong><br>` : ''}${stripHTML(r.updates).slice(0, 300)}</td>
             <td>${r.nature_of_the_engagement || ''}</td>
             <td>${r.status || ''}</td>
-            <td>${r.priority || ''}</td>
             <td>${r._activity ? r._activity.label : '—'}</td>
         </tr>`).join('');
 
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-    <title>AIF Pipeline — ${frappe.datetime.now_date()}</title>
+    <title>Engagement Dashboard — ${frappe.datetime.now_date()}</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font: 12px/1.5 Arial, sans-serif; color: #111; padding: 20px; }
@@ -1440,15 +1493,15 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         th { background: #1a3a5c; color: #fff; padding: 7px 9px; text-align: left; white-space: nowrap; }
         td { padding: 6px 9px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
         tr:nth-child(even) td { background: #f8fafc; }
-        td:nth-child(7) { font-size: 11px; color: #444; word-break: break-word; }
+        td:nth-child(5) { font-size: 11px; color: #444; word-break: break-word; }
     </style></head><body>
-    <h2>AIF Pipeline Report</h2>
+    <h2>Engagement Dashboard Report</h2>
     <div class="sub">Generated: ${new Date().toLocaleString()} &nbsp;|&nbsp; ${filtered.length} records</div>
     <table>
         <thead><tr>
-            <th>#</th><th>Fund Name</th><th>Fund House</th><th>Month</th><th>Details</th>
-            <th>Key Person</th><th>Endowment Team</th><th>Updates</th>
-            <th>Next Action</th><th>Nature of Engagement</th><th>Status</th><th>Priority</th><th>Last Activity</th>
+            <th>#</th><th>Fund Name</th><th>Fund House</th><th>Month</th>
+            <th>Details / Notes</th>
+            <th>Nature of Engagement</th><th>Status</th><th>Last Activity</th>
         </tr></thead>
         <tbody>${rows}</tbody>
     </table>
@@ -1508,9 +1561,30 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     document.getElementById('pl-btn-apply').addEventListener('click', applyFilters);
     document.getElementById('pl-search').addEventListener('input', applyFilters);
 
+    function syncStatusToNature() {
+        const natureVal = document.getElementById('f-nature').value;
+        const statusSel = document.getElementById('f-status');
+        if (natureVal === 'Pipeline') {
+            statusSel.innerHTML = `
+                <option value="">All</option>
+                <option>Active Engagement</option>
+                <option>Dormant Engagement</option>
+                <option>Invested</option>
+                <option>Regret</option>`;
+            statusSel.disabled = false;
+        } else {
+            statusSel.innerHTML = '<option value="">All</option>';
+            statusSel.value = '';
+            statusSel.disabled = true;
+        }
+    }
+    document.getElementById('f-nature').addEventListener('change', syncStatusToNature);
+
     document.getElementById('pl-btn-reset').addEventListener('click', () => {
-        ['f-fund', 'f-status', 'f-details', 'f-from', 'f-to', 'f-year', 'f-stale'].forEach(id => document.getElementById(id).value = '');
+        ['f-fund', 'f-status', 'f-nature', 'f-details', 'f-from', 'f-to', 'f-year', 'f-stale'].forEach(id => document.getElementById(id).value = '');
+        syncStatusToNature();
         kpiFilter = null;
+        kpiSpecialFilter = null;
         applyFilters();
     });
 

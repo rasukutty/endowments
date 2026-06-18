@@ -493,7 +493,9 @@ def _do_fetch():
 	settings = frappe.get_single("Email Fetch Settings")
 
 	auth_method = settings.auth_method or "Password"
-	if auth_method == "OAuth2 - Microsoft 365":
+	if auth_method == "Microsoft Graph":
+		missing = not settings.email_id or not settings.oauth_client_id or not settings.oauth_tenant_id
+	elif auth_method == "OAuth2 - Microsoft 365":
 		missing = not settings.email_id or not settings.imap_host \
 			or not settings.oauth_client_id or not settings.oauth_tenant_id
 	else:
@@ -510,7 +512,10 @@ def _do_fetch():
 	frappe.db.commit()
 
 	try:
-		count = _fetch_and_save(settings)
+		if auth_method == "Microsoft Graph":
+			count = _fetch_emails_via_graph(settings)
+		else:
+			count = _fetch_and_save(settings)
 		frappe.db.set_value("Email Fetch Settings", None, {
 			"fetch_status": "Success",
 			"last_fetched_at": now_datetime(),
@@ -579,6 +584,349 @@ def _imap_xoauth2_login(mail, email_id, access_token):
 	if typ != "OK":
 		raise imaplib.IMAP4.error(dat[-1] if dat else b"XOAUTH2 authentication failed")
 
+
+# ─── microsoft graph ─────────────────────────────────────────────────────────
+
+@frappe.whitelist()
+def get_microsoft_graph_auth_url():
+	"""Return the Microsoft OAuth2 authorization URL and the redirect URI to register in Azure."""
+	settings = frappe.get_single("Email Fetch Settings")
+	client_id = settings.oauth_client_id
+	tenant_id = settings.oauth_tenant_id
+
+	if not client_id or not tenant_id:
+		frappe.throw("Please enter Client ID and Tenant ID first, then save the form.")
+
+	redirect_uri = _get_graph_redirect_uri()
+	state = frappe.generate_hash(length=32)
+	frappe.cache().set_value(f"ms_graph_state:{state}", True, expires_in_sec=600)
+
+	from urllib.parse import urlencode
+	params = urlencode({
+		"client_id": client_id,
+		"response_type": "code",
+		"redirect_uri": redirect_uri,
+		"scope": "https://graph.microsoft.com/Mail.ReadWrite offline_access",
+		"state": state,
+	})
+	auth_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/authorize?{params}"
+	return {"auth_url": auth_url, "redirect_uri": redirect_uri}
+
+
+@frappe.whitelist(allow_guest=True)
+def microsoft_oauth_callback():
+	"""Handle Microsoft OAuth2 callback — exchanges code for tokens and stores refresh token."""
+	code = frappe.form_dict.get("code")
+	state = frappe.form_dict.get("state")
+	error = frappe.form_dict.get("error")
+	error_desc = frappe.form_dict.get("error_description", "")
+
+	if error:
+		frappe.respond_as_web_page(
+			"Microsoft Sign In Failed",
+			f"Sign in failed: {error_desc or error}<br><br>Please close this tab and try again.",
+			indicator_color="red",
+			http_status_code=400,
+		)
+		return
+
+	if not code or not state:
+		frappe.respond_as_web_page(
+			"Microsoft Sign In Failed",
+			"Invalid callback — missing code or state. Please close this tab and try again.",
+			indicator_color="red",
+			http_status_code=400,
+		)
+		return
+
+	cache_key = f"ms_graph_state:{state}"
+	if not frappe.cache().get_value(cache_key):
+		frappe.respond_as_web_page(
+			"Microsoft Sign In Failed",
+			"Invalid state parameter. Please close this tab and try signing in again.",
+			indicator_color="red",
+			http_status_code=400,
+		)
+		return
+	frappe.cache().delete_value(cache_key)
+
+	settings = frappe.get_single("Email Fetch Settings")
+	client_id = settings.oauth_client_id
+	tenant_id = settings.oauth_tenant_id
+	try:
+		client_secret = settings.get_password("oauth_client_secret")
+	except Exception:
+		client_secret = None
+
+	redirect_uri = _get_graph_redirect_uri()
+
+	resp = requests.post(
+		f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token",
+		data={
+			"client_id": client_id,
+			"client_secret": client_secret,
+			"code": code,
+			"redirect_uri": redirect_uri,
+			"grant_type": "authorization_code",
+			"scope": "https://graph.microsoft.com/Mail.ReadWrite offline_access",
+		},
+		timeout=30,
+	)
+
+	if resp.status_code != 200:
+		msg = resp.json().get("error_description", resp.text)
+		frappe.respond_as_web_page(
+			"Microsoft Sign In Failed",
+			f"Token exchange failed: {msg}<br><br>Please close this tab and try again.",
+			indicator_color="red",
+			http_status_code=400,
+		)
+		return
+
+	data = resp.json()
+	refresh_token = data.get("refresh_token")
+	if not refresh_token:
+		frappe.respond_as_web_page(
+			"Microsoft Sign In Failed",
+			"No refresh token received. Ensure <code>offline_access</code> scope is enabled.<br><br>Please close this tab and try again.",
+			indicator_color="red",
+			http_status_code=400,
+		)
+		return
+
+	from frappe.utils.password import set_encrypted_password
+	set_encrypted_password("Email Fetch Settings", "Email Fetch Settings", refresh_token, "oauth_refresh_token")
+	frappe.db.set_value("Email Fetch Settings", "Email Fetch Settings", "ms_graph_connected", 1)
+	frappe.db.commit()
+
+	frappe.respond_as_web_page(
+		"Microsoft Sign In Successful",
+		"You have successfully signed in to Microsoft 365.<br><br>"
+		"<b>Please close this tab</b> and return to the Email Fetch Settings page to start fetching emails.",
+		indicator_color="green",
+	)
+
+
+def _get_graph_redirect_uri():
+	return frappe.utils.get_url("/api/method/endowments.utils.email_fetcher.microsoft_oauth_callback")
+
+
+def _get_graph_access_token(settings):
+	"""Refresh the Graph API access token using the stored refresh token."""
+	client_id = settings.oauth_client_id
+	tenant_id = settings.oauth_tenant_id
+	try:
+		client_secret = settings.get_password("oauth_client_secret")
+	except Exception:
+		client_secret = None
+	try:
+		refresh_token = settings.get_password("oauth_refresh_token")
+	except Exception:
+		refresh_token = None
+
+	if not refresh_token:
+		frappe.throw(
+			"Microsoft Graph: Not signed in. "
+			"Please click 'Sign in with Microsoft' in Email Fetch Settings."
+		)
+
+	resp = requests.post(
+		f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token",
+		data={
+			"client_id": client_id,
+			"client_secret": client_secret,
+			"refresh_token": refresh_token,
+			"grant_type": "refresh_token",
+			"scope": "https://graph.microsoft.com/Mail.ReadWrite offline_access",
+		},
+		timeout=30,
+	)
+
+	if resp.status_code != 200:
+		msg = resp.json().get("error_description", resp.text)
+		frappe.throw(f"Graph token refresh failed: {msg}")
+
+	data = resp.json()
+	new_refresh = data.get("refresh_token")
+	if new_refresh and new_refresh != refresh_token:
+		from frappe.utils.password import set_encrypted_password
+		set_encrypted_password("Email Fetch Settings", "Email Fetch Settings", new_refresh, "oauth_refresh_token")
+		frappe.db.commit()
+
+	return data["access_token"]
+
+
+def _graph_mark_as_read(message_id, headers):
+	try:
+		requests.patch(
+			f"https://graph.microsoft.com/v1.0/me/messages/{message_id}",
+			headers=headers,
+			json={"isRead": True},
+			timeout=15,
+		)
+	except Exception:
+		pass
+
+
+def _fetch_emails_via_graph(settings):
+	"""Fetch unread emails from the Microsoft Graph API and save as Email Log records."""
+	access_token = _get_graph_access_token(settings)
+	headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
+	email_id = settings.email_id
+	password_hints = settings.pdf_password_hints or ""
+
+	resp = requests.get(
+		"https://graph.microsoft.com/v1.0/me/messages",
+		headers=headers,
+		params={
+			"$filter": "isRead eq false",
+			"$select": "id,subject,from,toRecipients,ccRecipients,receivedDateTime,body,hasAttachments,internetMessageId",
+			"$top": 50,
+		},
+		timeout=60,
+	)
+	if resp.status_code != 200:
+		frappe.throw(f"Graph API error: {resp.json().get('error', {}).get('message', resp.text)}")
+
+	messages = resp.json().get("value", [])
+	if not messages:
+		return 0
+
+	saved = 0
+	for msg in messages:
+		try:
+			message_id = msg.get("internetMessageId", "").strip()
+			if message_id and frappe.db.exists("Email Log", {"message_id": message_id}):
+				_graph_mark_as_read(msg["id"], headers)
+				continue
+
+			subject = msg.get("subject") or "(No Subject)"
+			from_addr = msg.get("from", {}).get("emailAddress", {})
+			sender_email = from_addr.get("address", "")
+			sender_name = from_addr.get("name", "") or sender_email
+			to_raw = ", ".join(r["emailAddress"]["address"] for r in msg.get("toRecipients", []) if r.get("emailAddress"))
+			cc_raw = ", ".join(r["emailAddress"]["address"] for r in msg.get("ccRecipients", []) if r.get("emailAddress"))
+
+			received_at = None
+			received_str = msg.get("receivedDateTime", "")
+			if received_str:
+				try:
+					from dateutil import parser as _dp
+					received_at = _dp.parse(received_str).replace(tzinfo=None)
+				except Exception:
+					pass
+
+			body = msg.get("body", {}).get("content", "")
+
+			raw_attachments = []
+			if msg.get("hasAttachments"):
+				att_resp = requests.get(
+					f"https://graph.microsoft.com/v1.0/me/messages/{msg['id']}/attachments",
+					headers=headers,
+					params={"$select": "id,name,contentBytes,contentType,size,@odata.type"},
+					timeout=60,
+				)
+				for att in att_resp.json().get("value", []):
+					if "fileAttachment" not in att.get("@odata.type", ""):
+						continue
+					content_bytes = att.get("contentBytes")
+					if content_bytes:
+						raw_attachments.append((att.get("name", "attachment"), base64.b64decode(content_bytes)))
+
+			log = frappe.new_doc("Email Log")
+			log.subject          = subject
+			log.sender_email     = sender_email
+			log.sender_name      = sender_name
+			log.received_at      = received_at
+			log.email_body       = body
+			log.message_id       = message_id
+			log.monitored_email  = email_id
+			log.attachment_count = len(raw_attachments)
+			log.status           = "New"
+			log.notes = f"To: {to_raw}\nCC: {cc_raw}" if (to_raw or cc_raw) else ""
+			log.insert(ignore_permissions=True)
+
+			any_password_required = False
+			for filename, data in raw_attachments:
+				unlocked_data, unlock_status, unlock_note = _unlock_attachment(filename, data, password_hints)
+				if unlock_status == "Password Required":
+					any_password_required = True
+
+				saved_file = save_file(fname=filename, content=unlocked_data, dt="Email Log", dn=log.name, is_private=1)
+				ext = os.path.splitext(filename)[1].lstrip(".").lower()
+				size_kb = round(len(data) / 1024, 1)
+
+				thumbnail_url = None
+				if ext == "pdf":
+					render_data = unlocked_data if unlock_status != "Password Required" else data
+					thumb_bytes = _render_pdf_thumbnail(render_data)
+					if thumb_bytes:
+						thumb_file = save_file(
+							fname=os.path.splitext(filename)[0] + "_page1.png",
+							content=thumb_bytes, dt="Email Log", dn=log.name, is_private=0,
+						)
+						thumbnail_url = thumb_file.file_url
+
+				log.append("attachments", {
+					"original_filename": filename,
+					"file_extension": ext,
+					"file_size_kb": size_kb,
+					"file": saved_file.file_url,
+					"unlock_status": unlock_status,
+					"unlock_note": unlock_note,
+					"fund_document": None,
+					"pdf_thumbnail": thumbnail_url,
+				})
+
+			log.status = "Password Required" if any_password_required else "Processed"
+
+			if not raw_attachments:
+				body_pdf = _convert_body_to_pdf(body, subject)
+				if body_pdf:
+					pdf_name = _safe_filename(subject or "email_body") + ".pdf"
+					saved_pdf = save_file(fname=pdf_name, content=body_pdf, dt="Email Log", dn=log.name, is_private=1)
+					thumb_bytes = _render_pdf_thumbnail(body_pdf)
+					thumb_url = None
+					if thumb_bytes:
+						thumb_file = save_file(
+							fname=pdf_name.replace(".pdf", "_page1.png"),
+							content=thumb_bytes, dt="Email Log", dn=log.name, is_private=0,
+						)
+						thumb_url = thumb_file.file_url
+					log.attachment_count = 1
+					log.append("attachments", {
+						"original_filename": pdf_name,
+						"file_extension": "pdf",
+						"file_size_kb": round(len(body_pdf) / 1024, 1),
+						"file": saved_pdf.file_url,
+						"unlock_status": "Not Applicable",
+						"unlock_note": "Auto-generated from email body (no attachments)",
+						"fund_document": None,
+						"pdf_thumbnail": thumb_url,
+					})
+					log.status = "New"
+
+			log.save(ignore_permissions=True)
+			frappe.db.commit()
+
+			_graph_mark_as_read(msg["id"], headers)
+
+			try:
+				from endowments.utils.fund_document_linker import link_attachments_to_fund_documents
+				link_attachments_to_fund_documents(log.name)
+			except Exception:
+				frappe.log_error(frappe.get_traceback(), f"Email Linker: {log.name}")
+
+			saved += 1
+
+		except Exception:
+			frappe.log_error(frappe.get_traceback(), f"Graph Fetch: msg {msg.get('id', '?')}")
+			continue
+
+	return saved
+
+
+# ─── imap fetcher ─────────────────────────────────────────────────────────────
 
 def _fetch_and_save(settings):
 	host = settings.imap_host
