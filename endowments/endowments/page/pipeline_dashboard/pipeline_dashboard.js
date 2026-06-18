@@ -717,7 +717,9 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             field('Status', r.status),
             field('Fund Members Present', r.fund_members_present_in_the_meeting),
             r.endowment_team ? field('Endowment Team Present', r.endowment_team) : '',
-            r.minutes_url ? `<div class="pl-gue-field"><span class="pl-gue-fl">Minutes URL</span><span class="pl-gue-fv"><a href="${esc(r.minutes_url)}" target="_blank">${esc(r.minutes_url)}</a></span></div>` : '',
+            (r.meeting_docs && r.meeting_docs.length)
+                ? `<div class="pl-gue-field"><span class="pl-gue-fl">Meeting Documents</span><span class="pl-gue-fv">${r.meeting_docs.map(d => `<a href="/desk/fund-document/${encodeURIComponent(d)}" target="_blank" style="display:inline-block;margin-right:6px;margin-bottom:2px">${esc(d)}</a>`).join('')}</span></div>`
+                : '',
             field('Follow-up?', r.is_there_any_followup),
             r.is_there_any_followup === 'Yes' ? field('Follow-up Date', fmtDate(r.if_yes)) : '',
         ].filter(Boolean).join('');
@@ -780,7 +782,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             method: 'frappe.client.get_list',
             args: {
                 doctype: 'Pipeline',
-                fields: ['name', 'fund', 'fund_house', 'month', 'details', 'updates', 'status', 'is_there_any_followup', 'if_yes', 'nature_of_the_engagement', 'fund_members_present_in_the_meeting', 'minutes_url'],
+                fields: ['name', 'fund', 'fund_house', 'month', 'details', 'updates', 'status', 'is_there_any_followup', 'if_yes', 'nature_of_the_engagement', 'fund_members_present_in_the_meeting'],
                 limit_page_length: 0,
                 order_by: 'name asc',
             },
@@ -821,7 +823,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                             callback: kr => {
                                 const keyPersonMap = {};
                                 (kr.message || []).forEach(row => {
-                                    if (!pipelineNames.has(row.parent)) return; // skip Fund Pipeline Master rows
+                                    if (!pipelineNames.has(row.parent)) return;
                                     if (!keyPersonMap[row.parent]) keyPersonMap[row.parent] = [];
                                     keyPersonMap[row.parent].push(row);
                                 });
@@ -829,7 +831,29 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                                     ...row,
                                     key_persons_list: keyPersonMap[row.name] || [],
                                 }));
-                                finishLoad();
+
+                                // Step 3: fetch meeting documents
+                                frappe.call({
+                                    method: 'frappe.client.get_list',
+                                    args: {
+                                        doctype: 'Pipeline Meeting Document',
+                                        fields: ['parent', 'fund_document'],
+                                        limit_page_length: 0,
+                                    },
+                                    callback: dr => {
+                                        const docMap = {};
+                                        (dr.message || []).forEach(row => {
+                                            if (!docMap[row.parent]) docMap[row.parent] = [];
+                                            docMap[row.parent].push(row.fund_document);
+                                        });
+                                        allRows = allRows.map(row => ({
+                                            ...row,
+                                            meeting_docs: docMap[row.name] || [],
+                                        }));
+                                        finishLoad();
+                                    },
+                                    error: () => finishLoad(),
+                                });
                             },
                             error: () => finishLoad(),
                         });
@@ -937,7 +961,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                 // Search all individual record fields + key persons
                 return g.records.some(r => {
                     const recordFields = ['fund', 'fund_house', 'details', 'status', 'nature_of_the_engagement',
-                        'updates', 'fund_members_present_in_the_meeting', 'endowment_team', 'minutes_url'];
+                        'updates', 'fund_members_present_in_the_meeting', 'endowment_team'];
                     if (recordFields.some(k => (r[k] || '').toLowerCase().includes(search))) return true;
                     // Search key persons (name, contact, email)
                     if ((r.key_persons_list || []).some(p =>
@@ -945,6 +969,8 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                         (p.contact || '').toLowerCase().includes(search) ||
                         (p.email || '').toLowerCase().includes(search)
                     )) return true;
+                    // Search meeting document names
+                    if ((r.meeting_docs || []).some(d => d.toLowerCase().includes(search))) return true;
                     return false;
                 });
             });
