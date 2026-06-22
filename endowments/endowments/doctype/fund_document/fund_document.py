@@ -24,6 +24,10 @@ def has_file_permission(doc, ptype="read", user=None):
     if "System Manager" in roles:
         return True
 
+    # Public files are accessible to all logged-in users
+    if not doc.get("is_private"):
+        return True
+
     if "Fund Document" not in roles:
         return None  # fall through to Frappe's default check
 
