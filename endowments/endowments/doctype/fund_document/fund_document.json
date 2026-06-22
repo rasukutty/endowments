@@ -217,6 +217,7 @@
    "read": 1,
    "report": 1,
    "role": "Fund Document",
+   "select": 1,
    "share": 1
   }
  ],
