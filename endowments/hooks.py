@@ -120,10 +120,10 @@ app_license = "mit"
 # permission_query_conditions = {
 # 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
 # }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+
+has_permission = {
+    "File": "endowments.endowments.doctype.fund_document.fund_document.has_file_permission",
+}
 
 # DocType Class
 # ---------------
