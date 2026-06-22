@@ -7,21 +7,34 @@ class FundDocument(Document):
 
 def has_file_permission(doc, ptype="read", user=None):
     """
-    Allow users with the 'Fund Document' role to download any private file
-    that is referenced by a Fund Document record.
+    Control read access to private files linked to Fund Document records.
+    System Manager can read all files; Fund Document role users can read
+    any file whose URL is stored in a Fund Document record.
     """
     if not user:
         user = frappe.session.user
 
-    if "Fund Document" not in frappe.get_roles(user):
-        return None  # not our role — fall through to Frappe's default check
-
-    # File is directly attached to a Fund Document
-    if doc.get("attached_to_doctype") == "Fund Document":
+    # Only restrict read access; let Frappe handle create/write/delete normally
+    if ptype != "read":
         return True
 
-    # File URL is stored in the Fund Document.file field
-    if doc.get("file_url") and frappe.db.exists("Fund Document", {"file": doc.file_url}):
+    roles = frappe.get_roles(user)
+
+    # System Manager has unrestricted file access
+    if "System Manager" in roles:
+        return True
+
+    if "Fund Document" not in roles:
+        return None  # fall through to Frappe's default check
+
+    # File URL is stored in the Fund Document.file field (uploaded via custom page,
+    # so attached_to_doctype is not set — match on the file URL directly)
+    file_url = doc.get("file_url") or doc.get("file_name")
+    if file_url and frappe.db.exists("Fund Document", {"file": file_url}):
+        return True
+
+    # Also cover files attached via standard Frappe mechanism
+    if doc.get("attached_to_doctype") == "Fund Document":
         return True
 
     return None  # not a fund document file — fall through to Frappe's default check
