@@ -3272,7 +3272,11 @@ function exportRows(rows, filename, asExcel) {
     const headers = ['Status','Asset Class','Sub Asset Class','Fund Name','FY','Quarter','Month','Category','File Ref','Filename'];
     const lines   = [
         '﻿' + headers.join(','),   // BOM keeps Excel happy with UTF-8
-        ...rows.map(r => cols.map(c => `"${(r[c]||'').toString().replace(/"/g,'""')}"`).join(','))
+        ...rows.map(r => cols.map(c => {
+            let val = r[c] || '';
+            if (c === 'category') val = _catLabel(val) || val;
+            return `"${val.toString().replace(/"/g,'""')}"`;
+        }).join(','))
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a    = document.createElement('a');
