@@ -1802,6 +1802,7 @@ page.main.html(`
         <option value="Failed">Failed</option>
       </select>
       <button class="fdd-btn fdd-btn-primary" id="el-btn-fetch">⬇ Fetch Now</button>
+      <button class="fdd-btn fdd-btn-ghost" id="el-btn-fix-access" title="Repair File records so Fund Document role users can preview files">🔧 Fix File Access</button>
       <div class="fdd-el-last-fetch" id="el-last-fetch"></div>
     </div>
 
@@ -3271,7 +3272,11 @@ function exportRows(rows, filename, asExcel) {
     const headers = ['Status','Asset Class','Sub Asset Class','Fund Name','FY','Quarter','Month','Category','File Ref','Filename'];
     const lines   = [
         '﻿' + headers.join(','),   // BOM keeps Excel happy with UTF-8
-        ...rows.map(r => cols.map(c => `"${(r[c]||'').toString().replace(/"/g,'""')}"`).join(','))
+        ...rows.map(r => cols.map(c => {
+            let val = r[c] || '';
+            if (c === 'category') val = _catLabel(val) || val;
+            return `"${val.toString().replace(/"/g,'""')}"`;
+        }).join(','))
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a    = document.createElement('a');
@@ -4511,6 +4516,33 @@ document.getElementById('el-btn-fetch').addEventListener('click', () => {
             btn.disabled = false;
             btn.textContent = '⬇ Fetch Now';
             frappe.msgprint({ title: 'Connection Error', message: 'Could not connect to email server. Check Email Fetch Settings.', indicator: 'red' });
+        }
+    });
+});
+
+document.getElementById('el-btn-fix-access').addEventListener('click', () => {
+    const btn = document.getElementById('el-btn-fix-access');
+    btn.disabled = true;
+    btn.textContent = '⏳ Fixing…';
+    frappe.call({
+        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.fix_file_attachments',
+        callback(r) {
+            btn.disabled = false;
+            btn.textContent = '🔧 Fix File Access';
+            if (r.exc) {
+                frappe.msgprint({ title: 'Fix Failed', message: r.exc, indicator: 'red' });
+            } else {
+                const m = r.message || {};
+                frappe.show_alert({
+                    message: `Fixed ${m.fixed || 0} of ${m.total || 0} files (${m.not_found || 0} not found)`,
+                    indicator: 'green'
+                }, 6);
+            }
+        },
+        error() {
+            btn.disabled = false;
+            btn.textContent = '🔧 Fix File Access';
+            frappe.msgprint({ title: 'Error', message: 'Could not run fix.', indicator: 'red' });
         }
     });
 });

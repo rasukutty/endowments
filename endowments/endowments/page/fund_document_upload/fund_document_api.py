@@ -978,6 +978,58 @@ def link_files_to_documents():
 
 
 @frappe.whitelist()
+def fix_file_attachments():
+    """
+    Repair File records so that fund document files have attached_to_doctype = 'Fund Document'.
+    This is needed for Frappe's built-in permission check to grant access to Fund Document role users.
+    Matches File records by file_url first, then by file_name (handles S3 URL differences).
+    """
+    frappe.only_for(["System Manager"])
+    docs = frappe.get_all('Fund Document',
+        fields=['name', 'file', 'original_filename'],
+        filters={'file': ['!=', '']},
+        limit_page_length=0
+    )
+    fixed = 0
+    not_found = 0
+    for d in docs:
+        file_url = d.get('file') or ''
+        original_filename = d.get('original_filename') or ''
+        if not file_url:
+            continue
+
+        # Try exact file_url match
+        file_rec_name = frappe.db.get_value('File', {'file_url': file_url}, 'name')
+
+        # Fallback: match by original_filename (handles S3 where file_url format differs)
+        if not file_rec_name and original_filename:
+            file_rec_name = frappe.db.get_value('File', {'file_name': original_filename}, 'name')
+
+        # Fallback: match by URL basename
+        if not file_rec_name:
+            basename = file_url.rsplit('/', 1)[-1]
+            if basename:
+                file_rec_name = frappe.db.get_value('File', {'file_name': basename}, 'name')
+
+        if not file_rec_name:
+            not_found += 1
+            continue
+
+        current = frappe.db.get_value('File', file_rec_name,
+            ['attached_to_doctype', 'attached_to_name'], as_dict=True)
+        if (current.get('attached_to_doctype') != 'Fund Document' or
+                current.get('attached_to_name') != d['name']):
+            frappe.db.set_value('File', file_rec_name, {
+                'attached_to_doctype': 'Fund Document',
+                'attached_to_name': d['name']
+            })
+            fixed += 1
+
+    frappe.db.commit()
+    return {'fixed': fixed, 'not_found': not_found, 'total': len(docs)}
+
+
+@frappe.whitelist()
 def get_all_fund_documents():
     docs = frappe.get_all('Fund Document',
         fields=['name', 'current_fund_status', 'asset_head', 'sub_head', 'file_reference',
