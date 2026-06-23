@@ -978,6 +978,23 @@ def link_files_to_documents():
 
 
 @frappe.whitelist()
+def clear_all_fund_documents():
+    """Delete every Fund Document record and its linked File record. System Manager only."""
+    frappe.only_for(["System Manager"])
+
+    count = frappe.db.count('Fund Document')
+
+    # Direct SQL bulk deletes — avoids per-row lock timeouts from frappe.delete_doc
+    frappe.db.sql("DELETE FROM `tabFile` WHERE attached_to_doctype = 'Fund Document'")
+    frappe.db.sql("DELETE FROM `tabVersion` WHERE ref_doctype = 'Fund Document'")
+    frappe.db.sql("DELETE FROM `tabDocument Share` WHERE share_doctype = 'Fund Document'")
+    frappe.db.sql("DELETE FROM `tabFund Document`")
+
+    frappe.db.commit()
+    return {'deleted': count}
+
+
+@frappe.whitelist()
 def fix_file_attachments():
     """
     Repair File records so that fund document files have attached_to_doctype = 'Fund Document'.
