@@ -1,5 +1,6 @@
 {
  "actions": [],
+ "allow_import": 1,
  "allow_rename": 1,
  "autoname": "field:fund_name",
  "creation": "2026-06-17 12:28:49.846629",
@@ -44,7 +45,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-17 00:00:00.000000",
+ "modified": "2026-06-23 11:25:57.061210",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Fund Pipeline Master",
