@@ -982,18 +982,16 @@ def clear_all_fund_documents():
     """Delete every Fund Document record and its linked File record. System Manager only."""
     frappe.only_for(["System Manager"])
 
-    docs = frappe.get_all('Fund Document', fields=['name', 'file'], limit_page_length=0)
-    deleted = 0
-    for d in docs:
-        if d.get('file'):
-            file_rec = frappe.db.get_value('File', {'file_url': d['file']}, 'name')
-            if file_rec:
-                frappe.delete_doc('File', file_rec, ignore_permissions=True, force=True)
-        frappe.delete_doc('Fund Document', d['name'], ignore_permissions=True, force=True)
-        deleted += 1
+    count = frappe.db.count('Fund Document')
+
+    # Direct SQL bulk deletes — avoids per-row lock timeouts from frappe.delete_doc
+    frappe.db.sql("DELETE FROM `tabFile` WHERE attached_to_doctype = 'Fund Document'")
+    frappe.db.sql("DELETE FROM `tabVersion` WHERE ref_doctype = 'Fund Document'")
+    frappe.db.sql("DELETE FROM `tabDocument Share` WHERE share_doctype = 'Fund Document'")
+    frappe.db.sql("DELETE FROM `tabFund Document`")
 
     frappe.db.commit()
-    return {'deleted': deleted}
+    return {'deleted': count}
 
 
 @frappe.whitelist()
