@@ -1803,6 +1803,7 @@ page.main.html(`
       </select>
       <button class="fdd-btn fdd-btn-primary" id="el-btn-fetch">⬇ Fetch Now</button>
       <button class="fdd-btn fdd-btn-ghost" id="el-btn-fix-access" title="Repair File records so Fund Document role users can preview files">🔧 Fix File Access</button>
+      <button class="fdd-btn" id="el-btn-clear-all" style="background:#fff;color:#dc2626;border:1.5px solid #fecaca;" title="Delete all Fund Document records (System Manager only)">🗑 Clear All Documents</button>
       <div class="fdd-el-last-fetch" id="el-last-fetch"></div>
     </div>
 
@@ -4545,6 +4546,35 @@ document.getElementById('el-btn-fix-access').addEventListener('click', () => {
             frappe.msgprint({ title: 'Error', message: 'Could not run fix.', indicator: 'red' });
         }
     });
+});
+
+document.getElementById('el-btn-clear-all').addEventListener('click', () => {
+    frappe.confirm(
+        '<b>Delete ALL Fund Document records?</b><br><br>This will permanently remove every Fund Document and its linked file. This cannot be undone.',
+        () => {
+            const btn = document.getElementById('el-btn-clear-all');
+            btn.disabled = true;
+            btn.textContent = '⏳ Deleting…';
+            frappe.call({
+                method: 'endowments.endowments.page.fund_document_upload.fund_document_api.clear_all_fund_documents',
+                callback(r) {
+                    btn.disabled = false;
+                    btn.textContent = '🗑 Clear All Documents';
+                    if (r.exc) {
+                        frappe.msgprint({ title: 'Error', message: r.exc, indicator: 'red' });
+                    } else {
+                        frappe.show_alert({ message: `Deleted ${(r.message || {}).deleted || 0} documents`, indicator: 'green' }, 5);
+                        location.reload();
+                    }
+                },
+                error() {
+                    btn.disabled = false;
+                    btn.textContent = '🗑 Clear All Documents';
+                    frappe.msgprint({ title: 'Error', message: 'Could not delete documents.', indicator: 'red' });
+                }
+            });
+        }
+    );
 });
 
 // Search + filter change

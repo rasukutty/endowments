@@ -978,6 +978,25 @@ def link_files_to_documents():
 
 
 @frappe.whitelist()
+def clear_all_fund_documents():
+    """Delete every Fund Document record and its linked File record. System Manager only."""
+    frappe.only_for(["System Manager"])
+
+    docs = frappe.get_all('Fund Document', fields=['name', 'file'], limit_page_length=0)
+    deleted = 0
+    for d in docs:
+        if d.get('file'):
+            file_rec = frappe.db.get_value('File', {'file_url': d['file']}, 'name')
+            if file_rec:
+                frappe.delete_doc('File', file_rec, ignore_permissions=True, force=True)
+        frappe.delete_doc('Fund Document', d['name'], ignore_permissions=True, force=True)
+        deleted += 1
+
+    frappe.db.commit()
+    return {'deleted': deleted}
+
+
+@frappe.whitelist()
 def fix_file_attachments():
     """
     Repair File records so that fund document files have attached_to_doctype = 'Fund Document'.
