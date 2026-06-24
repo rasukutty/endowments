@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 1,
- "autoname": "field:sub_head",
+ "autoname": "format:{asset_head}-{sub_head}",
  "creation": "2026-06-04 11:04:54.949073",
  "doctype": "DocType",
  "engine": "InnoDB",
@@ -37,11 +37,11 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-24 10:42:39.554181",
+ "modified": "2026-06-24 11:06:48.767271",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Asset Head Sub Head",
- "naming_rule": "By fieldname",
+ "naming_rule": "Expression (old style)",
  "owner": "Administrator",
  "permissions": [
   {
