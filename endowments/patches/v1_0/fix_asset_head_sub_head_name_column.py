@@ -22,8 +22,8 @@ def execute():
 
     if col_type[0][0].lower() in ("int", "bigint", "integer"):
         frappe.db.sql("DELETE FROM `tabAsset Head Sub Head`")
-        frappe.db.sql(
+        frappe.db.commit()
+        frappe.db.sql_ddl(
             "ALTER TABLE `tabAsset Head Sub Head` MODIFY COLUMN `name` VARCHAR(140) NOT NULL"
         )
-        frappe.db.commit()
         print("[fix_asset_head_sub_head_name_column] Converted name column from integer to varchar.")
