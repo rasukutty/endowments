@@ -866,7 +866,6 @@ function parseAndValidate() {
                             if (!parsed.current_fund_status) reviewReasons.push('Missing status');
                             if (!parsed.asset_head_shortcode) reviewReasons.push('Missing asset head');
                             if (!parsed.sub_head_name)        reviewReasons.push('Missing sub head');
-                            if (!parsed.file_reference)       reviewReasons.push('Missing file reference');
                         }
 
                         parsed._reviewReasons = reviewReasons;
