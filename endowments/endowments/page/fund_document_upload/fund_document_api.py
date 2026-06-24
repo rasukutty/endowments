@@ -804,7 +804,7 @@ def bulk_update_documents(records):
             doc.category            = r.get('category', doc.category) or None
             doc.notes               = r.get('notes', doc.notes)
             if (doc.fund_name and doc.financial_year and doc.month and doc.category
-                    and doc.current_fund_status and doc.asset_head and doc.sub_head and doc.file_reference):
+                    and doc.current_fund_status and doc.asset_head and doc.sub_head):
                 doc.parseable = 1
             doc.save(ignore_permissions=True)
             updated += 1

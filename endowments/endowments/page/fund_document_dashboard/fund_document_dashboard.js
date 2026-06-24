@@ -1754,7 +1754,7 @@ page.main.html(`
         <div class="fdd-page-btns" id="rv-page-btns"></div>
       </div>
       <div class="fdd-review-footer">
-        <span id="review-footer-info" class="fdd-review-footer-info">Status, Asset Class, Sub Asset Class, Fund Name, FY, Month, Category and File Reference are all required before renaming.</span>
+        <span id="review-footer-info" class="fdd-review-footer-info">Status, Asset Class, Sub Asset Class, Fund Name, FY, Month and Category are all required before renaming.</span>
       </div>
     </div>
 
@@ -2702,7 +2702,7 @@ function _esc(s) {
 
 function rvStatus(d) {
     const ok = f => !!(f && String(f).trim());
-    const required = [d.current_fund_status, d.asset_head, d.sub_head, d.fund_name, d.financial_year, d.month, d.category, d.file_reference];
+    const required = [d.current_fund_status, d.asset_head, d.sub_head, d.fund_name, d.financial_year, d.month, d.category];
     if (required.every(ok)) return 'ready';
     if (required.some(ok))  return 'partial';
     return 'missing';
@@ -3050,7 +3050,7 @@ async function rvRenameRows(docs) {
         const live = rvRowData(d);
         Object.assign(d, live);
         const ok = d.current_fund_status?.trim() && d.asset_head?.trim() && d.sub_head?.trim()
-                && d.fund_name?.trim() && d.financial_year?.trim() && d.month && d.category && d.file_reference?.trim();
+                && d.fund_name?.trim() && d.financial_year?.trim() && d.month && d.category;
         if (ok) valid.push(d); else skipped.push(d);
     });
 
