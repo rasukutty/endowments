@@ -5,3 +5,4 @@
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
 endowments.patches.v1_0.migrate_asset_sub_head_ids_to_text
+endowments.patches.v1_0.fix_asset_head_sub_head_name_column
