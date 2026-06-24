@@ -23,8 +23,7 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Sub Head",
-   "options": "Sub Head",
-   "unique": 1
+   "options": "Sub Head"
   },
   {
    "fetch_from": "asset_head.shortcode",
