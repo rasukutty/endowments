@@ -80,16 +80,27 @@ def _get_body(msg):
 
 
 def _get_attachments(msg):
-	"""Return list of (filename, bytes) for all attachments in the email."""
+	"""Return list of (filename, bytes) for all attachments in the email.
+
+	Uses filename presence as the primary signal rather than Content-Disposition
+	value, because Outlook and some other clients send real file attachments with
+	Content-Disposition: inline (or omit the header entirely).  Body parts
+	(text/plain, text/html) are excluded unless explicitly marked as attachments.
+	"""
 	attachments = []
 	if msg.is_multipart():
 		for part in msg.walk():
-			disp = str(part.get("Content-Disposition") or "")
-			if "attachment" not in disp:
-				continue
 			filename = part.get_filename()
 			if not filename:
 				continue
+
+			ctype = part.get_content_type()
+			disp  = str(part.get("Content-Disposition") or "")
+
+			# Skip body parts that aren't explicitly marked as attachments
+			if ctype in ("text/plain", "text/html") and "attachment" not in disp:
+				continue
+
 			filename = _clean_filename(_decode_str(filename))
 			data = part.get_payload(decode=True)
 			if data:
@@ -141,7 +152,8 @@ def _try_unlock_pdf(data, password_hints=None):
 		except Exception:
 			continue
 
-	return data, "Password Required", "Could not unlock — password unknown. Enter password manually."
+	# Could not decrypt — save the original file as-is so the workflow continues
+	return data, "Not Applicable", "Could not remove password — file saved as original."
 
 
 def _try_unlock_excel(data, password_hints=None):
@@ -170,7 +182,8 @@ def _try_unlock_excel(data, password_hints=None):
 		except Exception:
 			continue
 
-	return data, "Password Required", "Could not unlock — password unknown. Enter password manually."
+	# Could not decrypt — save the original file as-is so the workflow continues
+	return data, "Not Applicable", "Could not remove password — file saved as original."
 
 
 def _build_password_list(hints_text):
@@ -590,6 +603,7 @@ def _imap_xoauth2_login(mail, email_id, access_token):
 @frappe.whitelist()
 def get_microsoft_graph_auth_url():
 	"""Return the Microsoft OAuth2 authorization URL and the redirect URI to register in Azure."""
+	import hashlib, base64
 	settings = frappe.get_single("Email Fetch Settings")
 	client_id = settings.oauth_client_id
 	tenant_id = settings.oauth_tenant_id
@@ -599,7 +613,14 @@ def get_microsoft_graph_auth_url():
 
 	redirect_uri = _get_graph_redirect_uri()
 	state = frappe.generate_hash(length=32)
-	frappe.cache().set_value(f"ms_graph_state:{state}", True, expires_in_sec=600)
+
+	# PKCE — required when the Azure app platform is "SPA"; harmless for "Web" apps
+	code_verifier = frappe.generate_hash(length=64)
+	code_challenge = base64.urlsafe_b64encode(
+		hashlib.sha256(code_verifier.encode()).digest()
+	).rstrip(b"=").decode()
+
+	frappe.cache().set_value(f"ms_graph_state:{state}", code_verifier, expires_in_sec=600)
 
 	from urllib.parse import urlencode
 	params = urlencode({
@@ -608,6 +629,8 @@ def get_microsoft_graph_auth_url():
 		"redirect_uri": redirect_uri,
 		"scope": "https://graph.microsoft.com/Mail.ReadWrite offline_access",
 		"state": state,
+		"code_challenge": code_challenge,
+		"code_challenge_method": "S256",
 	})
 	auth_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/authorize?{params}"
 	return {"auth_url": auth_url, "redirect_uri": redirect_uri}
@@ -640,7 +663,8 @@ def microsoft_oauth_callback():
 		return
 
 	cache_key = f"ms_graph_state:{state}"
-	if not frappe.cache().get_value(cache_key):
+	code_verifier = frappe.cache().get_value(cache_key)
+	if not code_verifier:
 		frappe.respond_as_web_page(
 			"Microsoft Sign In Failed",
 			"Invalid state parameter. Please close this tab and try signing in again.",
@@ -660,16 +684,21 @@ def microsoft_oauth_callback():
 
 	redirect_uri = _get_graph_redirect_uri()
 
+	token_data = {
+		"client_id": client_id,
+		"code": code,
+		"redirect_uri": redirect_uri,
+		"grant_type": "authorization_code",
+		"scope": "https://graph.microsoft.com/Mail.ReadWrite offline_access",
+		"code_verifier": code_verifier,
+	}
+	# client_secret is required for "Web" platform apps; omit for pure SPA/PKCE-only apps
+	if client_secret:
+		token_data["client_secret"] = client_secret
+
 	resp = requests.post(
 		f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token",
-		data={
-			"client_id": client_id,
-			"client_secret": client_secret,
-			"code": code,
-			"redirect_uri": redirect_uri,
-			"grant_type": "authorization_code",
-			"scope": "https://graph.microsoft.com/Mail.ReadWrite offline_access",
-		},
+		data=token_data,
 		timeout=30,
 	)
 
@@ -823,15 +852,38 @@ def _fetch_emails_via_graph(settings):
 				att_resp = requests.get(
 					f"https://graph.microsoft.com/v1.0/me/messages/{msg['id']}/attachments",
 					headers=headers,
-					params={"$select": "id,name,contentBytes,contentType,size,@odata.type"},
+					# No $select — returning all fields avoids Graph silently omitting
+					# contentBytes or returning the base attachment type instead of the
+					# derived fileAttachment type, both of which cause attachments to be
+					# silently dropped.
 					timeout=60,
 				)
-				for att in att_resp.json().get("value", []):
-					if "fileAttachment" not in att.get("@odata.type", ""):
-						continue
-					content_bytes = att.get("contentBytes")
-					if content_bytes:
-						raw_attachments.append((att.get("name", "attachment"), base64.b64decode(content_bytes)))
+				if att_resp.status_code != 200:
+					frappe.log_error(
+						f"Graph attachments API returned {att_resp.status_code}: {att_resp.text[:500]}",
+						f"Graph Fetch Attachments: {msg.get('id', '?')}",
+					)
+				else:
+					for att in att_resp.json().get("value", []):
+						odata_type = att.get("@odata.type", "")
+						# Skip known non-file types (calendar items, reference links).
+						# Accept fileAttachment, base attachment type, or missing type.
+						if "itemAttachment" in odata_type or "referenceAttachment" in odata_type:
+							continue
+						content_bytes = att.get("contentBytes")
+						if not content_bytes:
+							# contentBytes absent — fetch attachment content individually
+							att_id = att.get("id")
+							if att_id:
+								single = requests.get(
+									f"https://graph.microsoft.com/v1.0/me/messages/{msg['id']}/attachments/{att_id}",
+									headers=headers,
+									timeout=60,
+								)
+								if single.status_code == 200:
+									content_bytes = single.json().get("contentBytes")
+						if content_bytes:
+							raw_attachments.append((att.get("name", "attachment"), base64.b64decode(content_bytes)))
 
 			log = frappe.new_doc("Email Log")
 			log.subject          = subject
@@ -846,20 +898,41 @@ def _fetch_emails_via_graph(settings):
 			log.notes = f"To: {to_raw}\nCC: {cc_raw}" if (to_raw or cc_raw) else ""
 			log.insert(ignore_permissions=True)
 
-			any_password_required = False
 			for filename, data in raw_attachments:
 				unlocked_data, unlock_status, unlock_note = _unlock_attachment(filename, data, password_hints)
-				if unlock_status == "Password Required":
-					any_password_required = True
 
 				saved_file = save_file(fname=filename, content=unlocked_data, dt="Email Log", dn=log.name, is_private=1)
 				ext = os.path.splitext(filename)[1].lstrip(".").lower()
 				size_kb = round(len(data) / 1024, 1)
 
 				thumbnail_url = None
+				merged_pdf_url = None
+				cover_bytes = None
 				if ext == "pdf":
-					render_data = unlocked_data if unlock_status != "Password Required" else data
-					thumb_bytes = _render_pdf_thumbnail(render_data)
+					try:
+						cover_bytes = _create_cover_page_pdf(log, filename)
+						if cover_bytes:
+							merged_bytes = _merge_pdfs(cover_bytes, unlocked_data)
+							# If _merge_pdfs could not open the PDF (still encrypted),
+							# it returns the raw attachment bytes — fall back to cover only.
+							if merged_bytes == unlocked_data:
+								merged_bytes = cover_bytes
+							merged_fname = os.path.splitext(filename)[0] + "_with_email.pdf"
+							merged_file = save_file(
+								fname=merged_fname,
+								content=merged_bytes,
+								dt="Email Log",
+								dn=log.name,
+								is_private=1,
+							)
+							merged_pdf_url = merged_file.file_url
+					except Exception:
+						frappe.log_error(frappe.get_traceback(), f"Merged PDF generation failed: {filename}")
+
+					# Generate thumbnail from first page of attachment; fall back to cover page
+					thumb_bytes = _render_pdf_thumbnail(unlocked_data)
+					if not thumb_bytes and cover_bytes:
+						thumb_bytes = _render_pdf_thumbnail(cover_bytes)
 					if thumb_bytes:
 						thumb_file = save_file(
 							fname=os.path.splitext(filename)[0] + "_page1.png",
@@ -876,9 +949,10 @@ def _fetch_emails_via_graph(settings):
 					"unlock_note": unlock_note,
 					"fund_document": None,
 					"pdf_thumbnail": thumbnail_url,
+					"merged_pdf": merged_pdf_url,
 				})
 
-			log.status = "Password Required" if any_password_required else "Processed"
+			log.status = "Processed"
 
 			if not raw_attachments:
 				body_pdf = _convert_body_to_pdf(body, subject)
@@ -999,14 +1073,10 @@ def _fetch_and_save(settings):
 			log.notes = f"To: {to_raw}\nCC: {cc_raw}" if (to_raw or cc_raw) else ""
 			log.insert(ignore_permissions=True)
 
-			any_password_required = False
 			for filename, data in raw_attachments:
 				unlocked_data, unlock_status, unlock_note = _unlock_attachment(
 					filename, data, password_hints
 				)
-
-				if unlock_status == "Password Required":
-					any_password_required = True
 
 				saved_file = save_file(
 					fname=filename,
@@ -1019,11 +1089,33 @@ def _fetch_and_save(settings):
 				ext = os.path.splitext(filename)[1].lstrip(".").lower()
 				size_kb = round(len(data) / 1024, 1)
 
-				# Generate PDF thumbnail from the unlocked data
 				thumbnail_url = None
+				merged_pdf_url = None
 				if ext == "pdf":
-					render_data = unlocked_data if unlock_status != "Password Required" else data
-					thumb_bytes = _render_pdf_thumbnail(render_data)
+					try:
+						cover_bytes = _create_cover_page_pdf(log, filename)
+						if cover_bytes:
+							merged_bytes = _merge_pdfs(cover_bytes, unlocked_data)
+							# If _merge_pdfs could not open the PDF (still encrypted),
+							# it returns the raw attachment bytes — fall back to cover only.
+							if merged_bytes == unlocked_data:
+								merged_bytes = cover_bytes
+							merged_fname = os.path.splitext(filename)[0] + "_with_email.pdf"
+							merged_file = save_file(
+								fname=merged_fname,
+								content=merged_bytes,
+								dt="Email Log",
+								dn=log.name,
+								is_private=1,
+							)
+							merged_pdf_url = merged_file.file_url
+					except Exception:
+						frappe.log_error(frappe.get_traceback(), f"Merged PDF generation failed: {filename}")
+
+					# Generate thumbnail from first page of attachment; fall back to cover page
+					thumb_bytes = _render_pdf_thumbnail(unlocked_data)
+					if not thumb_bytes and cover_bytes:
+						thumb_bytes = _render_pdf_thumbnail(cover_bytes)
 					if thumb_bytes:
 						thumb_name = os.path.splitext(filename)[0] + "_page1.png"
 						thumb_file = save_file(
@@ -1031,7 +1123,7 @@ def _fetch_and_save(settings):
 							content=thumb_bytes,
 							dt="Email Log",
 							dn=log.name,
-							is_private=0  # public so browser can load in <img> tag
+							is_private=0
 						)
 						thumbnail_url = thumb_file.file_url
 
@@ -1044,9 +1136,10 @@ def _fetch_and_save(settings):
 					"unlock_note": unlock_note,
 					"fund_document": None,
 					"pdf_thumbnail": thumbnail_url,
+					"merged_pdf": merged_pdf_url,
 				})
 
-			log.status = "Password Required" if any_password_required else "Processed"
+			log.status = "Processed"
 
 			# If no attachments, convert email body to PDF and attach it
 			if not raw_attachments:

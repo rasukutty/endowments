@@ -160,11 +160,14 @@ def _link_single_attachment(row, email_log_name):
         and file_ref
     )
 
-    # Generate merged PDF (email cover page + original) for PDF attachments
+    # Use pre-generated merged PDF if available; otherwise generate it now
     merged_file_url = row.file or ""
     ext = parsed.get("file_extension", "").lower()
     if ext == "pdf" and row.file:
-        merged_file_url = _prepend_email_cover(email_log_name, row.file, filename)
+        if row.get("merged_pdf"):
+            merged_file_url = row.merged_pdf
+        else:
+            merged_file_url = _prepend_email_cover(email_log_name, row.file, filename)
 
     doc = frappe.new_doc("Fund Document")
     doc.current_fund_status = status_id
@@ -257,11 +260,9 @@ def _update_email_log_status(log):
     password_count  = sum(1 for r in log.attachments if r.unlock_status == "Password Required")
     duplicate_count = sum(1 for r in log.attachments if r.duplicate_of)
 
-    if duplicate_count > 0:
-        log.status = "Partially Processed"
-    elif password_count > 0 and unlinked_count == 0:
-        log.status = "Password Required"
-    elif unlinked_count > 0 or password_count > 0:
+    # Password-protected files are still saved and attached; they don't count as failures.
+    # The attachment-level unlock_status already surfaces the "Password Required" detail.
+    if unlinked_count > 0 or duplicate_count > 0 or password_count > 0:
         log.status = "Partially Processed"
     else:
         log.status = "Processed"
