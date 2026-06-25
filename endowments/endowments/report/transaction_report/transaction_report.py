@@ -149,12 +149,12 @@ def execute(filters=None):
         rows_filters["new_mis"] = ["in", new_mis_filter_list]
 
     columns = [
-        {"label": "Sub-cat", "fieldname": "sub_cat", "fieldtype": "Data", "width": 180, "tree": True},
+        {"label": "Sub asset class", "fieldname": "sub_cat", "fieldtype": "Data", "width": 180, "tree": True},
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
         {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
-        {"label": "New MIS", "fieldname": "new_mis", "fieldtype": "Data"},
-        {"label": "New MIS1", "fieldname": "new_mis1", "fieldtype": "Data"},
-        # {"label": "fifo", "fieldname": "fifo_securities", "fieldtype": "Float", "precision": 2},
+        {"label": "Asset class", "fieldname": "new_mis", "fieldtype": "Data"},
+        {"label": "Asset groups", "fieldname": "new_mis1", "fieldtype": "Data"},
+        # {"label": "FIFO Securities", "fieldname": "fifo_securities", "fieldtype": "Float", "precision": 3, "width": 160},
         # {"label": "Cost_investment", "fieldname": "value_at_cost", "fieldtype": "Float", "precision": 2},
         # {"label": "Unrealized profit", "fieldname": "unrealized_profit", "fieldtype": "Float", "precision": 2},
         # {"label": "Tax Liability", "fieldname": "tax_liability", "fieldtype": "Float", "precision": 2},
@@ -164,8 +164,8 @@ def execute(filters=None):
         {"label": "Pre-Tax Return% ", "fieldname": "pre_tax_return_pct", "fieldtype": "Percent", "width": 140},
         {"label": "xirr", "fieldname": "xirr", "fieldtype": "Float", "precision": 2, "width": 140},
         {"label": "Pre-Tax Return", "fieldname": "pre_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},
-        # {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
-        # {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},
+        {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
+        {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},
     #     {"label": "ISIN", "fieldname": "isin", "fieldtype": "Data"},
         {"label": "T Date", "fieldname": "transaction_date", "fieldtype": "Date"},
     #     # {"label": "Quantity", "fieldname": "quantity", "fieldtype": "Float", "precision": 2},
@@ -261,6 +261,117 @@ def execute(filters=None):
         fields="*",
         order_by="fund_name asc,isin asc, entity asc, transaction_date asc"
     )
+
+    # ==================================================================
+    # FIFO SECURITIES PRECOMPUTE  (Col S of the Transaction sheet)
+    #
+    # Excel formula:
+    #   =IF(AND(D3<>"AIF",D3<>"Private Equity",D3<>"Bank"),
+    #         IF(M3="Buy",
+    #            MIN(ROUND(SUMIFS($P:$P,$G:$G,G3,$N:$N,"<>Closing"),3)
+    #                -ROUND(SUMIF(G4:$G$19346,G3,S4:$S$19346),3), P3),
+    #            0),
+    #         IF(M3="Buy",
+    #            MIN(-(ROUND(SUMIFS($L:$L,$G:$G,G3,$M:$M,"Sell"),3))
+    #                -(ROUND(SUMIFS($L:$L,$G:$G,G3,$M:$M,"Buy"),3))
+    #                -(ROUND(SUMIFS($L:$L,$G:$G,G3,$M:$M,"Opening"),3))
+    #                -ROUND(SUMIF(G4:$G$19346,G3,S4:$S$19346),3)),
+    #            -SUMIFS($L:$L,$G:$G,G3,$M:$M,"<>"&"")))
+    #
+    # Column mapping (Excel -> Frappe), verified from the sheet:
+    #   D = sub_cat            (distinguishes AIF / Private Equity / Bank)
+    #   G = conc = (isin,entity)   -> grouping key
+    #   L = value_at_cost
+    #   M = transaction_type   (Buy / Sell / Opening)
+    #   N = month_close_type   ("Opening" on data rows, "Closing" on the
+    #                            synthetic closing row). The raw Transactions
+    #                            table only holds data rows (N="Opening"),
+    #                            so "<>Closing" passes every raw row.
+    #   P = quantity_with_sign (Excel sign: Buy=+qty, Sell=-qty)
+    #   S = FIFO Securities (the value computed here)
+    #
+    # SUMIF(G4:$G$19346, G3, S4:$S$19346) sums the S values of rows
+    # BELOW the current row (later transactions of the same conc).
+    # We therefore iterate each conc group from NEWEST to OLDEST so that
+    # those later-row S values are already known (running_s_below).
+    # ==================================================================
+    # AIF_PE_BANK_SUBCATS = {"AIF", "PRIVATE EQUITY", "BANK"}
+
+    # def _fifo_p_qty(r):
+    #     """Excel column-P signed quantity: Buy -> +qty, Sell -> -qty."""
+    #     ttype_local = (r.get("transaction_type") or "").strip().upper()
+    #     qty_local = flt(r.get("quantity") or 0)
+    #     if ttype_local == "BUY":
+    #         return qty_local
+    #     if ttype_local == "SELL":
+    #         return -qty_local
+    #     return 0.0
+
+    # # Group raw-row indices by conc = (isin, entity), preserving sort order
+    # fifo_group_indices = defaultdict(list)
+    # for _i, _r in enumerate(rows):
+    #     fifo_group_indices[(_r.isin, _r.entity)].append(_i)
+
+    # # Phase 1 -- per-conc aggregates used by every row in the group
+    # fifo_sum_p_excl_closing = defaultdict(float)                       # SUMIFS(P, N<>Closing)
+    # fifo_sum_l_by_type      = defaultdict(lambda: defaultdict(float))  # SUMIFS(L, M=type)
+    # fifo_sum_l_nonempty     = defaultdict(float)                       # SUMIFS(L, M<>"")
+
+    # for _r in rows:
+    #     conc = (_r.isin, _r.entity)
+    #     ttype_local = (_r.get("transaction_type") or "").strip().upper()
+    #     # N <> "Closing": raw rows are all data rows (N="Opening"),
+    #     # so include them all. If a month_close_type field exists and
+    #     # equals "Closing", that row is excluded.
+    #     n_close = (_r.get("month_close_type") or "").strip().upper()
+    #     if n_close != "CLOSING":
+    #         fifo_sum_p_excl_closing[conc] += _fifo_p_qty(_r)
+
+    #     lval = flt(_r.get("value_at_cost") or 0)
+    #     if ttype_local:
+    #         fifo_sum_l_by_type[conc][ttype_local] += lval
+    #         fifo_sum_l_nonempty[conc] += lval
+
+    # # Phase 2 -- walk each conc group NEWEST -> OLDEST, tracking the
+    # # running sum of S values "below" (later rows).
+    # fifo_securities_by_idx = {}
+
+    # for conc, idx_list in fifo_group_indices.items():
+    #     running_s_below = 0.0
+    #     for _i in reversed(idx_list):
+    #         _r = rows[_i]
+    #         ttype_local = (_r.get("transaction_type") or "").strip().upper()
+    #         sub_cat_local = (_r.get("sub_cat") or "").strip().upper()
+    #         is_aif_branch = sub_cat_local in AIF_PE_BANK_SUBCATS
+    #         p_qty = _fifo_p_qty(_r)
+
+    #         if not is_aif_branch:
+    #             # Non-AIF/PE/Bank branch -- FIFO on quantity (P)
+    #             if ttype_local == "BUY":
+    #                 a = (round(fifo_sum_p_excl_closing[conc], 3)
+    #                      - round(running_s_below, 3))
+    #                 s_value = min(a, p_qty)
+    #             else:
+    #                 s_value = 0.0
+    #         else:
+    #             # AIF / Private Equity / Bank branch -- FIFO on value (L)
+    #             sum_sell    = fifo_sum_l_by_type[conc].get("SELL", 0.0)
+    #             sum_buy     = fifo_sum_l_by_type[conc].get("BUY", 0.0)
+    #             sum_opening = fifo_sum_l_by_type[conc].get("OPENING", 0.0)
+    #             if ttype_local == "BUY":
+    #                 # Excel MIN() with a single argument -> just the expression
+    #                 s_value = (
+    #                     -round(sum_sell, 3)
+    #                     - round(sum_buy, 3)
+    #                     - round(sum_opening, 3)
+    #                     - round(running_s_below, 3)
+    #                 )
+    #             else:
+    #                 # Non-Buy rows: -SUMIFS(L, M<>"")
+    #                 s_value = -fifo_sum_l_nonempty[conc]
+
+    #         fifo_securities_by_idx[_i] = s_value
+    #         running_s_below += s_value
 
 
     # 1. Build cash flows using Excel-style signed value logic per (ISIN, Entity)
@@ -599,6 +710,8 @@ def execute(filters=None):
         else:
             first_txn_date_map[key] = min(first_txn_date_map[key], txn_date)
 
+    
+    
     # 5. Build report data rows
     grouped = defaultdict(list)   # sub_cat → closing rows
     data_rows_map = {}
@@ -710,6 +823,10 @@ def execute(filters=None):
             
             # avg_investment = flt(avg_investment, 1)
             key = (row.isin, row.entity)
+            # FIFO Securities for this transaction row — looked up from the
+            # precomputed Col S values (Excel formula port). Rounded to 3
+            # decimals like the Excel ROUND(...,3) calls.
+            # fifo_securities = round(flt(fifo_securities_by_idx.get(idx, 0.0)), 3)
             avg_investment_accumulator[key] += avg_investment
             avgi_investment_accumulator[isin] += avg_investment
             total_investment_key_accumulator[key] += total_investment
@@ -984,7 +1101,7 @@ def execute(filters=None):
                     "sub_cat": row.sub_cat,
                     "fund_name": row.fund_name,
                     "transaction_date": end_date,
-                    # "fifo_securities": round(fifo_securities_accumulator[key], 2),
+                    "fifo_securities": round(fifo_securities_accumulator[key], 3),
                     "quantity_with_sign": abs(quantity_with_sign_key_accumulator[key]),
                     "value_with_sign": round(value_with_sign, 2),
                     "closing_value": round(closing_value, 2), #round(closing_value_isin_map.get(row.isin, 0),2),
@@ -1034,7 +1151,7 @@ def execute(filters=None):
             "sub_cat": sub_cat,
             "fund_name": f"{sub_cat} TOTAL",
             "transaction_date": "",
-            # "fifo_securities": sum(r["fifo_securities"] for r in closing_rows),
+            "fifo_securities": round(sum(r.get("fifo_securities") or 0 for r in closing_rows), 3),
             "quantity_with_sign": sum(r["quantity_with_sign"] for r in closing_rows),
             "value_with_sign": sum(r["value_with_sign"] for r in closing_rows),
             "closing_value": sum(r["closing_value"] for r in closing_rows),
@@ -1051,7 +1168,7 @@ def execute(filters=None):
             "unrealized_profit": sum(r["unrealized_profit"] for r in closing_rows),
             "tax_liability": sum(r["tax_liability"] for r in closing_rows),
             "value_at_cost": sum(r["value_at_cost"] for r in closing_rows),
-            "transaction_type": "SUBTOTAL",
+            "transaction_type": "",
             "indent": 0,
             "is_group": 1,
             "collapsed": True
@@ -1119,7 +1236,7 @@ def execute(filters=None):
         "unit_cost": "",
         "total_cost": "",
         "transaction_type": "TOTAL",
-        # "fifo_securities": round(grand_total_fifo_securities, 2),
+        # "fifo_securities": round(grand_total_fifo_securities, 3),
         "quantity_with_sign": abs(grand_total_quanity_with_sign),
         "value_with_sign": round(grand_total_value_with_sign, 2),
         "closing_value": round(grand_total_closing_value, 2),

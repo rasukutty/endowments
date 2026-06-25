@@ -13,7 +13,10 @@ import frappe
 from frappe.utils import getdate, flt
 
 # Adjust this import path to match your app structure
-from endowments.endowments.report.transaction_report.transaction_report import execute
+from endowments.endowments.report.transaction_report.transaction_report import (
+    execute,
+    _normalize_multiselect,
+)
 
 
 # ----------------------------------------------------------------------
@@ -137,10 +140,15 @@ def _build_asset_class_panel(closing_rows, start_date=None, end_date=None):
         "value_with_sign": 0.0,
     })
 
+    # Track the raw new_mis1 values that fall into each normalized bucket,
+    # so the frontend can drill down using the actual stored values.
+    raw_new_mis1_by_bucket = defaultdict(set)
+
     for r in closing_rows:
         # Asset class lives in new_mis1 (NOT new_mis — that's a different
         # cut). Normalize spellings: "Equity", "Long term Debt", and
         # "Short term debt" become EQUITY / LONG TERM DEBT / SHORT TERM DEBT.
+        raw_mis = (r.get("new_mis1") or "").strip()
         mis = _norm(r.get("new_mis1")) or "OTHERS"
         if mis.startswith("EQUITY"):
             mis = "EQUITY"
@@ -148,6 +156,9 @@ def _build_asset_class_panel(closing_rows, start_date=None, end_date=None):
             mis = "LONG TERM DEBT"
         elif "SHORT" in mis and "DEBT" in mis:
             mis = "SHORT TERM DEBT"
+
+        if raw_mis:
+            raw_new_mis1_by_bucket[mis].add(raw_mis)
 
         buckets[mis]["aum"] += flt(r.get("closing_value") or 0)
         buckets[mis]["avg_aum"] += flt(r.get("avg_investment") or 0)
@@ -187,6 +198,12 @@ def _build_asset_class_panel(closing_rows, start_date=None, end_date=None):
             "benchmark_pct":    flt(bench_pct, 2),
             "benchmark_label":  BENCHMARK_LABELS.get(mis, "Benchmark"),
             "alpha_bps":        _bps(annualized, bench_pct),
+            # Drilldown: filter by the raw new_mis1 values for this class.
+            # `category` maps to new_mis1 in execute().
+            "drill": {
+                "field": "category",
+                "values": sorted(raw_new_mis1_by_bucket.get(mis, [])),
+            },
         })
 
     portfolio_annualized = _safe_div(total_return, total_avg) * 100
@@ -346,6 +363,11 @@ def _build_entity_mix_panel(closing_rows):
             "avg_aum_cr": _cr(b["avg_aum"]),
             "pct":        flt((b["aum"] / total_aum) * 100, 2),
             "ret_pct":    flt(_safe_div(b["ret"], b["avg_aum"]) * 100, 2),
+            # Drilldown: filter by this entity.
+            "drill": {
+                "field": "entity",
+                "values": [name] if name != "Unknown" else [],
+            },
         })
 
     return {
@@ -467,6 +489,7 @@ def _build_equity_instrument_panel(closing_rows):
     LISTED_BUCKETS = {"Direct Holdings", "Mutual Funds", "ETFs", "Funds (AIF)"}
 
     buckets = defaultdict(lambda: {"aum": 0.0, "avg_aum": 0.0, "ret": 0.0})
+    raw_subcat_by_bucket = defaultdict(set)  # display bucket → raw sub_cat values
 
     for r in closing_rows:
         # Filter on new_mis1 — that's the asset class column
@@ -476,10 +499,14 @@ def _build_equity_instrument_panel(closing_rows):
 
         # Group on sub_cat — that's the instrument column
         raw = _norm(r.get("sub_cat"))
+        raw_original = (r.get("sub_cat") or "").strip()
         bucket = INSTRUMENT_MAP.get(raw)
         if not bucket:
             # Unknown sub_cat — bucket as Direct so we don't lose it
             bucket = "Direct Holdings"
+
+        if raw_original:
+            raw_subcat_by_bucket[bucket].add(raw_original)
 
         buckets[bucket]["aum"] += flt(r.get("closing_value") or 0)
         buckets[bucket]["avg_aum"] += flt(r.get("avg_investment") or 0)
@@ -503,6 +530,11 @@ def _build_equity_instrument_panel(closing_rows):
             "pct":        flt((b["aum"] / total_aum) * 100, 2),
             "ret_pct":    flt(_safe_div(b["ret"], b["avg_aum"]) * 100, 2),
             "swatch":     SWATCH.get(name, "#64748b"),
+            # Drilldown: filter by the raw sub_cat values for this bucket.
+            "drill": {
+                "field": "sub_cat",
+                "values": sorted(raw_subcat_by_bucket.get(name, [])),
+            },
         })
         if name in LISTED_BUCKETS:
             listed_aum += b["aum"]
@@ -589,6 +621,11 @@ def _build_fixed_income_panel(closing_rows):
     long_term_direct = defaultdict(lambda: {"aum": 0.0, "avg_aum": 0.0, "ret": 0.0})
     aif = {"aum": 0.0, "avg_aum": 0.0, "ret": 0.0}
 
+    # Raw sub_cat values feeding each display bucket (for drilldown)
+    st_raw = defaultdict(set)
+    lt_raw = defaultdict(set)
+    aif_raw = set()
+
     for r in closing_rows:
         # Skip equity rows entirely — only debt asset classes here
         mis = _norm(r.get("new_mis1"))
@@ -596,6 +633,7 @@ def _build_fixed_income_panel(closing_rows):
             continue
 
         sub = _norm(r.get("sub_cat"))
+        sub_original = (r.get("sub_cat") or "").strip()
 
         # Decision logic:
         #  1. AIF sub_cat → bucket (C), regardless of short/long term
@@ -603,13 +641,19 @@ def _build_fixed_income_panel(closing_rows):
         #  3. Otherwise → bucket (B) Long-term direct
         if sub in AIF_KEYS:
             bucket = aif
+            if sub_original:
+                aif_raw.add(sub_original)
         elif "SHORT" in mis and "DEBT" in mis:
             display_name = SHORT_TERM_DISPLAY.get(sub, sub.title() if sub else "Other Short-term")
             bucket = short_term[display_name]
+            if sub_original:
+                st_raw[display_name].add(sub_original)
         else:
             # Long term Debt (or anything not explicitly short-term)
             display_name = LONG_TERM_DIRECT_DISPLAY.get(sub, sub.title() if sub else "Other Long-term")
             bucket = long_term_direct[display_name]
+            if sub_original:
+                lt_raw[display_name].add(sub_original)
 
         bucket["aum"] += flt(r.get("closing_value") or 0)
         bucket["avg_aum"] += flt(r.get("avg_investment") or 0)
@@ -639,8 +683,15 @@ def _build_fixed_income_panel(closing_rows):
 
     fi_total = e_total["aum"] or 1
 
-    def _row(name, bucket, level=0):
-        return {
+    # Aggregate raw sub_cat sets for the subtotal/total rows
+    a_raw = set().union(*st_raw.values()) if st_raw else set()
+    b_raw = set().union(*lt_raw.values()) if lt_raw else set()
+    c_raw = set(aif_raw)
+    d_raw = b_raw | c_raw
+    e_raw = a_raw | d_raw
+
+    def _row(name, bucket, level=0, drill_values=None):
+        row = {
             "name":     name,
             "aum_cr":   _cr(bucket["aum"]),
             "avg_aum_cr": _cr(bucket["avg_aum"]),
@@ -648,6 +699,12 @@ def _build_fixed_income_panel(closing_rows):
             "ret_pct":  flt(_safe_div(bucket["ret"], bucket["avg_aum"]) * 100, 2),
             "level":    level,  # 0=detail, 1=subtotal, 2=total
         }
+        # Drilldown by raw sub_cat values (empty list disables the click)
+        row["drill"] = {
+            "field": "sub_cat",
+            "values": sorted(drill_values) if drill_values else [],
+        }
+        return row
 
     rows = []
 
@@ -655,11 +712,11 @@ def _build_fixed_income_panel(closing_rows):
     ST_ORDER = ["Short-term MF (Liquid)", "Short-term MF", "Commercial Paper", "Arbitrage Fund"]
     for name in ST_ORDER:
         if name in short_term:
-            rows.append(_row(name, short_term[name], 0))
+            rows.append(_row(name, short_term[name], 0, st_raw.get(name)))
     for name in sorted(short_term.keys()):
         if name not in ST_ORDER:
-            rows.append(_row(name, short_term[name], 0))
-    rows.append(_row("Short-term debt (A)", a_total, 1))
+            rows.append(_row(name, short_term[name], 0, st_raw.get(name)))
+    rows.append(_row("Short-term debt (A)", a_total, 1, a_raw))
 
     # Long-term direct details — preserve wireframe order
     LT_ORDER = [
@@ -672,19 +729,19 @@ def _build_fixed_income_panel(closing_rows):
     ]
     for name in LT_ORDER:
         if name in long_term_direct:
-            rows.append(_row(name, long_term_direct[name], 0))
+            rows.append(_row(name, long_term_direct[name], 0, lt_raw.get(name)))
     # Any unmapped long-term buckets fall through alphabetically
     for name in sorted(long_term_direct.keys()):
         if name not in LT_ORDER:
-            rows.append(_row(name, long_term_direct[name], 0))
+            rows.append(_row(name, long_term_direct[name], 0, lt_raw.get(name)))
 
-    rows.append(_row("Total Direct Holding (B)", b_total, 1))
-    rows.append(_row("AIF (C)", aif, 0))
-    rows.append(_row("Long term debt (D = B+C)", d_total, 1))
+    rows.append(_row("Total Direct Holding (B)", b_total, 1, b_raw))
+    rows.append(_row("AIF (C)", aif, 0, c_raw))
+    rows.append(_row("Long term debt (D = B+C)", d_total, 1, d_raw))
 
     return {
         "rows": rows,
-        "total": _row("Total Fixed Income (E = A+D)", e_total, 2),
+        "total": _row("Total Fixed Income (E = A+D)", e_total, 2, e_raw),
     }
 
 
@@ -752,11 +809,19 @@ def _build_credit_rating_panel(closing_rows):
 # Public API
 # ----------------------------------------------------------------------
 @frappe.whitelist()
-def get_mis_summary(start_date=None, end_date=None, bypass_cache=0):
+def get_mis_summary(start_date=None, end_date=None,
+                    category=None, entity=None,
+                    type=None, new_mis=None,
+                    sub_cat=None, fund_name=None,
+                    bypass_cache=0):
     """Return MIS dashboard data for the period [start_date, end_date].
 
     The dashboard treats end_date as the "as of" reporting date and
     start_date as the period beginning (typically fiscal-year start).
+
+    All six filters (category, entity, type, new_mis, sub_cat, fund_name)
+    are honoured so the MIS Summary view matches the Performance view's
+    filter selection. Pass nothing (or empty) to see the whole portfolio.
     """
     # Permission gate
     if not frappe.has_permission("Transactions", "read"):
@@ -767,22 +832,41 @@ def get_mis_summary(start_date=None, end_date=None, bypass_cache=0):
     if not start_date or not end_date:
         frappe.throw("Both start_date and end_date are required.")
 
-    # Cache lookup
-    cache_key = _cache_key(start_date, end_date)
+    # Normalize all multiselect filters (handles JSON strings, comma
+    # lists, single values, or arrays — same as get_transaction_totals)
+    category_list  = _normalize_multiselect(category)
+    entity_list    = _normalize_multiselect(entity)
+    type_list      = _normalize_multiselect(type)
+    new_mis_list   = _normalize_multiselect(new_mis)
+    sub_cat_list   = _normalize_multiselect(sub_cat)
+    fund_name_list = _normalize_multiselect(fund_name)
+
+    # Cache lookup — key must include every filter so each combination
+    # gets its own cached entry
+    cache_key = _cache_key(
+        "summary",
+        start_date, end_date,
+        category_list, entity_list, type_list,
+        new_mis_list, sub_cat_list, fund_name_list,
+    )
     if not int(bypass_cache or 0):
         cached = frappe.cache().get_value(cache_key)
         if cached is not None:
             return cached
 
     # Run the underlying report — single source of truth for all numbers.
-    # We pass empty fund_name and sub_cat filters so we get the entire
-    # portfolio; the dashboard always shows the whole picture.
+    # Forward all six filters so every panel (Portfolio Mix, Entity Mix,
+    # Equity Exposure, Non-Equity Exposure) reflects the active selection.
     filters = {
         "start_date": start_date,
         "end_date":   end_date,
-        "fund_name":  [],
-        "sub_cat":    [],
         "show_closing_only": 0,
+        "category":   category_list,
+        "entity":     entity_list,
+        "type":       type_list,
+        "new_mis":    new_mis_list,
+        "sub_cat":    sub_cat_list,
+        "fund_name":  fund_name_list,
     }
     columns, data = execute(filters)
 
