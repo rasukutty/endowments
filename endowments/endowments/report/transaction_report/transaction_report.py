@@ -152,8 +152,6 @@ def execute(filters=None):
         {"label": "Sub asset class", "fieldname": "sub_cat", "fieldtype": "Data", "width": 180, "tree": True},
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
         {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
-        {"label": "Asset class", "fieldname": "new_mis", "fieldtype": "Data"},
-        {"label": "Asset groups", "fieldname": "new_mis1", "fieldtype": "Data"},
         {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "XIRR", "fieldname": "xirr_percent", "fieldtype": "Percent", "width": 100},
@@ -174,13 +172,23 @@ def execute(filters=None):
         {"label": "Signed Value", "fieldname": "value_with_sign", "fieldtype": "Currency"},
         {"label": "Total investment", "fieldname": "total_investment", "fieldtype": "Currency"},
         {"label": "Total return", "fieldname": "total_return", "fieldtype": "Currency"},
+        # {"label": "Benchmark Units", "fieldname": "bm_units", "fieldtype": "Float", "precision": 2, "width": 180},
+        # {"label": "Benchmark Value", "fieldname": "benchmark_value", "fieldtype": "Float", "precision": 2, "width": 180},
+        # {"label": "Average Benchmark", "fieldname": "avg_benchmark", "fieldtype": "Float", "precision": 2, "width": 180},
+        {"label": "Sensex Units", "fieldname": "sensex_units", "fieldtype": "Float", "precision": 2, "width": 180},
+        {"label": "Sensex Value", "fieldname": "sensex_value", "fieldtype": "Float", "precision": 2, "width": 180},
+        {"label": "Sensex Average", "fieldname": "sensex_avg", "fieldtype": "Float", "precision": 2, "width": 180},
+        {"label": "Sensex Return", "fieldname": "sensex_return", "fieldtype": "Float", "precision": 2, "width": 180},
+        {"label": "Sensex Pre-Tax Return", "fieldname": "sensex_pre_tax_return", "fieldtype": "Float", "precision": 2, "width": 180},
+        {"label": "Sensex Outperformance", "fieldname": "sensex_outperformance", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "FIFO Securities", "fieldname": "fifo_securities", "fieldtype": "Float", "precision": 3, "width": 160},
         {"label": "Cost_investment", "fieldname": "value_at_cost", "fieldtype": "Float", "precision": 2},
         {"label": "Unrealised profit", "fieldname": "unrealised_profit", "fieldtype": "Float", "precision": 2},
         {"label": "Tax Liability", "fieldname": "tax_liability", "fieldtype": "Float", "precision": 2},
         {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
         {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},        
-
+        {"label": "Asset class", "fieldname": "new_mis", "fieldtype": "Data"},
+        {"label": "Asset groups", "fieldname": "new_mis1", "fieldtype": "Data"}
     #     # {"label": "ETR%", "fieldname": "etr_pct", "fieldtype": "Percent"},
     #     {"label": "ticker", "fieldname": "ticker", "fieldtype": "Data"}
     ]
@@ -197,6 +205,18 @@ def execute(filters=None):
         fund = normalize_key(p["fund_name"])
         date = to_date(getdate(p["date"]))
         price_map[fund][date] = flt(p["price"])
+    
+    # mf_prices = frappe.get_all(
+    #     "mutual fund prices",
+    #     # filters={"date": ["between", [start_date, end_date]]},
+    #     fields=["date", "fund_name", "price"],
+    #     order_by="date asc"
+    # )
+    # mf_price_map = defaultdict(dict)
+    # for p in mf_prices:
+    #     fund = normalize_key(p["fund_name"])
+    #     date = to_date(getdate(p["date"]))
+    #     mf_price_map[fund][date] = flt(p["price"])
 
     oi_prices = frappe.db.sql("""
     SELECT
@@ -263,130 +283,22 @@ def execute(filters=None):
         order_by="fund_name asc,isin asc, entity asc, transaction_date asc"
     )
 
-    # ==================================================================
-    # FIFO SECURITIES PRECOMPUTE  (Col S of the Transaction sheet)
-    #
-    # Excel formula:
-    #   =IF(AND(D3<>"AIF",D3<>"Private Equity",D3<>"Bank"),
-    #         IF(M3="Buy",
-    #            MIN(ROUND(SUMIFS($P:$P,$G:$G,G3,$N:$N,"<>Closing"),3)
-    #                -ROUND(SUMIF(G4:$G$19346,G3,S4:$S$19346),3), P3),
-    #            0),
-    #         IF(M3="Buy",
-    #            MIN(-(ROUND(SUMIFS($L:$L,$G:$G,G3,$M:$M,"Sell"),3))
-    #                -(ROUND(SUMIFS($L:$L,$G:$G,G3,$M:$M,"Buy"),3))
-    #                -(ROUND(SUMIFS($L:$L,$G:$G,G3,$M:$M,"Opening"),3))
-    #                -ROUND(SUMIF(G4:$G$19346,G3,S4:$S$19346),3)),
-    #            -SUMIFS($L:$L,$G:$G,G3,$M:$M,"<>"&"")))
-    #
-    # Column mapping (Excel -> Frappe), verified from the sheet:
-    #   D = sub_cat            (distinguishes AIF / Private Equity / Bank)
-    #   G = conc = (isin,entity)   -> grouping key
-    #   L = value_at_cost
-    #   M = transaction_type   (Buy / Sell / Opening)
-    #   N = month_close_type   ("Opening" on data rows, "Closing" on the
-    #                            synthetic closing row). The raw Transactions
-    #                            table only holds data rows (N="Opening"),
-    #                            so "<>Closing" passes every raw row.
-    #   P = quantity_with_sign (Excel sign: Buy=+qty, Sell=-qty)
-    #   S = FIFO Securities (the value computed here)
-    #
-    # SUMIF(G4:$G$19346, G3, S4:$S$19346) sums the S values of rows
-    # BELOW the current row (later transactions of the same conc).
-    # We therefore iterate each conc group from NEWEST to OLDEST so that
-    # those later-row S values are already known (running_s_below).
-    # ==================================================================
-    # AIF_PE_BANK_SUBCATS = {"AIF", "PRIVATE EQUITY", "BANK"}
-
-    # def _fifo_p_qty(r):
-    #     """Excel column-P signed quantity: Buy -> +qty, Sell -> -qty."""
-    #     ttype_local = (r.get("transaction_type") or "").strip().upper()
-    #     qty_local = flt(r.get("quantity") or 0)
-    #     if ttype_local == "BUY":
-    #         return qty_local
-    #     if ttype_local == "SELL":
-    #         return -qty_local
-    #     return 0.0
-
-    # # Group raw-row indices by conc = (isin, entity), preserving sort order
-    # fifo_group_indices = defaultdict(list)
-    # for _i, _r in enumerate(rows):
-    #     fifo_group_indices[(_r.isin, _r.entity)].append(_i)
-
-    # # Phase 1 -- per-conc aggregates used by every row in the group
-    # fifo_sum_p_excl_closing = defaultdict(float)                       # SUMIFS(P, N<>Closing)
-    # fifo_sum_l_by_type      = defaultdict(lambda: defaultdict(float))  # SUMIFS(L, M=type)
-    # fifo_sum_l_nonempty     = defaultdict(float)                       # SUMIFS(L, M<>"")
-
-    # for _r in rows:
-    #     conc = (_r.isin, _r.entity)
-    #     ttype_local = (_r.get("transaction_type") or "").strip().upper()
-    #     # N <> "Closing": raw rows are all data rows (N="Opening"),
-    #     # so include them all. If a month_close_type field exists and
-    #     # equals "Closing", that row is excluded.
-    #     n_close = (_r.get("month_close_type") or "").strip().upper()
-    #     if n_close != "CLOSING":
-    #         fifo_sum_p_excl_closing[conc] += _fifo_p_qty(_r)
-
-    #     lval = flt(_r.get("value_at_cost") or 0)
-    #     if ttype_local:
-    #         fifo_sum_l_by_type[conc][ttype_local] += lval
-    #         fifo_sum_l_nonempty[conc] += lval
-
-    # # Phase 2 -- walk each conc group NEWEST -> OLDEST, tracking the
-    # # running sum of S values "below" (later rows).
-    # fifo_securities_by_idx = {}
-
-    # for conc, idx_list in fifo_group_indices.items():
-    #     running_s_below = 0.0
-    #     for _i in reversed(idx_list):
-    #         _r = rows[_i]
-    #         ttype_local = (_r.get("transaction_type") or "").strip().upper()
-    #         sub_cat_local = (_r.get("sub_cat") or "").strip().upper()
-    #         is_aif_branch = sub_cat_local in AIF_PE_BANK_SUBCATS
-    #         p_qty = _fifo_p_qty(_r)
-
-    #         if not is_aif_branch:
-    #             # Non-AIF/PE/Bank branch -- FIFO on quantity (P)
-    #             if ttype_local == "BUY":
-    #                 a = (round(fifo_sum_p_excl_closing[conc], 3)
-    #                      - round(running_s_below, 3))
-    #                 s_value = min(a, p_qty)
-    #             else:
-    #                 s_value = 0.0
-    #         else:
-    #             # AIF / Private Equity / Bank branch -- FIFO on value (L)
-    #             sum_sell    = fifo_sum_l_by_type[conc].get("SELL", 0.0)
-    #             sum_buy     = fifo_sum_l_by_type[conc].get("BUY", 0.0)
-    #             sum_opening = fifo_sum_l_by_type[conc].get("OPENING", 0.0)
-    #             if ttype_local == "BUY":
-    #                 # Excel MIN() with a single argument -> just the expression
-    #                 s_value = (
-    #                     -round(sum_sell, 3)
-    #                     - round(sum_buy, 3)
-    #                     - round(sum_opening, 3)
-    #                     - round(running_s_below, 3)
-    #                 )
-    #             else:
-    #                 # Non-Buy rows: -SUMIFS(L, M<>"")
-    #                 s_value = -fifo_sum_l_nonempty[conc]
-
-    #         fifo_securities_by_idx[_i] = s_value
-    #         running_s_below += s_value
-
-
     # 1. Build cash flows using Excel-style signed value logic per (ISIN, Entity)
     fifo_lots_map = defaultdict(list)  # key: (isin, entity) -> [[remaining_qty, unit_cost], ...]
     cash_flows_map = defaultdict(list)
     nt_cash_flows_map = defaultdict(list)
+    sensex_cash_flows_map = defaultdict(list)
     holding_qty_map = defaultdict(float)
+    sensex_units_map = defaultdict(float)
+    sensex_value_map = defaultdict(float)
     closing_prices = {}
     closing_value_map = {}
+    sensex_units_accumulator_cfm = defaultdict(float)
     
     # Build cash flows
     nt_cash_flow_entries = []
     cash_flow_entries = []
-    for row in rows:
+    for idx, row in enumerate(rows):
         ttype = (row.transaction_type or "").strip().upper()
         txn_date = to_date(getdate(row.transaction_date))
         quantity = flt(row.get("quantity") or 0)
@@ -396,9 +308,22 @@ def execute(filters=None):
         entity = row.entity
         key = (isin, entity)
         ticker = normalize_key(row.get("ticker")) 
-                            #    or row.get("fund_name") or "")
+        benchmark = normalize_key(row.get("fund_benchmark") or "")
+        EPSILON = 1e-6
+        sensext = normalize_key("SENSEXT Index")
+        sensex = normalize_key("SENSEX Index")
+        sensex_units = 0
+        sensex_value = 0
+        sensex_price_dates = {}
+        
+        is_last_row = (idx == len(rows) - 1) or ((rows[idx + 1].isin, rows[idx + 1].entity) != key)
         xirr_date = start_date if txn_date <= start_date else txn_date
         is_opening_or_start = txn_date <= start_date
+        if benchmark and benchmark != "NA":
+            sensex_price_dates = price_map.get(sensext, {})
+            sensex_price = sensex_price_dates.get(xirr_date, 0)
+            sensex_value_price = sensex_price_dates.get(xirr_date, 0)
+
         # Get price for this transaction date
         price = price_map.get(ticker, {}).get(xirr_date, row.unit_cost)
         v_sign = 0.0
@@ -408,34 +333,40 @@ def execute(filters=None):
                     v_sign = -quantity * price
                 else:
                     v_sign = -total_cost
+                if benchmark and benchmark != "NA"  and sensex_price:
+                    sensex_units = -v_sign / sensex_price
+                    sensex_value = -(sensex_units * sensex_value_price)
+                else:
+                    sensex_units = 0
+                    sensex_value = 0
                 
                 holding_qty_map[key] += quantity
-                # Add purchase lot for FIFO
                 fifo_lots_map[key].append([quantity, flt(row.unit_cost)])
             elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
                 if is_opening_or_start:
                     v_sign = quantity * price
                 else:
-                    v_sign = total_cost                
+                    v_sign = total_cost
+                
                 holding_qty_map[key] -= quantity
-                # Consume sell quantity from FIFO lots (oldest first)
-                # remaining_sell_qty = quantity
-                # lots = fifo_lots_map.get(key, [])
-                # i = 0
-                # while remaining_sell_qty > 0 and i < len(lots):
-                #     lot_qty, lot_cost = lots[i]
-                #     if lot_qty <= remaining_sell_qty:
-                #         remaining_sell_qty -= lot_qty
-                #         lots[i][0] = 0
-                #         i += 1
-                #     else:
-                #         lots[i][0] = lot_qty - remaining_sell_qty
-                #         remaining_sell_qty = 0
-                # # Remove fully consumed lots
-                # fifo_lots_map[key] = [lot for lot in lots if lot[0] > 0]
+                if sensex_price and benchmark and benchmark != "NA":
+                    if is_last_row and holding_qty_map[key] < EPSILON:
+                        sensex_units = -sensex_units_accumulator_cfm[key]
+                        sensex_value = -(sensex_units * sensex_value_price)
+                    else:
+                        # sensex_units = -(v_sign / sensex_price)
+                        # sensex_value = -(sensex_units * sensex_value_price)
+                        units_to_remove = v_sign / sensex_price
+                        sensex_units = -min(units_to_remove,sensex_units_accumulator_cfm[key])
+                        sensex_value = -(sensex_units * sensex_value_price)
+                else:
+                    sensex_units = 0
             else:
                 v_sign = 0
         
+        sensex_units_map[key] += sensex_units
+        sensex_value_map[key] += sensex_value
+        sensex_units_accumulator_cfm[key] += sensex_units
         if abs(v_sign) > 0.01:
             # cash_flow_entries.append({
             #     "key": key,
@@ -449,6 +380,8 @@ def execute(filters=None):
             #     "v_sign": v_sign,
             # })
             cash_flows_map[key].append((xirr_date, v_sign))
+        if abs(sensex_value) > 0.01:
+            sensex_cash_flows_map[key].append((xirr_date, sensex_value))
     
     # if cash_flow_entries:
     #     frappe.log_error(title="Cash Flow", message=cash_flow_entries)
@@ -575,6 +508,25 @@ def execute(filters=None):
         # if not any(dt == end_date for dt, _ in flows):
         flows.append((end_date, closing_value))
     
+    for key, flows in sensex_cash_flows_map.items():
+        # isin, entity = key
+        # isin_key = normalize_key(isin)
+        # entity_key = normalize_key(entity)
+        EPSILON = 1e-6
+        sensex_units = 0
+        sensex_units = sensex_units_map.get(key, 0)
+        # frappe.log_error(title="Sensex Cash Flow Debug", message=f"ISIN: {key[0]}, Entity: {key[1]}, Sensex Units: {sensex_units}")
+        sensext = normalize_key("SENSEXT Index")
+        if abs(sensex_units) < EPSILON:
+            closing_value = 0
+        else:
+            closing_price = price_map.get(sensext, {}).get(end_date, 0)
+            closing_value = sensex_units * closing_price
+        
+        sensex_cash_flows_map[key].append((end_date, closing_value))
+        # frappe.log_error(title="Sensex Cash Flow Debug", message=f"ISIN: {key[0]}, Entity: {key[1]}, Sensex Cash Flows: {sensex_cash_flows_map[key]}")
+        
+    
     # for isin in nt_isin_cash_flows_map:
     #     isin_key = normalize_key(isin)
     #     closing_price = round(sum(oi_isin_price_map.get(isin_key, {}).get(end_date, {}).values()), 2)
@@ -610,6 +562,12 @@ def execute(filters=None):
         xirr_val = calculate_xirr(flows_sorted)
         xirr_entity_results[key] = xirr_val
     
+    sensex_xirr_results = {}
+    for key, flows in sensex_cash_flows_map.items():
+        flows_sorted = sorted(flows, key=lambda x: x[0])
+        sensex_xirr = calculate_xirr(flows_sorted)
+        sensex_xirr_results[key] = sensex_xirr
+        # frappe.log_error(title="Sensex XIRR Debug", message=f"ISIN: {key[0]}, Entity: {key[1]}, Sensex Cash Flows: {flows_sorted}, Sensex XIRR: {sensex_xirr}")
     # --- NEW: Aggregate cash flows by ISIN ---
     cash_flows_isin_map = defaultdict(list)
     isin_closing_value = defaultdict(float)
@@ -687,8 +645,20 @@ def execute(filters=None):
     closing_value_accumulator = defaultdict(float)
     value_with_sign_accumulator = defaultdict(float)
     fifo_securities_accumulator = defaultdict(float)
+    benchmark_units_accumulator = defaultdict(float)
+    benchmark_value_accumulator = defaultdict(float)
+    avg_benchmark_accumulator = defaultdict(float)
+    sensex_units_accumulator = defaultdict(float)
+    sensex_value_accumulator = defaultdict(float)
+    sensex_avg_accumulator = defaultdict(float)
+    # sensex_cash_flows_map = defaultdict(list)
+    sensex_pre_tax_return_accumulator = defaultdict(float)
+    sensex_return_accumulator = defaultdict(float)
+    sensex_closing_units_accumulator = defaultdict(float)
+    sensex_closing_value_accumulator = defaultdict(float)
+    sensex_outperformance_accumulator = defaultdict(float)
     # avg_investment_counts = defaultdict(int)
-    
+    benchmark_units = defaultdict(float)
 
     # FIFO queues
     fifo_qty_queue = defaultdict(deque)     # for Equity / MF
@@ -717,7 +687,7 @@ def execute(filters=None):
             first_txn_date_map[key] = min(first_txn_date_map[key], txn_date)
 
     
-    
+    # sensex_xirr_results = {}
     # 5. Build report data rows
     grouped = defaultdict(list)   # sub_cat → closing rows
     data_rows_map = {}
@@ -746,13 +716,40 @@ def execute(filters=None):
             key = (isin, entity)
             total_investment = 0
             total_return = 0
+            is_equity = (row.get("new_mis") or "").upper() == "EQUITY"
             is_aif_pe = sub_cat in ("AIF", "PRIVATE EQUITY")
             is_aif_pe_di = sub_cat in ("AIF", "PRIVATE EQUITY", "DIRECT")
             realised_profit = 0
             realised_income = 0
-            
+            benchmark = normalize_key(row.get("fund_benchmark") or "")
+            bm_units = 0
+            benchmark_value = 0
+            avg_benchmark = 0
+            bm_price = 0
+            bm_value_price = 0
+            bm_price_dates = {}
+
+            sensext = normalize_key("SENSEXT Index")
+            sensex = normalize_key("SENSEX Index")
+
+            sensex_units = 0
+            sensex_value = 0
+            sensex_avg = 0
+            sensex_outperformance = 0
+            sensex_price_dates = {}
+            sensex_avg_price_dates = {}
+            EPSILON = 1e-6
+
             filter_date = start_date if txn_date <= start_date else txn_date
             is_opening_or_start = txn_date <= start_date
+            if benchmark and benchmark != "NA":
+                # bm_price_dates = mf_price_map.get(benchmark, {})
+                # bm_price = bm_price_dates.get(txn_date, 0)
+                # bm_value_price = bm_price_dates.get(filter_date, 0)
+                sensex_price_dates = price_map.get(sensext, {})
+                sensex_price = sensex_price_dates.get(filter_date, 0)
+                sensex_value_price = sensex_price_dates.get(filter_date, 0)
+                # sensex_avg_price_dates = price_map.get(sensex, {})
             if ticker:
                 price = price_map.get(ticker, {}).get(filter_date, 0)
                 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
@@ -763,6 +760,21 @@ def execute(filters=None):
                     else:
                         v_sign = -total_cost
                         total_investment = -total_cost
+                    # if benchmark and benchmark != "NA":
+                    #     bm_units = total_cost / bm_price
+                    #     benchmark_units_accumulator[key] += bm_units
+                    #     benchmark_value = -(bm_units * bm_value_price)
+                    #     benchmark_value_accumulator[key] += benchmark_value
+
+                    if benchmark and benchmark != "NA"  and sensex_price:
+                        # if is_opening_or_start and quantity_with_sign_key_accumulator[key] == 0:
+                        #     sensex_units = 0
+                        # else:
+                        sensex_units = -v_sign / sensex_price
+                        sensex_value = -(sensex_units * sensex_value_price)
+                    else:
+                        sensex_units = 0
+                        sensex_value = 0
                 elif ttype in ["SELL", "INTEREST", "TDS", "EXPENSES", "APPLICATION OF FUNDS"]:
                     q_sign = quantity
                     if is_opening_or_start:
@@ -771,6 +783,34 @@ def execute(filters=None):
                     else:
                         v_sign = total_cost
                         total_investment = 0 if ttype == "SELL" else total_cost
+                    # ---------------- Benchmark Units ----------------
+                    # if benchmark and benchmark != "NA":
+                    #         # sell_units = total_cost / bm_price
+                    #         # bm_units = -min(sell_units,benchmark_units_accumulator[key])
+                    #         bm_units = -(total_cost / bm_price)
+                    #         benchmark_units_accumulator[key] += bm_units
+                    #         benchmark_value = -(bm_units * bm_value_price)
+                    #         benchmark_value_accumulator[key] += benchmark_value
+                    # else:
+                    #     bm_units = 0
+                    # Running quantity after this transaction
+                    remaining_qty = quantity_with_sign_key_accumulator[key] + q_sign
+                    is_last_row = (idx == len(rows) - 1) or ((rows[idx + 1].isin, rows[idx + 1].entity) != key)
+                    # frappe.log_error(title="Remaining Quantity Debug", message=f"ISIN: {isin}, Entity: {entity}, Remaining Qty: {remaining_qty}, Quantity with Sign Key Accumulator: {quantity_with_sign_key_accumulator[key]}")
+                    if benchmark and benchmark != "NA" and sensex_price:
+                        # sensex_units = -(v_sign / sensex_price)
+                        if is_last_row and abs(remaining_qty) < EPSILON:
+                        # Last transaction and position completely exited
+                            sensex_units = -sensex_units_accumulator[key]
+                            sensex_value = -(sensex_units * sensex_value_price)
+                            # frappe.log_error(title="Sensex Units Debug", message=f"ISIN: {isin}, Entity: {entity}, Remaining Qty: {remaining_qty}, Sensex Units Accumulator: {sensex_units_accumulator[key]}, Sensex Units: {sensex_units}")
+                        else:
+                            units_to_remove = v_sign / sensex_price
+                            sensex_units = -min(units_to_remove,sensex_units_accumulator[key])
+                            sensex_value = -(sensex_units * sensex_value_price)
+                    else:
+                        sensex_units = 0
+                        sensex_value = 0
                 else:
                     q_sign = quantity
                     v_sign = 0
@@ -812,25 +852,58 @@ def execute(filters=None):
             # total_return = closing_value + v_sign
             # value_in_crores = round(closing_value / 1e7, 2) if closing_value else 0
             
-
             if ticker:
                 price_dates = price_map.get(ticker, {})
+                sensex_avg_price_dates = price_map.get(sensex, {})
                 avg_investment = 0
                 if price_dates:
-                    if row.transaction_type == "Buy":
+                    if ttype == "BUY":
                         filter_start = max(txn_date, start_date)
                         relevant_dates = [d for d in price_dates if filter_start < d <= end_date]
                         sum_prices = sum(price_dates[d] for d in relevant_dates)
                         avg_investment = (quantity * sum_prices) / days_diff if sum_prices else 0
-                    elif row.transaction_type == "Sell":
+                        # if benchmark != "NA" and bm_price_dates:
+                        #     filter_start = max(txn_date, start_date)
+                        #     relevant_dates = [d for d in bm_price_dates if filter_start < d <= end_date]
+                        #     sum_prices = sum(bm_price_dates[d] for d in relevant_dates)
+                        #     avg_benchmark = (bm_units * sum_prices) / days_diff
+                        if benchmark != "NA":
+                            filter_start = max(txn_date, start_date)
+                            relevant_dates = [d for d in sensex_avg_price_dates if filter_start < d <= end_date]
+                            sum_prices = sum(sensex_avg_price_dates[d] for d in relevant_dates)
+                            sensex_avg = (sensex_units * sum_prices) / days_diff
+                    elif ttype == "SELL":
                         filter_start = max(txn_date, start_date)
                         relevant_dates = [d for d in price_dates if filter_start < d <= end_date]
                         sum_prices = sum(price_dates[d] for d in relevant_dates)
                         avg_investment = -(quantity * sum_prices) / days_diff if sum_prices else 0
+                        # if benchmark != "NA" and bm_price_dates:
+                        #     filter_start = max(txn_date, start_date)
+                        #     relevant_dates = [d for d in bm_price_dates if filter_start < d <= end_date]
+                        #     sum_prices = sum(bm_price_dates[d] for d in relevant_dates)
+                        #     avg_benchmark = (bm_units * sum_prices) / days_diff
+                        if benchmark != "NA":
+                            filter_start = max(txn_date, start_date)
+                            relevant_dates = [d for d in sensex_avg_price_dates if filter_start < d <= end_date]
+                            sum_prices = sum(sensex_avg_price_dates[d] for d in relevant_dates)
+                            sensex_avg = (sensex_units * sum_prices) / days_diff
+                    elif ttype in ["INTEREST", "TDS"]:
+                        filter_start = max(txn_date, start_date)
+                        relevant_dates = [d for d in sensex_avg_price_dates if filter_start < d <= end_date]
+                        sum_prices = sum(sensex_avg_price_dates[d] for d in relevant_dates)
+                        sensex_avg = (sensex_units * sum_prices) / days_diff
             else:
                 avg_investment = -v_sign * (end_date - filter_date).days / ((end_date - start_date).days or 1)
                 
-            
+            if benchmark != "NA":
+                # benchmark_value = -bm_units * bm_price
+                # avg_benchmark_accumulator[key] += avg_benchmark
+                sensex_units_accumulator[key] += sensex_units
+                sensex_value_accumulator[key] += sensex_value
+                sensex_avg_accumulator[key] += sensex_avg
+            if is_equity:
+                sensex_outperformance = v_sign - sensex_value
+                sensex_outperformance_accumulator[key] += sensex_outperformance
             # avg_investment = flt(avg_investment, 1)
             key = (row.isin, row.entity)
             is_first_row = (
@@ -880,6 +953,7 @@ def execute(filters=None):
             else:
                 realised_income = 0
             
+            # sensex_cash_flows_map[key].append((filter_date, sensex_value))
             # value_at_cost_isin_accumulator[isin] += flt(row.get("value_at_cost") or 0)
             # closing_value_isin_accumulator[isin] += closing_value
 
@@ -950,8 +1024,16 @@ def execute(filters=None):
             #    "cost_basis": cost_basis,
                 "tax_liability": "",
                 # "xirr_percent_isin": "",
-                "total_return_pct_isin": ''
                 # "post_tax_return_pct_isin": '',
+                "bm_units": bm_units,
+                "benchmark_value": benchmark_value,
+                "avg_benchmark": avg_benchmark,
+                "sensex_units": sensex_units,
+                "sensex_value": sensex_value,
+                "sensex_avg": sensex_avg,
+                "sensex_return": "",
+                "sensex_pre_tax_return": "",
+                "sensex_outperformance": sensex_outperformance
                 
             }
             current_data_rows.append(data_row)
@@ -1160,6 +1242,66 @@ def execute(filters=None):
                         post_tax_return_pct = (post_tax_return / total_avg_investment_accumulator.get(key, 0) * 100) if total_avg_investment_accumulator.get(key, 0) else 0
                     
                     post_tax_return_accumulator[key] += post_tax_return
+                    # bm_units = benchmark_units_accumulator[key]
+                    # bm_price = bm_price_dates.get(end_date, 0)
+                    # benchmark_value = bm_units * bm_price
+                    # benchmark_value_accumulator[key] += benchmark_value
+                    sensex_closing_units = 0
+                    sensex_closing_value = 0
+                    sensex_closing_units = sensex_units_accumulator[key]
+                    sensex_price = sensex_price_dates.get(end_date, 0)
+                    sensex_closing_value = sensex_closing_units * sensex_price
+                    sensex_closing_value_accumulator[key] += sensex_closing_value
+                    sensex_closing_units_accumulator[key] += sensex_closing_units
+                    # sensex_cash_flows_map[key].append((end_date, sensex_closing_value))
+                    sensex_xirr = 0
+                    sensex_return = 0
+                    sensex_pre_tax_return = 0
+                    # current_key = (row.isin, row.entity)
+
+                    # for xirr_key, flows in sensex_cash_flows_map.items():
+                    #     flows_sorted = sorted(flows, key=lambda x: x[0])
+                    #     sensex_xirr = calculate_xirr(flows_sorted)
+                    #     sensex_xirr_results[xirr_key] = sensex_xirr
+                    #     frappe.log_error(title="Sensex XIRR Debug", message=f"ISIN: {xirr_key[0]}, Entity: {xirr_key[1]}, Sensex Cash Flows: {flows_sorted}, Sensex XIRR: {sensex_xirr}")
+                    if sensex_avg_accumulator.get(key, 0) > 100:
+                        if not is_short_term:
+                            sensex_xirr = sensex_xirr_results.get(key, 0)
+                            # # frappe.log_error(title="Sensex XIRR Debug", message=f"ISIN: {key[0]}, Entity: {key[1]}, Sensex XIRR: {sensex_xirr}, Sensex Avg: {sensex_avg_accumulator.get(key, 0)}")
+                            # sensex_pre_tax_return = sensex_xirr * sensex_avg_accumulator.get(key, 0) if sensex_avg_accumulator.get(key, 0) else 0
+                            # # frappe.log_error(title="Sensex Return Debug", message=f"ISIN: {key[0]}, Entity: {key[1]}, Sensex XIRR: {sensex_xirr}, Sensex Avg: {sensex_avg_accumulator.get(key, 0)}, Sensex Return: {sensex_return}")
+                            # sensex_pre_tax_return_accumulator[key] += sensex_pre_tax_return
+                            # sensex_return = (sensex_pre_tax_return / sensex_avg_accumulator.get(key, 0) * 100) if sensex_avg_accumulator.get(key, 0) else 0
+                            # sensex_return_accumulator[key] += sensex_return
+                        else:
+                            flows = sensex_cash_flows_map.get(key, [])
+                            # Includes the closing value
+                            total_value = sum(v for _, v in flows)
+                            # Only investment cashflows (negative values)
+                            total_sensex_investment = -sum(v for _, v in flows if v < 0)
+                            if total_sensex_investment > 0:
+                                sensex_xirr = total_value / total_sensex_investment
+                            else:
+                                sensex_xirr = 0
+                    else:
+                        sensex_return = 0
+                        
+                    
+                    sensex_pre_tax_return = sensex_xirr * sensex_avg_accumulator.get(key, 0) if sensex_avg_accumulator.get(key, 0) else 0
+                    # frappe.log_error(title="Sensex Return Debug", message=f"ISIN: {key[0]}, Entity: {key[1]}, Sensex XIRR: {sensex_xirr}, Sensex Avg: {sensex_avg_accumulator.get(key, 0)}, Sensex Return: {sensex_return}")
+                    sensex_pre_tax_return_accumulator[key] += sensex_pre_tax_return
+                    sensex_return = (sensex_pre_tax_return / sensex_avg_accumulator.get(key, 0) * 100) if sensex_avg_accumulator.get(key, 0) else 0
+                    sensex_return_accumulator[key] += sensex_return
+            
+                    # xirr_entity_results = {}
+                    # for key, flows in cash_flows_map.items():
+                    #     flows_sorted = sorted(flows, key=lambda x: x[0])
+                    #     xirr_val = calculate_xirr(flows_sorted)
+                    #     xirr_entity_results[key] = xirr_val
+                    # if is_short_term:
+                    #     sensex_return = sensex_value_accumulator.get(key, 0) / abs(investment_only_accumulator.get(key, 0)) if abs(investment_only_accumulator.get(key, 0)) else 0
+                    # else:
+                    #     sensex_xirr_results[key] = calculate_xirr(sorted(sensex_cash_flows_map[key],key=lambda x: x[0]))
                 
                 closing_row = {
                     "isin": row.isin,
@@ -1182,10 +1324,6 @@ def execute(filters=None):
                     "pre_tax_return_pct": round(pre_tax_return_pct, 2),
                     "post_tax_return": round(post_tax_return, 2),
                     "post_tax_return_pct": round(post_tax_return_pct, 2),
-                    # "total_return_pct_isin": round(
-                    #     (total_return_accumulator[isin] / avg_investment_accumulator[isin]) * 100, 2
-                    # ) if avg_investment_accumulator[isin] else 0,
-                    "total_return_pct_isin": "",
                     "unrealised_profit": round(unrealised_profit, 2),
                     "transaction_type": "Closing",
                     # "total_investment": abs(value_with_sign_isin_accumulator[isin]),
@@ -1195,6 +1333,15 @@ def execute(filters=None):
                     "tax_liability": round(tax_liability, 2),
                     "ticker": ticker,
                     "value_at_cost": -(value_at_cost_key_accumulator[key]),
+                    # "bm_units": benchmark_units_accumulator[key],
+                    # "benchmark_value": benchmark_value,
+                    # "avg_benchmark": avg_benchmark_accumulator[key],
+                    "sensex_units": sensex_closing_units_accumulator[key],
+                    "sensex_value": sensex_closing_value_accumulator[key],
+                    "sensex_avg": sensex_avg_accumulator[key],
+                    "sensex_pre_tax_return": round(sensex_pre_tax_return_accumulator.get(key, 0), 2),
+                    "sensex_return": round(sensex_return_accumulator.get(key, 0), 2),
+                    "sensex_outperformance": round(sensex_outperformance_accumulator.get(key, 0), 2)
                 }
                 # data.append(closing_row)
 
@@ -1210,6 +1357,7 @@ def execute(filters=None):
         frappe.log_error(message=str(e), title="Report Execution Error")
         raise
                     # sub_cat → subtotal row
+    
     for sub_cat, items in grouped.items():
         closing_rows = [i["closing"] for i in items]
         subtotal = {
@@ -1219,6 +1367,15 @@ def execute(filters=None):
             "sub_cat": sub_cat,
             "fund_name": f"{sub_cat} TOTAL",
             "transaction_date": "",
+            # "bm_units": round(sum(r.get("bm_units") or 0 for r in closing_rows), 3),
+            # "benchmark_value": round(sum(r.get("benchmark_value") or 0 for r in closing_rows), 3),
+            # "avg_benchmark": round(sum(r.get("avg_benchmark") or 0 for r in closing_rows), 2),
+            "sensex_units": round(sum(r.get("sensex_units") or 0 for r in closing_rows), 3),
+            "sensex_value": round(sum(r.get("sensex_value") or 0 for r in closing_rows), 3),
+            "sensex_avg": round(sum(r.get("sensex_avg") or 0 for r in closing_rows), 2),
+            "sensex_pre_tax_return": round(sum(r.get("sensex_pre_tax_return") or 0 for r in closing_rows), 2),
+            "sensex_return": round(sum(r.get("sensex_pre_tax_return") or 0 for r in closing_rows), 2) / sum(r.get("sensex_avg") or 0 for r in closing_rows) * 100 if sum(r.get("sensex_avg") or 0 for r in closing_rows) > 100 else 0,
+            "sensex_outperformance": round(sum(r.get("sensex_outperformance") or 0 for r in closing_rows), 2),
             "fifo_securities": round(sum(r.get("fifo_securities") or 0 for r in closing_rows), 3),
             "quantity_with_sign": sum(r["quantity_with_sign"] for r in closing_rows),
             "value_with_sign": sum(r["value_with_sign"] for r in closing_rows),
@@ -1290,10 +1447,19 @@ def execute(filters=None):
     grand_total_closing_value = sum(total_closing_value_accumulator.values())
     grand_total_value_at_cost = sum(value_at_cost_key_accumulator.values())
     grand_total_fifo_securities = sum(fifo_securities_accumulator.values())
+    # grand_total_bm_units = sum(benchmark_units_accumulator.values())
+    # grand_total_benchmark_value = sum(benchmark_value_accumulator.values())
+    # grand_total_avg_benchmark = sum(avg_benchmark_accumulator.values())
+    grand_total_sensex_units = sum(sensex_closing_units_accumulator.values())
+    grand_total_sensex_value = sum(sensex_closing_value_accumulator.values())
+    grand_total_sensex_avg = sum(sensex_avg_accumulator.values())
+    grand_total_sensex_pre_tax_return = sum(sensex_pre_tax_return_accumulator.values())
+    grand_total_sensex_outperformance = sum(sensex_outperformance_accumulator.values())
 
     total_xirr_percent_isin = grand_total_xirr / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
     total_pre_tax_return_pct = grand_total_pre_tax_return / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
     total_post_tax_return_pct = grand_total_post_tax_return / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
+    total_sensex_return = grand_total_sensex_pre_tax_return / grand_total_sensex_avg * 100 if grand_total_sensex_avg else 0 
     # frappe.log_error(title="Grand Total Debug", message=f"Grand Total Pre-Tax Return: {grand_total_pre_tax_return}, Grand Total Post-Tax Return: {grand_total_post_tax_return}, Grand Total Avg Investment: {grand_total_avg_investment}")
     total_row = {
         "isin": "TOTAL",
@@ -1327,8 +1493,16 @@ def execute(filters=None):
         "avg_investment_isin": "",
         "closing_value_isin": round(grand_total_closing_value, 2),
         # "quantity_with_sign_isin": grand_total_qty,
-        "total_return_pct_isin": "",
         "value_at_cost": round(grand_total_value_at_cost, 2),
+        # "bm_units": round(grand_total_bm_units, 3),
+        # "benchmark_value": round(grand_total_benchmark_value, 3),
+        # "avg_benchmark": round(grand_total_avg_benchmark, 2),
+        "sensex_units": round(grand_total_sensex_units, 3),
+        "sensex_value": round(grand_total_sensex_value, 3),
+        "sensex_avg": round(grand_total_sensex_avg, 2),
+        "sensex_return": round(total_sensex_return, 2),
+        "sensex_pre_tax_return": round(grand_total_sensex_pre_tax_return, 2),
+        "sensex_outperformance": round(grand_total_sensex_outperformance, 2),
         "indent": 0,
         "is_group": 1,
     }
