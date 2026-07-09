@@ -314,6 +314,7 @@ def execute(filters=None):
         sensex = normalize_key("SENSEX Index")
         sensex_units = 0
         sensex_value = 0
+        sensex_price = 0
         sensex_price_dates = {}
         
         is_last_row = (idx == len(rows) - 1) or ((rows[idx + 1].isin, rows[idx + 1].entity) != key)
