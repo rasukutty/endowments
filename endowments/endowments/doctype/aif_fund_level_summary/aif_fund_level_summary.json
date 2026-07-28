@@ -1,0 +1,267 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "autoname": "autoincrement",
+ "creation": "2026-07-23 12:23:36.575654",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "classification_section",
+  "fund_group",
+  "name_of_aif",
+  "asset_type",
+  "asset_sub_type",
+  "current_status",
+  "category",
+  "first_dd",
+  "commitments_section",
+  "commit",
+  "dd",
+  "received",
+  "value",
+  "bal_commit",
+  "fytd_section",
+  "fytd_pre_tax",
+  "fytd_average",
+  "one_yr_section",
+  "one_yr_pre_tax",
+  "one_yr_average",
+  "three_yr_section",
+  "three_yr_pre_tax",
+  "three_yr_average",
+  "five_yr_section",
+  "five_yr_pre_tax",
+  "five_yr_average",
+  "since_inception_section",
+  "since_inception_pre_tax",
+  "since_inception_average",
+  "sensex_section",
+  "sensex_pre_tax",
+  "sensex_average"
+ ],
+ "fields": [
+  {
+   "fieldname": "classification_section",
+   "fieldtype": "Section Break",
+   "label": "Classification"
+  },
+  {
+   "fieldname": "fund_group",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Fund Group"
+  },
+  {
+   "fieldname": "name_of_aif",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Name of AIF"
+  },
+  {
+   "fieldname": "asset_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Asset Type"
+  },
+  {
+   "fieldname": "asset_sub_type",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Asset Sub Type"
+  },
+  {
+   "default": "Active",
+   "fieldname": "current_status",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Current Status",
+   "options": "Active\nClosed\nExited\nWound Up\nOn Hold"
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Category",
+   "options": "\nCategory I\nCategory II\nCategory III"
+  },
+  {
+   "fieldname": "first_dd",
+   "fieldtype": "Date",
+   "label": "First DD"
+  },
+  {
+   "fieldname": "commitments_section",
+   "fieldtype": "Section Break",
+   "label": "Commitments & Value"
+  },
+  {
+   "fieldname": "commit",
+   "fieldtype": "Float",
+   "label": "Commit",
+   "precision": "2"
+  },
+  {
+   "fieldname": "dd",
+   "fieldtype": "Float",
+   "label": "DD",
+   "precision": "2"
+  },
+  {
+   "fieldname": "received",
+   "fieldtype": "Float",
+   "label": "Received",
+   "precision": "2"
+  },
+  {
+   "fieldname": "value",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Value",
+   "precision": "2"
+  },
+  {
+   "fieldname": "bal_commit",
+   "fieldtype": "Float",
+   "label": "Bal Commit",
+   "precision": "2"
+  },
+  {
+   "fieldname": "fytd_section",
+   "fieldtype": "Section Break",
+   "label": "FYTD"
+  },
+  {
+   "fieldname": "fytd_pre_tax",
+   "fieldtype": "Float",
+   "label": "FYTD Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "fytd_average",
+   "fieldtype": "Float",
+   "label": "FYTD Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_section",
+   "fieldtype": "Section Break",
+   "label": "1 Year"
+  },
+  {
+   "fieldname": "one_yr_pre_tax",
+   "fieldtype": "Float",
+   "label": "1 yr Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_average",
+   "fieldtype": "Float",
+   "label": "1 yr Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_section",
+   "fieldtype": "Section Break",
+   "label": "3 Year"
+  },
+  {
+   "fieldname": "three_yr_pre_tax",
+   "fieldtype": "Float",
+   "label": "3 yr Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_average",
+   "fieldtype": "Float",
+   "label": "3 yr Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_section",
+   "fieldtype": "Section Break",
+   "label": "5 Year"
+  },
+  {
+   "fieldname": "five_yr_pre_tax",
+   "fieldtype": "Float",
+   "label": "5 yr Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_average",
+   "fieldtype": "Float",
+   "label": "5 yr Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "since_inception_section",
+   "fieldtype": "Section Break",
+   "label": "Since Inception"
+  },
+  {
+   "fieldname": "since_inception_pre_tax",
+   "fieldtype": "Float",
+   "label": "Since Inception Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "since_inception_average",
+   "fieldtype": "Float",
+   "label": "Since Inception Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "sensex_section",
+   "fieldtype": "Section Break",
+   "label": "Sensex Benchmark"
+  },
+  {
+   "fieldname": "sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "sensex_average",
+   "fieldtype": "Float",
+   "label": "Sensex Average",
+   "precision": "2"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-07-23 12:28:05.616131",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "AIF fund level summary",
+ "naming_rule": "Autoincrement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "name_of_aif",
+ "track_changes": 1,
+ "track_seen": 1,
+ "track_views": 1
+}
