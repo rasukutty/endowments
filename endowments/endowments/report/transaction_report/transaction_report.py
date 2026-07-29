@@ -1,4 +1,4 @@
-from numpy import isin
+# from numpy import isin
 import frappe
 from frappe.utils import data, getdate, flt
 from collections import defaultdict
