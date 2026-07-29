@@ -205,6 +205,50 @@ def execute(filters=None):
         fund = normalize_key(p["fund_name"])
         date = to_date(getdate(p["date"]))
         price_map[fund][date] = flt(p["price"])
+
+    # ==================================================================
+    # PRICE PREFIX-SUM INDEX  (performance optimization)
+    #
+    # The avg_investment / sensex_avg computation needs, for every row:
+    #     sum of prices where  filter_start < d <= end_date
+    # Done naively (scan+sum the whole date series per row) this is
+    # O(rows x dates) — the main cause of the MIS slowdown.
+    #
+    # Since end_date is fixed for the whole report, we precompute ONCE
+    # per series a sorted date list + cumulative price sums, then answer
+    # each range-sum with two binary searches — O(log dates) per row.
+    #
+    #     range_sum(series, lo, hi) = sum of price[d] for lo < d <= hi
+    # ==================================================================
+    import bisect
+    _price_index = {}   # fund -> (sorted_dates:list, prefix:list) prefix[i]=sum of first i prices
+
+    def _build_price_index(fund):
+        date_prices = price_map.get(fund)
+        if not date_prices:
+            return ([], [0.0])
+        sdates = sorted(date_prices.keys())
+        prefix = [0.0] * (len(sdates) + 1)
+        for i, d in enumerate(sdates):
+            prefix[i + 1] = prefix[i] + date_prices[d]
+        return (sdates, prefix)
+
+    def _price_range_sum(fund, lo_exclusive, hi_inclusive):
+        """Sum of price[d] for lo_exclusive < d <= hi_inclusive (fast)."""
+        idx = _price_index.get(fund)
+        if idx is None:
+            idx = _build_price_index(fund)
+            _price_index[fund] = idx
+        sdates, prefix = idx
+        if not sdates:
+            return 0.0
+        # first index with date > lo_exclusive
+        left = bisect.bisect_right(sdates, lo_exclusive)
+        # first index with date > hi_inclusive
+        right = bisect.bisect_right(sdates, hi_inclusive)
+        if right <= left:
+            return 0.0
+        return prefix[right] - prefix[left]
     
     # mf_prices = frappe.get_all(
     #     "mutual fund prices",
@@ -467,21 +511,26 @@ def execute(filters=None):
     for row in rows:
         all_keys.add((row.isin, row.entity))
 
+    # Precompute key -> fund (ticker) once, instead of scanning `rows` per key
+    key_to_fund = {}
+    for row in rows:
+        k = (row.isin, row.entity)
+        if k not in key_to_fund:
+            key_to_fund[k] = normalize_key(row.get("ticker"))
+
     for key in all_keys:
-        isin, entity = key
-        fund = None
-        for row in rows:
-            if row.isin == isin and row.entity == entity:
-                fund = normalize_key(row.get("ticker"))
-                break
+        fund = key_to_fund.get(key)
         latest_price = 0
-        price_dates = price_map.get(fund, {})
-        if price_dates:
-            price_dates_sorted = sorted([d for d in price_dates if d <= end_date])
-            if price_dates_sorted:
-                latest_price = price_dates[price_dates_sorted[-1]]
+        idx = _price_index.get(fund)
+        if idx is None and fund is not None:
+            idx = _build_price_index(fund)
+            _price_index[fund] = idx
+        if idx and idx[0]:
+            sdates = idx[0]
+            pos = bisect.bisect_right(sdates, end_date)   # last date <= end_date
+            if pos > 0:
+                latest_price = price_map[fund][sdates[pos - 1]]
         closing_prices[key] = latest_price
-        # frappe.log_error(title="Closing Price Debug", message=f"ISIN: {isin}, Entity: {entity}, Fund: {fund}, Closing Price: {latest_price}")
 
     # 3. Add closing value as last cash flow if there are remaining units # Closing value as CF
     for key in cash_flows_map:
@@ -854,45 +903,25 @@ def execute(filters=None):
             # value_in_crores = round(closing_value / 1e7, 2) if closing_value else 0
             
             if ticker:
-                price_dates = price_map.get(ticker, {})
-                sensex_avg_price_dates = price_map.get(sensex, {})
                 avg_investment = 0
-                if price_dates:
+                has_fund_prices = bool(price_map.get(ticker))
+                if has_fund_prices:
+                    filter_start = max(txn_date, start_date)
                     if ttype == "BUY":
-                        filter_start = max(txn_date, start_date)
-                        relevant_dates = [d for d in price_dates if filter_start < d <= end_date]
-                        sum_prices = sum(price_dates[d] for d in relevant_dates)
+                        sum_prices = _price_range_sum(ticker, filter_start, end_date)
                         avg_investment = (quantity * sum_prices) / days_diff if sum_prices else 0
-                        # if benchmark != "NA" and bm_price_dates:
-                        #     filter_start = max(txn_date, start_date)
-                        #     relevant_dates = [d for d in bm_price_dates if filter_start < d <= end_date]
-                        #     sum_prices = sum(bm_price_dates[d] for d in relevant_dates)
-                        #     avg_benchmark = (bm_units * sum_prices) / days_diff
                         if benchmark != "NA":
-                            filter_start = max(txn_date, start_date)
-                            relevant_dates = [d for d in sensex_avg_price_dates if filter_start < d <= end_date]
-                            sum_prices = sum(sensex_avg_price_dates[d] for d in relevant_dates)
-                            sensex_avg = (sensex_units * sum_prices) / days_diff
+                            sx = _price_range_sum(sensex, filter_start, end_date)
+                            sensex_avg = (sensex_units * sx) / days_diff
                     elif ttype == "SELL":
-                        filter_start = max(txn_date, start_date)
-                        relevant_dates = [d for d in price_dates if filter_start < d <= end_date]
-                        sum_prices = sum(price_dates[d] for d in relevant_dates)
+                        sum_prices = _price_range_sum(ticker, filter_start, end_date)
                         avg_investment = -(quantity * sum_prices) / days_diff if sum_prices else 0
-                        # if benchmark != "NA" and bm_price_dates:
-                        #     filter_start = max(txn_date, start_date)
-                        #     relevant_dates = [d for d in bm_price_dates if filter_start < d <= end_date]
-                        #     sum_prices = sum(bm_price_dates[d] for d in relevant_dates)
-                        #     avg_benchmark = (bm_units * sum_prices) / days_diff
                         if benchmark != "NA":
-                            filter_start = max(txn_date, start_date)
-                            relevant_dates = [d for d in sensex_avg_price_dates if filter_start < d <= end_date]
-                            sum_prices = sum(sensex_avg_price_dates[d] for d in relevant_dates)
-                            sensex_avg = (sensex_units * sum_prices) / days_diff
+                            sx = _price_range_sum(sensex, filter_start, end_date)
+                            sensex_avg = (sensex_units * sx) / days_diff
                     elif ttype in ["INTEREST", "TDS"]:
-                        filter_start = max(txn_date, start_date)
-                        relevant_dates = [d for d in sensex_avg_price_dates if filter_start < d <= end_date]
-                        sum_prices = sum(sensex_avg_price_dates[d] for d in relevant_dates)
-                        sensex_avg = (sensex_units * sum_prices) / days_diff
+                        sx = _price_range_sum(sensex, filter_start, end_date)
+                        sensex_avg = (sensex_units * sx) / days_diff
             else:
                 avg_investment = -v_sign * (end_date - filter_date).days / ((end_date - start_date).days or 1)
                 
