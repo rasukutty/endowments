@@ -228,6 +228,11 @@ def _get_nearest_value(doctype, target_date):
     """
     if not frappe.db.exists("DocType", doctype):
         return None
+    # `doctype` is interpolated into the table name (cannot be parameterized).
+    # All callers pass hardcoded literals, but allowlist defensively so this
+    # can never become SQL injection if a future caller passes user input.
+    if doctype not in {"Sensextr", "CBI", "MIBOR"}:
+        return None
     try:
         row = frappe.db.sql(f"""
             SELECT value, date

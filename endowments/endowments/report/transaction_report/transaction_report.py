@@ -1561,6 +1561,14 @@ def execute(filters=None):
         return columns, final_data
 
 def get_nearest_value(doctype, target_date):
+    # `doctype` is interpolated into the table name (`tab{doctype}`), which
+    # cannot be parameterized. Today all callers pass hardcoded literals
+    # ("Sensextr", "CBI"), but validate defensively so a future caller can
+    # never turn this into SQL injection. Only allow known benchmark tables.
+    _ALLOWED_BENCHMARK_DOCTYPES = {"Sensextr", "CBI", "MIBOR"}
+    if doctype not in _ALLOWED_BENCHMARK_DOCTYPES:
+        frappe.throw(f"Unsupported benchmark doctype: {doctype}")
+
     row = frappe.db.sql(f"""
         SELECT value, date
         FROM `tab{doctype}`
@@ -2325,6 +2333,19 @@ def get_fund_detail(isin=None, entity=None, start_date=None, end_date=None):
     Used by the endowment dashboard fund detail view.
     """
     from frappe.utils import getdate, flt
+
+    # Access control — this endpoint returns transaction-level financial
+    # detail, so it must enforce the same read permission as every other
+    # dashboard method. Without this, any authenticated user could enumerate
+    # positions via /api/method/...get_fund_detail.
+    if not frappe.has_permission("Transactions", "read"):
+        frappe.throw("You are not permitted to view endowment data.")
+
+    # Validate/normalise inputs before use.
+    isin = (isin or "").strip()
+    entity = (entity or "").strip()
+    if not isin or not entity:
+        frappe.throw("isin and entity are required.")
 
     start_date = to_date(getdate(start_date))
     end_date = to_date(getdate(end_date))

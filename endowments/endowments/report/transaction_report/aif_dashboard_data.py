@@ -30,6 +30,18 @@ def _to_cr(value):
     return flt(value) / _CR_DIVISOR if _CR_DIVISOR else flt(value)
 
 
+def _check_permission():
+    """Access control for all AIF dashboard endpoints.
+
+    Every whitelisted method here returns endowment/AIF financial data, so
+    each must verify the caller has read permission on the underlying
+    DocType. Without this, any authenticated user could pull the data via
+    /api/method/... regardless of role.
+    """
+    if not frappe.has_permission(DOCTYPE, "read"):
+        frappe.throw("You are not permitted to view AIF data.")
+
+
 def _normalize_multiselect(value):
     """Accept a JSON string, list, comma string, or single value -> list."""
     if value is None or value == "":
@@ -119,6 +131,7 @@ def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
     - AUM by Asset Class (Cr.): sum(value) grouped by `asset_type`, desc.
     """
     # Note: the tab's "Asset Class" dropdown maps to `asset_type` here.
+    _check_permission()
     filters = _build_filters(
         status=status, asset_type=asset_class,
         fund_group=fund_group, fund_name=fund_name,
@@ -168,6 +181,7 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
         TVPI = (received + value) / dd
     Also surfaces First DD (earliest) and Category for the header chips.
     """
+    _check_permission()
     filters = _build_filters(
         asset_type=asset_type, asset_sub_type=asset_sub_type,
         fund_group=fund_group, fund_name=fund_name,
@@ -222,6 +236,7 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
 @frappe.whitelist()
 def get_aif_filter_options():
     """Distinct values for the dashboard dropdowns."""
+    _check_permission()
     def _distinct(field):
         vals = frappe.get_all(DOCTYPE, fields=[field], distinct=True)
         out = sorted({(v.get(field) or "").strip() for v in vals if v.get(field)})
