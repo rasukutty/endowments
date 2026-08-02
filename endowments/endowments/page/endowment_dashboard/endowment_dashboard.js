@@ -2282,7 +2282,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                             <input id="searchBox" class="search" placeholder="Filter rows…">
                         </div>
                         <label id="croresToggle" class="crores-toggle" title="Show closing, avg investment and signed value in crores">
-                            <input type="checkbox" id="croresCheck">
+                            <input type="checkbox" id="croresCheck" checked>
                             <span>Show in Crores</span>
                         </label>
                         <button id="exportBtn" class="btn-action">Export</button>
@@ -2312,7 +2312,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
     // Drilldown money-display toggle: false = full rupees, true = crores.
     // Controlled by the "Show in Crores" checkbox in the modal header.
-    let showInCrores = false;
+    let showInCrores = true;
 
     // Format a rupee amount for the drilldown money columns, honouring the
     // crores toggle. Empty/zero → "" so the table stays clean.
@@ -3783,5 +3783,53 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
     // ============================================================
     refreshCards();          // populates Performance KPI grid (hidden view)
     activateView("mis");     // show MIS Summary and fetch its data
+
+    // ============================================================
+    //  PRICE FRESHNESS BAR — shows the latest available price date
+    //  for each price source (Mutual Fund / Other Investment /
+    //  OI ISIN-Entity / AIF). Nearest-prior pricing means a source
+    //  may lag the report's end_date; this makes that visible.
+    // ============================================================
+    (function initPriceFreshness() {
+        // Inject a slim bar just under the page header if not present.
+        if (!page.main.find('#price-freshness').length) {
+            const bar = $(`
+                <div id="price-freshness" style="
+                    display:flex; flex-wrap:wrap; gap:18px; align-items:center;
+                    padding:8px 28px; font-family:'IBM Plex Mono',monospace;
+                    font-size:11px; color:#64748b;
+                    background:#fafbfc; border-bottom:1px solid #e5e7eb;">
+                    <span style="font-weight:600; letter-spacing:0.08em;
+                        text-transform:uppercase; color:#475569;">Prices as of</span>
+                    <span data-fresh="mutual_fund">MF: …</span>
+                    <span data-fresh="other_investment">OI: …</span>
+                    <span data-fresh="aif">AIF: …</span>
+                </div>`);
+            // Place at the very top of the page body content.
+            page.main.prepend(bar);
+        }
+
+        frappe.call({
+            method: "endowments.endowments.report.transaction_report.transaction_report.get_price_freshness",
+            callback: function (r) {
+                const f = (r && r.message) || {};
+                const labels = {
+                    mutual_fund: 'MF',
+                    other_investment: 'OI',
+                    aif: 'AIF',
+                };
+                Object.keys(labels).forEach(function (k) {
+                    const el = page.main.find(`#price-freshness [data-fresh="${k}"]`);
+                    const d = f[k] ? String(f[k]).slice(0, 10) : '—';
+                    el.text(`${labels[k]}: ${d}`);
+                });
+            },
+            error: function () {
+                page.main.find('#price-freshness [data-fresh]').each(function () {
+                    $(this).text($(this).text().replace('…', '—'));
+                });
+            }
+        });
+    })();
 
 };

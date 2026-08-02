@@ -318,6 +318,95 @@ def execute(filters=None):
         conc = normalize_key(p["conc"])
         date = to_date(getdate(p["date"]))
         aif_price_map[conc][date] = flt(p["price"])
+
+    # ==================================================================
+    # NEAREST-PRIOR-PRICE HELPERS  (for all four price maps)
+    #
+    # A transaction / start_date / end_date can fall on a weekend, holiday,
+    # or any day with no quoted price. These helpers return the price on the
+    # requested date if present, else the most recent price ON OR BEFORE it.
+    #
+    # Map shapes:
+    #   price_map          {fund: {date: price}}            -> _np2
+    #   oi_price_map       {conc: {date: price}}            -> _np2
+    #   aif_price_map      {conc: {date: price}}            -> _np2
+    #   oi_isin_price_map  {isin: {date: {entity: price}}}  -> _np3
+    #
+    # We also record the LATEST available price DATE for each map so the
+    # dashboard can display "prices as of <date>" freshness indicators.
+    # ==================================================================
+    _nearest_cache = {}   # (map_id, key) -> sorted list of dates (memoized)
+
+    def _sorted_dates(pmap, key, map_id):
+        ck = (map_id, key)
+        sd = _nearest_cache.get(ck)
+        if sd is None:
+            dp = pmap.get(key)
+            sd = sorted(dp.keys()) if dp else []
+            _nearest_cache[ck] = sd
+        return sd
+
+    def _np2(pmap, key, target_date, default=0.0, map_id="p"):
+        """Nearest price on/before target_date from a {key:{date:price}} map."""
+        if target_date is None:
+            return default
+        target_date = to_date(getdate(target_date))
+        dp = pmap.get(key)
+        if not dp:
+            return default
+        if target_date in dp:                      # exact hit (fast path)
+            return flt(dp[target_date])
+        sd = _sorted_dates(pmap, key, map_id)
+        pos = bisect.bisect_right(sd, target_date)  # last date <= target
+        return flt(dp[sd[pos - 1]]) if pos > 0 else default
+
+    def _np3(pmap, isin, target_date, entity, default=0.0, map_id="oiisin"):
+        """Nearest price on/before target_date from a
+        {isin:{date:{entity:price}}} map, for a specific entity."""
+        if target_date is None:
+            return default
+        target_date = to_date(getdate(target_date))
+        date_map = pmap.get(isin)
+        if not date_map:
+            return default
+        if target_date in date_map and entity in date_map[target_date]:
+            return flt(date_map[target_date][entity])
+        # walk dates <= target, newest first, until one has this entity
+        cand = sorted((d for d in date_map if d <= target_date), reverse=True)
+        for d in cand:
+            if entity in date_map[d]:
+                return flt(date_map[d][entity])
+        return default
+
+    def _latest_date_2(pmap):
+        """Most recent date across ALL keys in a {key:{date:...}} map."""
+        latest = None
+        for dp in pmap.values():
+            if dp:
+                mx = max(dp.keys())
+                if latest is None or mx > latest:
+                    latest = mx
+        return latest
+
+    def _latest_date_3(pmap):
+        """Most recent date across a {isin:{date:{entity:...}}} map."""
+        latest = None
+        for date_map in pmap.values():
+            if date_map:
+                mx = max(date_map.keys())
+                if latest is None or mx > latest:
+                    latest = mx
+        return latest
+
+    # Latest available price date per map — surfaced to the dashboard so
+    # users can see how fresh each price source is.
+    price_freshness = {
+        "mutual_fund":      _latest_date_2(price_map),
+        "other_investment": _latest_date_2(oi_price_map),
+        "oi_isin":          _latest_date_3(oi_isin_price_map),
+        "aif":              _latest_date_2(aif_price_map),
+    }
+
     # --- Query transactions ---
     rows = frappe.get_all(
         "Transactions",
@@ -366,11 +455,11 @@ def execute(filters=None):
         is_opening_or_start = txn_date <= start_date
         if benchmark and benchmark != "NA":
             sensex_price_dates = price_map.get(sensext, {})
-            sensex_price = sensex_price_dates.get(xirr_date, 0)
-            sensex_value_price = sensex_price_dates.get(xirr_date, 0)
+            sensex_price = _np2(price_map, sensext, xirr_date, 0, "p")
+            sensex_value_price = _np2(price_map, sensext, xirr_date, 0, "p")
 
-        # Get price for this transaction date
-        price = price_map.get(ticker, {}).get(xirr_date, row.unit_cost)
+        # Get price for this transaction date (nearest on/before), else unit_cost
+        price = _np2(price_map, ticker, xirr_date, flt(row.unit_cost), "p")
         v_sign = 0.0
         if ticker:
             if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
@@ -461,7 +550,7 @@ def execute(filters=None):
                 if key != previous_key:
                     if is_opening_or_start:
                         # price = oi_isin_price_map.get(isin, {}).get(start_date, {}).get(conc, 0)
-                        price = oi_price_map.get(conc, {}).get(start_date, 0)
+                        price = _np2(oi_price_map, conc, start_date, 0, "oi")
                         v_sign = -price
                         previous_key = key
                     else:
@@ -550,7 +639,7 @@ def execute(filters=None):
         isin, entity = key
         isin_key = normalize_key(isin)
         entity_key = normalize_key(entity)
-        closing_value = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
+        closing_value = _np3(oi_isin_price_map, isin_key, end_date, entity_key, 0, "oiisin")
         # if not closing_value:
         #     continue
 
@@ -570,7 +659,7 @@ def execute(filters=None):
         if abs(sensex_units) < EPSILON:
             closing_value = 0
         else:
-            closing_price = price_map.get(sensext, {}).get(end_date, 0)
+            closing_price = _np2(price_map, sensext, end_date, 0, "p")
             closing_value = sensex_units * closing_price
         
         sensex_cash_flows_map[key].append((end_date, closing_value))
@@ -797,11 +886,11 @@ def execute(filters=None):
                 # bm_price = bm_price_dates.get(txn_date, 0)
                 # bm_value_price = bm_price_dates.get(filter_date, 0)
                 sensex_price_dates = price_map.get(sensext, {})
-                sensex_price = sensex_price_dates.get(filter_date, 0)
-                sensex_value_price = sensex_price_dates.get(filter_date, 0)
+                sensex_price = _np2(price_map, sensext, filter_date, 0, "p")
+                sensex_value_price = _np2(price_map, sensext, filter_date, 0, "p")
                 # sensex_avg_price_dates = price_map.get(sensex, {})
             if ticker:
-                price = price_map.get(ticker, {}).get(filter_date, 0)
+                price = _np2(price_map, ticker, filter_date, 0, "p")
                 if ttype in ["BUY", "DONATION FUNDS", "SB INTEREST"]:
                     q_sign = -quantity
                     if is_opening_or_start:
@@ -870,7 +959,7 @@ def execute(filters=None):
                     q_sign = quantity
                     if key != previous_key:
                         if is_opening_or_start:
-                            price = oi_price_map.get(conc, {}).get(start_date, 0)
+                            price = _np2(oi_price_map, conc, start_date, 0, "oi")
                             v_sign = -price
                             total_investment = -price
                         else:
@@ -961,7 +1050,7 @@ def execute(filters=None):
                     if is_aif_pe:
                         # closing_value_opening = oi_isin_price_map.get(isin, {}).get(start_date, {}).get(entity, 0)
                         conc_key = normalize_key(row.conc)
-                        closing_value_opening = -(aif_price_map.get(conc_key, {}).get(start_date, 0))
+                        closing_value_opening = -(_np2(aif_price_map, conc_key, start_date, 0, "aif"))
                         # frappe.log_error(title="Opening Value Debug", message=f"ISIN: {isin}, Entity: {entity}, Opening Value: {closing_value_opening}")
                     else:
                         closing_value_opening = -v_sign
@@ -1124,7 +1213,7 @@ def execute(filters=None):
                 if ticker:
                     if is_aif_pe:    
                         conc_key = normalize_key(row.conc)
-                        closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
+                        closing_value = _np2(aif_price_map, conc_key, end_date, 0, "aif")
                         closing_value_accumulator[key] += closing_value                            
                         value_with_sign = closing_value_map.get(key, 0)
                         value_with_sign_accumulator[key] += value_with_sign
@@ -1147,7 +1236,7 @@ def execute(filters=None):
                         closing_value_accumulator[key] += closing_value
                         total_return = value_with_sign_key_accumulator[key] + closing_value_map.get(key, 0)
                 else:
-                    closing_value = oi_isin_price_map.get(isin_key, {}).get(end_date, {}).get(entity_key, 0)
+                    closing_value = _np3(oi_isin_price_map, isin_key, end_date, entity_key, 0, "oiisin")
                     value_with_sign = closing_value
                     value_with_sign_key_accumulator[key] += value_with_sign
                     if quantity_with_sign_key_accumulator[key] == 0:
@@ -1160,7 +1249,7 @@ def execute(filters=None):
                     total_return = value_with_sign_key_accumulator[key]
                     if is_aif_pe:    
                         conc_key = normalize_key(row.conc)
-                        closing_value = aif_price_map.get(conc_key, {}).get(end_date, 0)
+                        closing_value = _np2(aif_price_map, conc_key, end_date, 0, "aif")
                     closing_value_accumulator[key] += closing_value
                         
                 is_equity = (row.get("new_mis") or "").upper() == "EQUITY"
@@ -1279,7 +1368,7 @@ def execute(filters=None):
                     sensex_closing_units = 0
                     sensex_closing_value = 0
                     sensex_closing_units = sensex_units_accumulator[key]
-                    sensex_price = sensex_price_dates.get(end_date, 0)
+                    sensex_price = _np2(price_map, sensext, end_date, 0, "p")
                     sensex_closing_value = sensex_closing_units * sensex_price
                     sensex_closing_value_accumulator[key] += sensex_closing_value
                     sensex_closing_units_accumulator[key] += sensex_closing_units
@@ -2096,6 +2185,40 @@ def get_distinct_transaction_values(fieldname, txt=None, page_length=20, filters
     # MultiSelectList expects [value, description] pairs
     # return [[r["value"], ""] for r in rows]
     return [{"value": r["value"], "description": ""} for r in rows]
+
+
+# ======================================================================
+#  PRICE FRESHNESS — latest available price date per source
+# ======================================================================
+@frappe.whitelist()
+def get_price_freshness():
+    """Return the most recent price date available in each price source.
+
+    Powers the dashboard's "prices as of <date>" freshness indicators for
+    Mutual Fund, Other Investment (conc), Other Investment (isin/entity),
+    and AIF valuation series. Cheap: one MAX(date) per source table.
+    """
+    if not frappe.has_permission("Transactions", "read"):
+        frappe.throw("You are not permitted to view endowment data.")
+
+    def _max_date(sql):
+        try:
+            row = frappe.db.sql(sql, as_dict=True)
+            return str(row[0]["d"]) if row and row[0].get("d") else None
+        except Exception:
+            return None
+
+    return {
+        "mutual_fund": _max_date(
+            "SELECT MAX(`date`) AS d FROM `tabmutual fund prices`"),
+        "other_investment": _max_date(
+            "SELECT MAX(`date`) AS d FROM `tabother investment value`"),
+        # oi_isin shares the same value table as other_investment
+        # "oi_isin": _max_date(
+        #     "SELECT MAX(`date`) AS d FROM `tabother investment value`"),
+        "aif": _max_date(
+            "SELECT MAX(`date`) AS d FROM `tabAIF value`"),
+    }
 
 
 # ======================================================================

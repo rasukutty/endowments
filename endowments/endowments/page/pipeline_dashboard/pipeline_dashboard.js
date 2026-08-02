@@ -780,6 +780,11 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
         frappe.call({
             method: 'frappe.client.get_list',
+            // Do not surface Frappe's default "Not permitted" server dialog
+            // as a blocking popup; the error handler below renders an inline
+            // empty/no-access state instead. (Grant read permission on the
+            // Pipeline doctypes to actually populate the page.)
+            freeze: false,
             args: {
                 doctype: 'Pipeline',
                 fields: ['name', 'fund', 'fund_house', 'month', 'details', 'updates', 'status', 'is_there_any_followup', 'if_yes', 'nature_of_the_engagement', 'fund_members_present_in_the_meeting'],
@@ -796,6 +801,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                 // Step 1: fetch endowment team
                 frappe.call({
                     method: 'frappe.client.get_list',
+                    freeze: false,
                     args: {
                         doctype: 'Pipeline Endowment Team',
                         fields: ['parent', 'team_member'],
@@ -815,6 +821,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                         // Step 2: fetch key persons — filter client-side by whether parent is a Pipeline record
                         frappe.call({
                             method: 'frappe.client.get_list',
+                            freeze: false,
                             args: {
                                 doctype: 'Fund Pipeline Key Person',
                                 fields: ['parent', 'key_person', 'contact', 'email', 'status'],
@@ -835,6 +842,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                                 // Step 3: fetch meeting documents
                                 frappe.call({
                                     method: 'frappe.client.get_list',
+                                    freeze: false,
                                     args: {
                                         doctype: 'Pipeline Meeting Document',
                                         fields: ['parent', 'fund_document'],
@@ -852,13 +860,13 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                                         }));
                                         finishLoad();
                                     },
-                                    error: () => finishLoad(),
+                                    error: () => { if (frappe.hide_msgprint) frappe.hide_msgprint(true); finishLoad(); },
                                 });
                             },
-                            error: () => finishLoad(),
+                            error: () => { if (frappe.hide_msgprint) frappe.hide_msgprint(true); finishLoad(); },
                         });
                     },
-                    error: () => finishLoad(),
+                    error: () => { if (frappe.hide_msgprint) frappe.hide_msgprint(true); finishLoad(); },
                 });
 
                 function finishLoad() {
@@ -870,8 +878,11 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                 }
             },
             error: () => {
+                // Hide any server error dialog Frappe may have queued, then
+                // show an inline message instead of a blocking popup.
+                if (frappe.hide_msgprint) frappe.hide_msgprint(true);
                 document.getElementById('pl-tbody').innerHTML =
-                    `<tr><td colspan="10" class="pl-table-empty">Failed to load. Please refresh.</td></tr>`;
+                    `<tr><td colspan="10" class="pl-table-empty">No pipeline data available (or you don't have access).</td></tr>`;
             }
         });
     }
