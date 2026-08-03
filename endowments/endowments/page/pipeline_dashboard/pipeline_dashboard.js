@@ -804,6 +804,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                     freeze: false,
                     args: {
                         doctype: 'Pipeline Endowment Team',
+                        parent: 'Pipeline',
                         fields: ['parent', 'team_member'],
                         limit_page_length: 0,
                     },
@@ -824,6 +825,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                             freeze: false,
                             args: {
                                 doctype: 'Fund Pipeline Key Person',
+                                parent: 'Pipeline',
                                 fields: ['parent', 'key_person', 'contact', 'email', 'status'],
                                 limit_page_length: 0,
                             },
@@ -845,6 +847,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
                                     freeze: false,
                                     args: {
                                         doctype: 'Pipeline Meeting Document',
+                                        parent: 'Pipeline',
                                         fields: ['parent', 'fund_document'],
                                         limit_page_length: 0,
                                     },
