@@ -2442,6 +2442,7 @@ function openFileInTab(fileUrl) {
     })
     .catch(() => frappe.show_alert({ message: 'Could not open file', indicator: 'red' }));
 }
+window.openFileInTab = openFileInTab;
 
 function renderPage() {
     const tbody    = document.getElementById('fdd-tbody');
