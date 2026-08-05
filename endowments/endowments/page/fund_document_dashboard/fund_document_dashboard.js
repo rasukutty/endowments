@@ -2409,16 +2409,6 @@ function renderBarChart(id, entries, color) {
 }
 
 // ── TABLE ─────────────────────────────────────────────────────────────────────
-// original_filename/file_extension can be blank or a bare descriptive name with
-// no ".ext" suffix — fall back to the extension on the actual stored file URL.
-function resolveExt(fileExtension, fileUrl) {
-    if (fileExtension) return fileExtension.toLowerCase();
-    const parts = (fileUrl || '').split('.');
-    if (parts.length < 2) return '';
-    const last = parts.pop();
-    return /^[A-Za-z0-9]{1,5}$/.test(last) ? last.toLowerCase() : '';
-}
-
 function extClass(ext) {
     if (!ext) return 'fdd-ext-other';
     const e = ext.toLowerCase();
@@ -2491,7 +2481,7 @@ function renderPage() {
         return;
     }
     tbody.innerHTML = pageRows.map(r => {
-        const ext   = resolveExt(r.file_extension, r.file);
+        const ext   = (r.file_extension || '').toLowerCase();
         const link  = r.file
             ? `<a href="#" class="fdd-file-open"
                    data-file-url="${encodeURIComponent(r.file)}"
@@ -3673,17 +3663,7 @@ function openPreviewPanel(fileUrl, filename, meta) {
     // Wire "Open in new tab"
     document.getElementById('btn-preview-newtab').onclick = () => openFileInTab(fileUrl, filename);
 
-    // original_filename can be a bare descriptive name with no ".ext" suffix,
-    // so filename.split('.').pop() would wrongly return the whole name.
-    // Only trust a split result that looks like a real extension (<=5 chars,
-    // no spaces); otherwise fall back to the extension on the actual file URL.
-    const _extFromName = (n) => {
-        const parts = (n || '').split('.');
-        if (parts.length < 2) return '';
-        const last = parts.pop();
-        return /^[A-Za-z0-9]{1,5}$/.test(last) ? last : '';
-    };
-    const ext = (meta.ext || _extFromName(filename) || _extFromName(fileUrl)).toLowerCase();
+    const ext = (meta.ext || filename.split('.').pop()).toLowerCase();
 
     if (['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) {
         fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
@@ -3831,10 +3811,10 @@ function renderFundDocs(fundName, docs) {
                            data-mon="${_esc(r.month||'')}"
                            data-cat="${_esc(r.category||'')}"
                            data-ref="${_esc(r.file_reference||'')}"
-                           data-ext="${_esc(resolveExt(r.file_extension, r.file))}">
+                           data-ext="${_esc((r.file_extension||'').toLowerCase())}">
                            📄 ${_esc(r.original_filename||'Open')}</a>`
                     : `<span style="color:var(--gray-300)">${_esc(r.original_filename||'No file')}</span>`;
-                const ext = resolveExt(r.file_extension, r.file);
+                const ext = r.file_extension || '';
                 return `<div class="fdd-fund-doc-row">
                     ${q !== 'No Quarter' ? `<span class="fdd-qtr-chip fdd-fund-doc-qtr">${q}</span>` : ''}
                     ${r.category ? `<span class="fdd-cat-chip" style="font-size:11px" title="${_esc(_catLabel(r.category))}">${_esc(_catLabel(r.category))}</span>` : ''}
