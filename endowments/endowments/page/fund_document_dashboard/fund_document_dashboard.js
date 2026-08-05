@@ -2444,6 +2444,29 @@ function openFileInTab(fileUrl) {
 }
 window.openFileInTab = openFileInTab;
 
+// Fetch as a Blob and save it using the original filename (instead of the
+// blob:// URL's random name, which is what a plain window.open download gets).
+function downloadFileWithName(fileUrl, filename) {
+    frappe.show_alert({ message: 'Downloading…', indicator: 'blue' });
+    fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
+        credentials: 'same-origin',
+        headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
+    })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(blob => {
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename || fileUrl.split('/').pop();
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
+    })
+    .catch(() => frappe.show_alert({ message: 'Could not download file', indicator: 'red' }));
+}
+window.downloadFileWithName = downloadFileWithName;
+
 function renderPage() {
     const tbody    = document.getElementById('fdd-tbody');
     const pageRows = filteredRows.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE);
@@ -3666,7 +3689,7 @@ function openPreviewPanel(fileUrl, filename, meta) {
             <div class="fdd-preview-no-icon">${icon}</div>
             <div class="fdd-preview-no-title">${ext.toUpperCase()} — Preview Not Available</div>
             <div class="fdd-preview-no-sub">${ext.toUpperCase()} files cannot be previewed in the browser.</div>
-            <button class="fdd-btn fdd-btn-primary" onclick="openFileInTab('${_esc(fileUrl)}')">⬇ Download File</button>
+            <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName('${_esc(fileUrl)}', '${_esc(filename)}')">⬇ Download File</button>
         </div>`;
     }
 }
