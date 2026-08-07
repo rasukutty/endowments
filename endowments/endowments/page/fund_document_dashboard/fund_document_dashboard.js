@@ -238,7 +238,7 @@ $('<style id="fdd-styles">').text(`
   }
   .fdd-filter-row {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(8, 1fr);
     gap: 10px;
     width: 100%;
   }
@@ -1502,6 +1502,11 @@ page.main.html(`
           <div class="fdd-ms-trigger" id="ms-cat-trigger">All Categories</div>
           <div class="fdd-ms-dropdown" id="ms-cat-drop"><div id="ms-cat-items"></div></div>
         </div>
+        <div class="fdd-filter-group">
+          <label>Extension</label>
+          <div class="fdd-ms-trigger" id="ms-ext-trigger">All Extensions</div>
+          <div class="fdd-ms-dropdown" id="ms-ext-drop"><div id="ms-ext-items"></div></div>
+        </div>
       </div>
       <div class="fdd-filter-btns-row">
         <button class="fdd-btn fdd-btn-primary" id="btn-search">🔍 Search</button>
@@ -1936,12 +1941,12 @@ function _catLabel(code) {
 }
 let allAssetHeads = [];           // [{id, label, shortcode}]
 let subHeadCache  = {};           // { asset_head_id: [{id, label}] }
-let sortCol = 'financial_year', sortAsc = false;
+let sortCol = 'creation', sortAsc = false;
 let currentPage = 1, currentTab = 'clean';
 const PAGE_SIZE   = 50;
 const MONTH_ORDER = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
 const QTR_ORDER   = ['Q1','Q2','Q3','Q4'];
-const selections  = { ah: new Set(), sh: new Set(), fund: new Set(), fy: new Set(), qtr: new Set(), mon: new Set(), cat: new Set(), 'comp-fy': new Set(), 'comp-fund': new Set(), 'comp-cat': new Set() };
+const selections  = { ah: new Set(), sh: new Set(), fund: new Set(), fy: new Set(), qtr: new Set(), mon: new Set(), cat: new Set(), ext: new Set(), 'comp-fy': new Set(), 'comp-fund': new Set(), 'comp-cat': new Set() };
 
 // ── TABS ──────────────────────────────────────────────────────────────────────
 document.querySelectorAll('.fdd-tab').forEach(tab => {
@@ -2064,7 +2069,7 @@ function makeMultiselect(triggerId, dropId, itemsId, key, searchId) {
         });
     }
 
-    const labels = { ah:'All Asset Classes', sh:'All Sub Asset Classes', fund:'All Funds', fy:'All Years', qtr:'All Quarters', mon:'All Months', cat:'All Categories', 'comp-fy':'All Years', 'comp-fund':'All Funds', 'comp-cat':'All Categories' };
+    const labels = { ah:'All Asset Classes', sh:'All Sub Asset Classes', fund:'All Funds', fy:'All Years', qtr:'All Quarters', mon:'All Months', cat:'All Categories', ext:'All Extensions', 'comp-fy':'All Years', 'comp-fund':'All Funds', 'comp-cat':'All Categories' };
 
     // Central refresh — called after every toggle, clear, and window-resize
     const refresh = () => _buildTriggerLabel(trigger, [...selections[key]], labels[key]);
@@ -2110,10 +2115,11 @@ const msFy   = makeMultiselect('ms-fy-trigger','ms-fy-drop','ms-fy-items','fy');
 const msQtr  = makeMultiselect('ms-qtr-trigger','ms-qtr-drop','ms-qtr-items','qtr');
 const msMon  = makeMultiselect('ms-mon-trigger','ms-mon-drop','ms-mon-items','mon');
 const msCat  = makeMultiselect('ms-cat-trigger','ms-cat-drop','ms-cat-items','cat');
+const msExt  = makeMultiselect('ms-ext-trigger','ms-ext-drop','ms-ext-items','ext');
 
 // Recompute "+N more" truncation whenever the viewport is resized
 window.addEventListener('resize', () => {
-    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat].forEach(ms => ms.refresh());
+    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach(ms => ms.refresh());
 });
 
 // ── FETCH ─────────────────────────────────────────────────────────────────────
@@ -2290,6 +2296,7 @@ function cascadeFilters() {
         if (exceptKey !== 'qtr'  && selections.qtr.size  && !selections.qtr.has(r.quarter))        return false;
         if (exceptKey !== 'mon'  && selections.mon.size  && !selections.mon.has(r.month))           return false;
         if (exceptKey !== 'cat'  && selections.cat.size  && !selections.cat.has(r.category))        return false;
+        if (exceptKey !== 'ext'  && selections.ext.size  && !selections.ext.has(resolveExt(r.file_extension, r.file))) return false;
         return true;
     }
 
@@ -2298,6 +2305,7 @@ function cascadeFilters() {
     const fundVals = [...new Set(src.filter(r => matchExcept(r,'fund')).map(r => r.fund_name).filter(Boolean))].sort();
     const fyVals   = [...new Set(src.filter(r => matchExcept(r,'fy')).map(r => r.financial_year).filter(Boolean))].sort().reverse();
     const catVals  = [...new Set(src.filter(r => matchExcept(r,'cat')).map(r => r.category).filter(Boolean))].sort();
+    const extVals  = [...new Set(src.filter(r => matchExcept(r,'ext')).map(r => resolveExt(r.file_extension, r.file)).filter(Boolean))].sort();
 
     // Remove stale selections that are no longer valid given other active filters
     selections.ah.forEach(v   => { if (!ahVals.includes(v))   selections.ah.delete(v); });
@@ -2305,6 +2313,7 @@ function cascadeFilters() {
     selections.fund.forEach(v => { if (!fundVals.includes(v)) selections.fund.delete(v); });
     selections.fy.forEach(v   => { if (!fyVals.includes(v))   selections.fy.delete(v); });
     selections.cat.forEach(v  => { if (!catVals.includes(v))  selections.cat.delete(v); });
+    selections.ext.forEach(v  => { if (!extVals.includes(v))  selections.ext.delete(v); });
 
     msAh.populate(ahVals);
     msSh.populate(shVals);
@@ -2313,6 +2322,7 @@ function cascadeFilters() {
     msQtr.populate(['Q1','Q2','Q3','Q4']);
     msMon.populate(MONTH_ORDER);
     msCat.populate(catVals.map(code => ({ value: code, label: _catLabel(code) })));
+    msExt.populate(extVals.map(e => ({ value: e, label: e.toUpperCase() })));
 }
 
 function applyFilters() {
@@ -2327,6 +2337,7 @@ function applyFilters() {
         if (selections.qtr.size  && !selections.qtr.has(r.quarter)) return false;
         if (selections.mon.size  && !selections.mon.has(r.month)) return false;
         if (selections.cat.size  && !selections.cat.has(r.category)) return false;
+        if (selections.ext.size  && !selections.ext.has(resolveExt(r.file_extension, r.file))) return false;
         if (search) {
             const hay = [r.current_fund_status,r.asset_head_name,r.sub_head_name,r.fund_name,r.financial_year,r.month,r.quarter,r.category,r.file_reference,r.original_filename].join(' ').toLowerCase();
             if (!hay.includes(search)) return false;
@@ -3478,6 +3489,7 @@ function saveCurrentFilter() {
             qtr:    [...selections.qtr],
             mon:    [...selections.mon],
             cat:    [...selections.cat],
+            ext:    [...selections.ext],
         });
         localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(saved));
         renderSavedFilters();
@@ -3487,7 +3499,7 @@ function saveCurrentFilter() {
 
 function applySavedFilter(filter) {
     if (!filter) return;
-    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat].forEach(ms => ms.clear());
+    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach(ms => ms.clear());
     (filter.ah  ||[]).forEach(v => selections.ah.add(v));
     (filter.sh  ||[]).forEach(v => selections.sh.add(v));
     (filter.fund||[]).forEach(v => selections.fund.add(v));
@@ -3495,8 +3507,9 @@ function applySavedFilter(filter) {
     (filter.qtr ||[]).forEach(v => selections.qtr.add(v));
     (filter.mon ||[]).forEach(v => selections.mon.add(v));
     (filter.cat ||[]).forEach(v => selections.cat.add(v));
+    (filter.ext ||[]).forEach(v => selections.ext.add(v));
     populateFilters();
-    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat].forEach(ms => ms.refresh());
+    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach(ms => ms.refresh());
     applyFilters();
 }
 
@@ -3971,7 +3984,7 @@ document.getElementById('btn-search').addEventListener('click', applyFilters);
 // Needs Review KPI card → click to switch to Needs Review tab
 
 document.getElementById('btn-clear').addEventListener('click', () => {
-    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat].forEach(ms => ms.clear());
+    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach(ms => ms.clear());
     document.getElementById('fdd-search').value = '';
     applyFilters();
 });
