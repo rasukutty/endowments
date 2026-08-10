@@ -1011,14 +1011,26 @@ $('<style id="fdd-styles">').text(`
   .fdd-preview-no-icon  { font-size: 56px; }
   .fdd-preview-no-title { font-size: 16px; font-weight: 700; color: var(--gray-700); }
   .fdd-preview-no-sub   { font-size: 13px; color: var(--gray-400); }
-  .fdd-preview-office-wrap { display: flex; flex-direction: column; height: 100%; }
-  .fdd-preview-office-wrap iframe { flex: 1; width: 100%; border: none; }
-  .fdd-preview-office-hint {
-    flex-shrink: 0; padding: 8px 14px; font-size: 11.5px; color: var(--gray-400);
-    background: var(--gray-50); border-top: 1px solid var(--gray-100);
-    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  .fdd-preview-docx {
+    height: 100%; overflow-y: auto; padding: 24px 28px; font-size: 13.5px;
+    color: var(--gray-800); line-height: 1.6;
   }
-  .fdd-preview-office-hint .fdd-btn { padding: 3px 10px; font-size: 11.5px; }
+  .fdd-preview-docx img { max-width: 100%; }
+  .fdd-preview-img-fallback {
+    display: inline-block; padding: 3px 9px; margin: 2px 0; font-size: 11.5px;
+    color: var(--gray-400); background: var(--gray-50); border: 1px dashed var(--gray-200);
+    border-radius: var(--r-sm);
+  }
+  .fdd-preview-docx table { border-collapse: collapse; margin: 8px 0; }
+  .fdd-preview-docx table td, .fdd-preview-docx table th { border: 1px solid var(--gray-200); padding: 4px 8px; }
+  .fdd-preview-pptx { height: 100%; overflow-y: auto; padding: 20px; }
+  .fdd-preview-slide {
+    background: var(--gray-50); border: 1px solid var(--gray-100); border-radius: var(--r-sm);
+    padding: 14px 16px; margin-bottom: 12px; font-size: 13px; color: var(--gray-800);
+  }
+  .fdd-preview-slide-num { font-weight: 700; font-size: 11px; color: var(--gray-400); text-transform: uppercase; margin-bottom: 8px; }
+  .fdd-preview-slide ul { margin: 0; padding-left: 18px; }
+  .fdd-preview-slide li { padding: 2px 0; }
   .fdd-preview-msg { height: 100%; overflow-y: auto; padding: 20px; }
   .fdd-preview-msg-header {
     padding-bottom: 14px; margin-bottom: 14px;
@@ -3674,6 +3686,41 @@ function _revokePreviewBlob() {
     if (_previewBlobUrl) { URL.revokeObjectURL(_previewBlobUrl); _previewBlobUrl = null; }
 }
 
+// Loads a classic UMD script once and caches the promise, so repeated previews
+// of the same file type don't re-fetch the library from the CDN each time.
+const _scriptCache = {};
+function _loadScript(src) {
+    if (_scriptCache[src]) return _scriptCache[src];
+    _scriptCache[src] = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = () => { delete _scriptCache[src]; reject(new Error(`Failed to load ${src}`)); };
+        document.head.appendChild(s);
+    });
+    return _scriptCache[src];
+}
+
+// Fetches a file through Frappe's authenticated download endpoint as raw bytes.
+// Needed for every in-browser preview since /files (and especially /private/files)
+// require the session cookie — an external viewer (Office Online, Google Docs, etc.)
+// can't reach these URLs, which is why previews are built client-side instead.
+function _fetchFileBuffer(fileUrl) {
+    return fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
+        credentials: 'same-origin',
+        headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
+    }).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+}
+
+function _showPreviewError(body, icon, ext, fileUrl, filename, subMessage) {
+    body.innerHTML = `<div class="fdd-preview-no-preview">
+        <div class="fdd-preview-no-icon">${icon}</div>
+        <div class="fdd-preview-no-title">Could not load preview</div>
+        <div class="fdd-preview-no-sub">${_esc(subMessage)}</div>
+        <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName('${_esc(fileUrl)}', '${_esc(filename)}')">⬇ Download File</button>
+    </div>`;
+}
+
 function openPreviewPanel(fileUrl, filename, meta) {
     _previewFileUrl = fileUrl;
 
@@ -3748,26 +3795,57 @@ function openPreviewPanel(fileUrl, filename, meta) {
                 <button class="fdd-btn fdd-btn-primary" onclick="openFileInTab('${_esc(fileUrl)}', '${_esc(filename)}')">⬀ Open in New Tab</button>
             </div>`;
         });
-    } else if (['doc', 'docx', 'ppt', 'pptx'].includes(ext)) {
-        // Microsoft's viewer fetches the file itself, so it needs a plain,
-        // absolute URL — it can't see our session cookie or auth header.
-        // Only works if this file is publicly reachable (not under /private/files).
-        const absUrl = /^https?:\/\//i.test(fileUrl) ? fileUrl : `${window.location.origin}${fileUrl}`;
-        const viewerSrc = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(absUrl)}`;
-        body.innerHTML = `<div class="fdd-preview-office-wrap">
-            <iframe src="${viewerSrc}" title="${_esc(filename)}"></iframe>
-            <div class="fdd-preview-office-hint">
-                <span>Preview not loading? The file may not be reachable without login.</span>
-                <button class="fdd-btn fdd-btn-ghost" onclick="openFileInTab('${_esc(fileUrl)}', '${_esc(filename)}')">⬀ Open in New Tab</button>
-                <button class="fdd-btn fdd-btn-ghost" onclick="downloadFileWithName('${_esc(fileUrl)}', '${_esc(filename)}')">⬇ Download</button>
-            </div>
-        </div>`;
-    } else if (ext === 'msg') {
-        fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
-            credentials: 'same-origin',
-            headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
+    } else if (ext === 'docx') {
+        _fetchFileBuffer(fileUrl)
+        .then(async (buf) => {
+            await _loadScript('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js');
+            // Embed each image as a base64 data URI explicitly rather than relying
+            // on mammoth's default handler — and never let one bad image (e.g. a
+            // legacy EMF/WMF picture no browser can decode) blow up the whole render.
+            const options = {
+                convertImage: mammoth.images.imgElement((image) => {
+                    return image.read('base64')
+                        .then((imageBuffer) => ({ src: `data:${image.contentType};base64,${imageBuffer}` }))
+                        .catch(() => ({ src: '', alt: 'Image unavailable' }));
+                })
+            };
+            const result = await mammoth.convertToHtml({ arrayBuffer: buf }, options);
+            body.innerHTML = `<div class="fdd-preview-docx">${result.value || '<p><em>(empty document)</em></p>'}</div>`;
+            // Some embedded images decode fine but still can't be rendered by any
+            // browser (e.g. legacy EMF/WMF) — swap those out for a plain label
+            // instead of leaving the native "broken image" icon on screen.
+            body.querySelectorAll('.fdd-preview-docx img').forEach(img => {
+                img.addEventListener('error', () => {
+                    const span = document.createElement('span');
+                    span.className = 'fdd-preview-img-fallback';
+                    span.textContent = `🖼 ${img.alt || 'Image unavailable'}`;
+                    img.replaceWith(span);
+                }, { once: true });
+            });
         })
-        .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .catch(() => _showPreviewError(body, '📝', 'docx', fileUrl, filename, "This Word document couldn't be rendered for preview."));
+    } else if (ext === 'pptx') {
+        _fetchFileBuffer(fileUrl)
+        .then(async (buf) => {
+            await _loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+            const zip = await JSZip.loadAsync(buf);
+            const slideFiles = Object.keys(zip.files)
+                .filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+                .sort((a, b) => (+a.match(/\d+/)[0]) - (+b.match(/\d+/)[0]));
+            if (!slideFiles.length) throw new Error('no slides found');
+            const slidesHtml = await Promise.all(slideFiles.map(async (name, i) => {
+                const xml = await zip.files[name].async('string');
+                const texts = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]).filter(Boolean);
+                const slideBody = texts.length
+                    ? `<ul>${texts.map(t => `<li>${_esc(t)}</li>`).join('')}</ul>`
+                    : `<p><em>(no text content)</em></p>`;
+                return `<div class="fdd-preview-slide"><div class="fdd-preview-slide-num">Slide ${i + 1}</div>${slideBody}</div>`;
+            }));
+            body.innerHTML = `<div class="fdd-preview-pptx">${slidesHtml.join('')}</div>`;
+        })
+        .catch(() => _showPreviewError(body, '📑', 'pptx', fileUrl, filename, "This PowerPoint file couldn't be rendered for preview."));
+    } else if (ext === 'msg') {
+        _fetchFileBuffer(fileUrl)
         .then(async (buf) => {
             const mod = await import('https://cdn.jsdelivr.net/npm/@kenjiuno/msgreader@1/+esm');
             const MsgReaderCtor = mod.default || mod.MsgReader || mod;
@@ -3786,16 +3864,9 @@ function openPreviewPanel(fileUrl, filename, meta) {
                 ${attachments ? `<div class="fdd-preview-msg-attachments"><strong>Attachments</strong><ul>${attachments}</ul></div>` : ''}
             </div>`;
         })
-        .catch(() => {
-            body.innerHTML = `<div class="fdd-preview-no-preview">
-                <div class="fdd-preview-no-icon">📧</div>
-                <div class="fdd-preview-no-title">Could not load preview</div>
-                <div class="fdd-preview-no-sub">This Outlook message couldn't be parsed for preview.</div>
-                <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName('${_esc(fileUrl)}', '${_esc(filename)}')">⬇ Download File</button>
-            </div>`;
-        });
+        .catch(() => _showPreviewError(body, '📧', 'msg', fileUrl, filename, "This Outlook message couldn't be parsed for preview."));
     } else {
-        const extIconMap = { xlsx:'📊', xls:'📊', xlsm:'📊', csv:'📋', zip:'🗜' };
+        const extIconMap = { xlsx:'📊', xls:'📊', xlsm:'📊', csv:'📋', zip:'🗜', doc:'📝', ppt:'📑' };
         const icon = extIconMap[ext] || '📄';
         body.innerHTML = `<div class="fdd-preview-no-preview">
             <div class="fdd-preview-no-icon">${icon}</div>
