@@ -1011,6 +1011,24 @@ $('<style id="fdd-styles">').text(`
   .fdd-preview-no-icon  { font-size: 56px; }
   .fdd-preview-no-title { font-size: 16px; font-weight: 700; color: var(--gray-700); }
   .fdd-preview-no-sub   { font-size: 13px; color: var(--gray-400); }
+  .fdd-preview-office-wrap { display: flex; flex-direction: column; height: 100%; }
+  .fdd-preview-office-wrap iframe { flex: 1; width: 100%; border: none; }
+  .fdd-preview-office-hint {
+    flex-shrink: 0; padding: 8px 14px; font-size: 11.5px; color: var(--gray-400);
+    background: var(--gray-50); border-top: 1px solid var(--gray-100);
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+  .fdd-preview-office-hint .fdd-btn { padding: 3px 10px; font-size: 11.5px; }
+  .fdd-preview-msg { height: 100%; overflow-y: auto; padding: 20px; }
+  .fdd-preview-msg-header {
+    padding-bottom: 14px; margin-bottom: 14px;
+    border-bottom: 1.5px solid var(--gray-100); font-size: 13px; color: var(--gray-700);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .fdd-preview-msg-body { font-size: 13px; color: var(--gray-800); line-height: 1.6; white-space: pre-wrap; }
+  .fdd-preview-msg-attachments { margin-top: 18px; padding-top: 14px; border-top: 1.5px solid var(--gray-100); font-size: 12.5px; color: var(--gray-600); }
+  .fdd-preview-msg-attachments ul { margin: 6px 0 0; padding-left: 4px; list-style: none; }
+  .fdd-preview-msg-attachments li { padding: 3px 0; }
   /* Clickable fund name */
   td.fund-name.fdd-fund-link {
     cursor: pointer; transition: color .12s;
@@ -3730,8 +3748,54 @@ function openPreviewPanel(fileUrl, filename, meta) {
                 <button class="fdd-btn fdd-btn-primary" onclick="openFileInTab('${_esc(fileUrl)}', '${_esc(filename)}')">⬀ Open in New Tab</button>
             </div>`;
         });
+    } else if (['doc', 'docx', 'ppt', 'pptx'].includes(ext)) {
+        // Microsoft's viewer fetches the file itself, so it needs a plain,
+        // absolute URL — it can't see our session cookie or auth header.
+        // Only works if this file is publicly reachable (not under /private/files).
+        const absUrl = /^https?:\/\//i.test(fileUrl) ? fileUrl : `${window.location.origin}${fileUrl}`;
+        const viewerSrc = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(absUrl)}`;
+        body.innerHTML = `<div class="fdd-preview-office-wrap">
+            <iframe src="${viewerSrc}" title="${_esc(filename)}"></iframe>
+            <div class="fdd-preview-office-hint">
+                <span>Preview not loading? The file may not be reachable without login.</span>
+                <button class="fdd-btn fdd-btn-ghost" onclick="openFileInTab('${_esc(fileUrl)}', '${_esc(filename)}')">⬀ Open in New Tab</button>
+                <button class="fdd-btn fdd-btn-ghost" onclick="downloadFileWithName('${_esc(fileUrl)}', '${_esc(filename)}')">⬇ Download</button>
+            </div>
+        </div>`;
+    } else if (ext === 'msg') {
+        fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
+            credentials: 'same-origin',
+            headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
+        })
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(async (buf) => {
+            const mod = await import('https://cdn.jsdelivr.net/npm/@kenjiuno/msgreader@1/+esm');
+            const MsgReaderCtor = mod.default || mod.MsgReader || mod;
+            const reader = new MsgReaderCtor(new Uint8Array(buf));
+            const data = reader.getFileData();
+            const to = (data.recipients || []).map(r => r.name || r.email).filter(Boolean).join(', ');
+            const attachments = (data.attachments || [])
+                .map(a => `<li>📎 ${_esc(a.fileName || 'attachment')}</li>`).join('');
+            body.innerHTML = `<div class="fdd-preview-msg">
+                <div class="fdd-preview-msg-header">
+                    <div><strong>Subject:</strong> ${_esc(data.subject || '(no subject)')}</div>
+                    ${data.senderName ? `<div><strong>From:</strong> ${_esc(data.senderName)}</div>` : ''}
+                    ${to ? `<div><strong>To:</strong> ${_esc(to)}</div>` : ''}
+                </div>
+                <div class="fdd-preview-msg-body">${_esc(data.body || '(no body)')}</div>
+                ${attachments ? `<div class="fdd-preview-msg-attachments"><strong>Attachments</strong><ul>${attachments}</ul></div>` : ''}
+            </div>`;
+        })
+        .catch(() => {
+            body.innerHTML = `<div class="fdd-preview-no-preview">
+                <div class="fdd-preview-no-icon">📧</div>
+                <div class="fdd-preview-no-title">Could not load preview</div>
+                <div class="fdd-preview-no-sub">This Outlook message couldn't be parsed for preview.</div>
+                <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName('${_esc(fileUrl)}', '${_esc(filename)}')">⬇ Download File</button>
+            </div>`;
+        });
     } else {
-        const extIconMap = { xlsx:'📊', xls:'📊', xlsm:'📊', docx:'📝', doc:'📝', pptx:'📑', ppt:'📑', csv:'📋', zip:'🗜', msg:'📧' };
+        const extIconMap = { xlsx:'📊', xls:'📊', xlsm:'📊', csv:'📋', zip:'🗜' };
         const icon = extIconMap[ext] || '📄';
         body.innerHTML = `<div class="fdd-preview-no-preview">
             <div class="fdd-preview-no-icon">${icon}</div>
