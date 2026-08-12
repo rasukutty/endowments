@@ -859,6 +859,13 @@ def create_category(category_code, category_name):
 @frappe.whitelist()
 def delete_fund_document(name):
     doc = frappe.get_doc('Fund Document', name)
+
+    if doc.parseable and "System Manager" not in frappe.get_roles():
+        frappe.throw(
+            "Only a System Manager can delete a fully processed Fund Document.",
+            frappe.PermissionError,
+        )
+
     file_url = doc.file
 
     frappe.delete_doc('Fund Document', name, ignore_permissions=True)
