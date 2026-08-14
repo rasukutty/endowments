@@ -14,6 +14,7 @@
   "current_status",
   "category",
   "first_dd",
+  "end_date",
   "commitments_section",
   "commit",
   "dd",
@@ -37,7 +38,13 @@
   "since_inception_average",
   "sensex_section",
   "sensex_pre_tax",
-  "sensex_average"
+  "sensex_average",
+  "terms_section",
+  "hurdle_rate",
+  "carry_age",
+  "management_fees",
+  "operating_expenses",
+  "set_up_fees"
  ],
  "fields": [
   {
@@ -92,6 +99,12 @@
    "fieldname": "first_dd",
    "fieldtype": "Date",
    "label": "First DD"
+  },
+  {
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "label": "End Date",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "commitments_section",
@@ -230,12 +243,42 @@
    "fieldtype": "Float",
    "label": "Sensex Average",
    "precision": "2"
+  },
+  {
+   "fieldname": "terms_section",
+   "fieldtype": "Section Break",
+   "label": "Fees & Terms"
+  },
+  {
+   "fieldname": "hurdle_rate",
+   "fieldtype": "Small Text",
+   "label": "Hurdle Rate"
+  },
+  {
+   "fieldname": "carry_age",
+   "fieldtype": "Small Text",
+   "label": "Carry %age"
+  },
+  {
+   "fieldname": "management_fees",
+   "fieldtype": "Small Text",
+   "label": "Management Fees"
+  },
+  {
+   "fieldname": "operating_expenses",
+   "fieldtype": "Small Text",
+   "label": "Operating Expenses"
+  },
+  {
+   "fieldname": "set_up_fees",
+   "fieldtype": "Small Text",
+   "label": "Set Up Fees"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-07-23 12:28:05.616131",
+ "modified": "2026-08-06 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "AIF fund level summary",

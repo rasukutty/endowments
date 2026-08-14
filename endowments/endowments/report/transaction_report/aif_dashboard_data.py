@@ -63,7 +63,8 @@ def _normalize_multiselect(value):
 
 
 def _build_filters(status=None, asset_type=None, asset_sub_type=None,
-                   fund_group=None, fund_name=None, category=None):
+                   fund_group=None, fund_name=None, category=None,
+                   end_date=None):
     """Map the dashboard's dropdown selections to Frappe query filters."""
     filters = {}
     st = _normalize_multiselect(status)
@@ -85,6 +86,11 @@ def _build_filters(status=None, asset_type=None, asset_sub_type=None,
         filters["name_of_aif"] = ["in", fn]
     if cat:
         filters["category"] = ["in", cat]
+    # End Date filter: funds whose end_date is on or before the selected date.
+    if end_date:
+        ed = str(end_date).strip()
+        if ed:
+            filters["end_date"] = ["<=", ed]
     return filters
 
 
@@ -94,7 +100,7 @@ def _fetch(filters):
         filters=filters,
         fields=[
             "name", "fund_group", "name_of_aif", "asset_type", "asset_sub_type",
-            "current_status", "category", "first_dd",
+            "current_status", "category", "first_dd", "end_date",
             "commit", "dd", "received", "value", "bal_commit",
             "fytd_pre_tax", "fytd_average",
             "one_yr_pre_tax", "one_yr_average",
@@ -102,6 +108,8 @@ def _fetch(filters):
             "five_yr_pre_tax", "five_yr_average",
             "since_inception_pre_tax", "since_inception_average",
             "sensex_pre_tax", "sensex_average",
+            "hurdle_rate", "carry_age", "management_fees",
+            "operating_expenses", "set_up_fees",
         ],
     )
 
@@ -124,7 +132,7 @@ def _headline_cards(rows):
 
 @frappe.whitelist()
 def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
-                      fund_name=None):
+                      fund_name=None, end_date=None):
     """AIF Dashboard tab: headline cards + two bar charts.
 
     - Commit by Category (Cr.): sum(commit) grouped by `category`, desc.
@@ -135,6 +143,7 @@ def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
     filters = _build_filters(
         status=status, asset_type=asset_class,
         fund_group=fund_group, fund_name=fund_name,
+        end_date=end_date,
     )
     rows = _fetch(filters)
 
@@ -170,7 +179,7 @@ def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
 
 @frappe.whitelist()
 def get_fund_level_summary(asset_type=None, asset_sub_type=None,
-                           fund_group=None, fund_name=None):
+                           fund_group=None, fund_name=None, end_date=None):
     """Fund Level Summary tab: headline cards (row 2) + return/ratio cards.
 
     Returns (row 3): weighted % = sum(pre_tax) / sum(average) * 100
@@ -185,6 +194,7 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
     filters = _build_filters(
         asset_type=asset_type, asset_sub_type=asset_sub_type,
         fund_group=fund_group, fund_name=fund_name,
+        end_date=end_date,
     )
     rows = _fetch(filters)
 
@@ -223,10 +233,28 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
     cats = sorted({(r.get("category") or "").strip() for r in rows if r.get("category")})
     category_label = cats[0] if len(cats) == 1 else ("All" if not cats else "Multiple")
 
+    # Fee / term tables — distinct text values across the filtered funds.
+    def _distinct_values(field):
+        seen = []
+        for r in rows:
+            v = (r.get(field) or "").strip()
+            if v and v not in seen:
+                seen.append(v)
+        return seen
+
+    fee_tables = {
+        "hurdle_rate":        _distinct_values("hurdle_rate"),
+        "carry_age":          _distinct_values("carry_age"),
+        "management_fees":    _distinct_values("management_fees"),
+        "operating_expenses": _distinct_values("operating_expenses"),
+        "set_up_fees":        _distinct_values("set_up_fees"),
+    }
+
     return {
         "headline": headline,
         "returns": returns,
         "ratios": ratios,
+        "fee_tables": fee_tables,
         "first_dd": str(first_dd) if first_dd else None,
         "category": category_label,
         "row_count": len(rows),

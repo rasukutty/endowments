@@ -106,7 +106,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
 
         /* ================= FILTERS ================= */
         .aif-filters {
-            display: grid; grid-template-columns: repeat(4, 1fr);
+            display: grid; grid-template-columns: repeat(5, 1fr);
             gap: 12px;
         }
         .aif-filter {
@@ -128,6 +128,47 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         }
         .aif-filter select:hover { border-color: var(--line-2); }
         .aif-filter select:focus { outline: none; border-color: var(--brand); }
+
+        /* Multi-select filter (checkbox dropdown) */
+        .aif-ms { position: relative; overflow: visible; }
+        .aif-ms-btn {
+            width: 100%; padding: 8px 10px; text-align: left;
+            background: var(--bg-2); color: var(--fg-0);
+            border: 1px solid var(--line); border-radius: var(--radius);
+            font-family: var(--sans); font-size: 12.5px; font-weight: 500;
+            cursor: pointer; transition: border-color .12s;
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        }
+        .aif-ms-btn:hover { border-color: var(--line-2); }
+        .aif-ms.open .aif-ms-btn { border-color: var(--brand); }
+        .aif-ms-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .aif-ms-caret { color: var(--fg-3); font-size: 10px; flex-shrink: 0; }
+        .aif-ms-panel {
+            position: absolute; z-index: 50; left: 0; right: 0; top: calc(100% + 4px);
+            background: var(--bg-1); border: 1px solid var(--line-2);
+            border-radius: var(--radius); box-shadow: var(--shadow);
+            max-height: 260px; display: flex; flex-direction: column;
+        }
+        .aif-ms-actions {
+            display: flex; gap: 8px; padding: 8px 10px;
+            border-bottom: 1px solid var(--line);
+        }
+        .aif-ms-actions button {
+            flex: 1; padding: 5px 8px; font-size: 11px; font-weight: 600;
+            font-family: var(--sans); cursor: pointer;
+            background: var(--bg-2); color: var(--brand);
+            border: 1px solid var(--line); border-radius: var(--radius);
+        }
+        .aif-ms-actions button:hover { border-color: var(--brand); }
+        .aif-ms-list { overflow-y: auto; padding: 4px 0; }
+        .aif-ms-item {
+            display: flex; align-items: center; gap: 8px;
+            padding: 7px 12px; font-size: 12.5px; color: var(--fg-0);
+            cursor: pointer; margin: 0;
+        }
+        .aif-ms-item:hover { background: var(--bg-3); }
+        .aif-ms-item input { cursor: pointer; accent-color: var(--brand); margin: 0; }
+        .aif-ms-empty { padding: 10px 12px; font-size: 12px; color: var(--fg-3); }
 
         /* Header chips (Fund Level Summary: 1st DD / Category) */
         .aif-chips { display: flex; gap: 12px; }
@@ -233,10 +274,44 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             letter-spacing: 0.06em; text-transform: uppercase;
         }
 
+        .aif-filter input[type="date"] {
+            width: 100%; padding: 8px 10px;
+            background: var(--bg-2); color: var(--fg-0);
+            border: 1px solid var(--line); border-radius: var(--radius);
+            font-family: var(--sans); font-size: 12.5px; font-weight: 500;
+            cursor: pointer; transition: border-color .12s;
+        }
+        .aif-filter input[type="date"]:hover { border-color: var(--line-2); }
+        .aif-filter input[type="date"]:focus { outline: none; border-color: var(--brand); }
+
+        .aif-fee-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
+        }
+        .aif-fee-card {
+            background: var(--bg-1); border: 1px solid var(--line);
+            border-radius: var(--radius); box-shadow: var(--shadow-sm);
+            overflow: hidden; display: flex; flex-direction: column;
+        }
+        .aif-fee-head {
+            padding: 10px 12px; background: var(--bg-2);
+            border-bottom: 1px solid var(--line);
+            font-size: 12px; font-weight: 600; color: var(--fg-0); text-align: center;
+        }
+        .aif-fee-row {
+            padding: 8px 12px; font-size: 12px; color: var(--fg-1);
+            border-bottom: 1px solid var(--line); line-height: 1.4;
+        }
+        .aif-fee-row:last-child { border-bottom: none; }
+        .aif-fee-empty { color: var(--fg-3); text-align: center; }
+
+        @media (max-width: 1400px) {
+            .aif-filters { grid-template-columns: repeat(3, 1fr); }
+        }
         @media (max-width: 1100px) {
             .aif-filters { grid-template-columns: repeat(2, 1fr); }
             .aif-kpi-grid.cols-5 { grid-template-columns: repeat(3, 1fr); }
             .aif-charts { grid-template-columns: 1fr; }
+            .aif-fee-grid { grid-template-columns: repeat(2, 1fr); }
         }
     `).appendTo('head');
 
@@ -269,10 +344,11 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
 
     let filterOptions = {};
     const state = {
-        dashboard: { status: '', asset_class: '', fund_group: '', fund_name: '' },
-        summary:   { asset_type: '', asset_sub_type: '', fund_group: '', fund_name: '' },
+        dashboard: { status: [], asset_class: [], fund_group: [], fund_name: [], end_date: '' },
+        summary:   { asset_type: [], asset_sub_type: [], fund_group: [], fund_name: [], end_date: '' },
     };
     let activeView = 'dashboard';
+    let openDropdown = null;   // currently open multiselect key ("view:key")
 
     // ---------- format helpers ----------
     function fmtNum(n) { return (Math.round(Number(n) || 0)).toLocaleString('en-IN'); }
@@ -318,33 +394,76 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             </div>`;
     }
 
-    // ---------- filter select ----------
-    function filterSelect(view, key, label, options) {
+    // ---------- multi-select filter (checkbox dropdown) ----------
+    // state[view][key] is an array of selected values. Renders a button
+    // showing the selection summary + a hidden checkbox panel.
+    function multiSelect(view, key, label, options) {
+        const sel = state[view][key] || [];
+        const opts = options || [];
+        const summary = sel.length === 0
+            ? 'All'
+            : (sel.length === 1 ? sel[0] : `${sel.length} selected`);
+
+        const items = opts.map(o => {
+            const checked = sel.indexOf(o) !== -1 ? 'checked' : '';
+            return `
+                <label class="aif-ms-item">
+                    <input type="checkbox" value="${esc(o)}" ${checked}
+                           data-view="${view}" data-key="${key}">
+                    <span>${esc(o)}</span>
+                </label>`;
+        }).join('');
+
+        return `
+            <div class="aif-filter aif-ms" data-ms="${view}:${key}">
+                <div class="flabel">${esc(label)}</div>
+                <button type="button" class="aif-ms-btn" data-view="${view}" data-key="${key}">
+                    <span class="aif-ms-summary">${esc(summary)}</span>
+                    <span class="aif-ms-caret">▾</span>
+                </button>
+                <div class="aif-ms-panel" style="display:none;">
+                    <div class="aif-ms-actions">
+                        <button type="button" class="aif-ms-all" data-view="${view}" data-key="${key}">Select all</button>
+                        <button type="button" class="aif-ms-clear" data-view="${view}" data-key="${key}">Clear</button>
+                    </div>
+                    <div class="aif-ms-list">${items || '<div class="aif-ms-empty">No options</div>'}</div>
+                </div>
+            </div>`;
+    }
+
+    function dateFilter(view, key, label) {
         const cur = state[view][key] || '';
-        let opts = `<option value="">All</option>`;
-        (options || []).forEach(o => {
-            opts += `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`;
-        });
         return `
             <div class="aif-filter">
                 <div class="flabel">${esc(label)}</div>
-                <select data-view="${view}" data-key="${key}">${opts}</select>
+                <input type="date" data-view="${view}" data-key="${key}" value="${esc(cur)}">
+            </div>`;
+    }
+
+    function feeTable(title, values) {
+        const rows = (values && values.length)
+            ? values.map(v => `<div class="aif-fee-row">${esc(v)}</div>`).join('')
+            : `<div class="aif-fee-row aif-fee-empty">—</div>`;
+        return `
+            <div class="aif-fee-card">
+                <div class="aif-fee-head">${esc(title)}</div>
+                <div class="aif-fee-body">${rows}</div>
             </div>`;
     }
 
     // ================= RENDER: AIF DASHBOARD =================
-    function renderDashboard(d) {
-        const h = d.headline || {};
+    function renderDashboard(d) {        const h = d.headline || {};
         $('#aif-view').html(`
             <div class="aif-section-title">
                 <div class="lhs">AIF Portfolio Overview</div>
                 <div class="rhs">${fmtNum(d.row_count)} Funds</div>
             </div>
             <div class="aif-filters">
-                ${filterSelect('dashboard', 'status', 'Status', filterOptions.status)}
-                ${filterSelect('dashboard', 'asset_class', 'Asset Class', filterOptions.asset_type)}
-                ${filterSelect('dashboard', 'fund_group', 'Fund Group', filterOptions.fund_group)}
-                ${filterSelect('dashboard', 'fund_name', 'Fund Name', filterOptions.fund_name)}
+                ${dateFilter('dashboard', 'end_date', 'End Date')}
+                ${multiSelect('dashboard', 'status', 'Status', filterOptions.status)}
+                ${multiSelect('dashboard', 'asset_class', 'Asset Class', filterOptions.asset_type)}
+                ${multiSelect('dashboard', 'fund_group', 'Fund Group', filterOptions.fund_group)}
+                ${multiSelect('dashboard', 'fund_name', 'Fund Name', filterOptions.fund_name)}
             </div>
             <div class="aif-kpi-grid cols-5">
                 ${kpiCard('Total Commitment', fmtNum(h.total_commitment), {unit:'Cr'})}
@@ -377,15 +496,12 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 <div class="lhs">Fund Level Summary</div>
                 <div class="rhs">${fmtNum(d.row_count)} Funds</div>
             </div>
-            <div class="aif-chips">
-                <div class="aif-chip"><div class="lbl">1st DD</div><div class="val">${d.first_dd ? esc(formatDate(d.first_dd)) : '—'}</div></div>
-                <div class="aif-chip"><div class="lbl">Category</div><div class="val">${esc(d.category || 'All')}</div></div>
-            </div>
             <div class="aif-filters">
-                ${filterSelect('summary', 'asset_type', 'Asset Type', filterOptions.asset_type)}
-                ${filterSelect('summary', 'asset_sub_type', 'Asset Sub Type', filterOptions.asset_sub_type)}
-                ${filterSelect('summary', 'fund_group', 'Fund Group', filterOptions.fund_group)}
-                ${filterSelect('summary', 'fund_name', 'Fund Name', filterOptions.fund_name)}
+                ${multiSelect('summary', 'asset_type', 'Asset Type', filterOptions.asset_type)}
+                ${multiSelect('summary', 'asset_sub_type', 'Asset Sub Type', filterOptions.asset_sub_type)}
+                ${multiSelect('summary', 'fund_group', 'Fund Group', filterOptions.fund_group)}
+                ${multiSelect('summary', 'fund_name', 'Fund Name', filterOptions.fund_name)}
+                ${dateFilter('summary', 'end_date', 'End Date')}
             </div>
             <div class="aif-kpi-grid cols-5">
                 ${kpiCard('Total Commitment', fmtNum(h.total_commitment), {unit:'Cr'})}
@@ -406,6 +522,16 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 ${kpiCard('RVPI', fmtRatio(ra.rvpi), {emph:true})}
                 ${kpiCard('TVPI', fmtRatio(ra.tvpi), {emph:true})}
             </div>
+            <div class="aif-section-title" style="margin-top:6px;">
+                <div class="lhs">Fees &amp; Terms</div>
+            </div>
+            <div class="aif-fee-grid">
+                ${feeTable('Hurdle Rate', (d.fee_tables || {}).hurdle_rate)}
+                ${feeTable('Carry %age', (d.fee_tables || {}).carry_age)}
+                ${feeTable('Management Fees', (d.fee_tables || {}).management_fees)}
+                ${feeTable('Operating Expenses', (d.fee_tables || {}).operating_expenses)}
+                ${feeTable('Set Up Fees', (d.fee_tables || {}).set_up_fees)}
+            </div>
         `);
         bindFilterHandlers();
     }
@@ -419,10 +545,22 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     }
 
     // ================= DATA LOAD =================
+    // Build args from state, JSON-encoding any array (multi-select) values
+    // so the backend's _normalize_multiselect parses them into lists.
+    function buildArgs(view) {
+        const src = state[view];
+        const out = {};
+        Object.keys(src).forEach(k => {
+            const v = src[k];
+            out[k] = Array.isArray(v) ? JSON.stringify(v) : (v || '');
+        });
+        return out;
+    }
+
     function loadDashboard() {
         $('#aif-view').html(`<div class="aif-loading">Loading AIF dashboard…</div>`);
         frappe.call({
-            method: API.dashboard, args: state.dashboard,
+            method: API.dashboard, args: buildArgs('dashboard'),
             callback: (res) => renderDashboard(res.message || {}),
             error: () => $('#aif-view').html(`<div class="aif-loading">Failed to load — check AIF Fund Level Summary data</div>`),
         });
@@ -430,7 +568,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     function loadSummary() {
         $('#aif-view').html(`<div class="aif-loading">Loading fund level summary…</div>`);
         frappe.call({
-            method: API.summary, args: state.summary,
+            method: API.summary, args: buildArgs('summary'),
             callback: (res) => renderSummary(res.message || {}),
             error: () => $('#aif-view').html(`<div class="aif-loading">Failed to load — check AIF Fund Level Summary data</div>`),
         });
@@ -438,14 +576,96 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     function loadActive() { activeView === 'dashboard' ? loadDashboard() : loadSummary(); }
 
     // ================= EVENTS =================
+    function closeAllDropdowns() {
+        $('#aif-view .aif-ms-panel').hide();
+        $('#aif-view .aif-ms').removeClass('open');
+        openDropdown = null;
+    }
+
+    function updateSummary(view, key) {
+        const sel = state[view][key] || [];
+        const txt = sel.length === 0 ? 'All'
+            : (sel.length === 1 ? sel[0] : `${sel.length} selected`);
+        $(`#aif-view .aif-ms[data-ms="${view}:${key}"] .aif-ms-summary`).text(txt);
+    }
+
     function bindFilterHandlers() {
-        $('#aif-view select[data-view]').off('change').on('change', function () {
+        // Toggle dropdown panel
+        $('#aif-view .aif-ms-btn').off('click').on('click', function (e) {
+            e.stopPropagation();
+            const view = $(this).data('view');
+            const key = $(this).data('key');
+            const id = `${view}:${key}`;
+            const panel = $(this).siblings('.aif-ms-panel');
+            const isOpen = panel.is(':visible');
+            closeAllDropdowns();
+            if (!isOpen) {
+                panel.show();
+                $(this).closest('.aif-ms').addClass('open');
+                openDropdown = id;
+            }
+        });
+
+        // Checkbox change -> update state array + summary + reload
+        $('#aif-view .aif-ms-list input[type="checkbox"]').off('change').on('change', function (e) {
+            e.stopPropagation();
+            const view = $(this).data('view');
+            const key = $(this).data('key');
+            const val = $(this).val();
+            const arr = state[view][key] || [];
+            if (this.checked) {
+                if (arr.indexOf(val) === -1) arr.push(val);
+            } else {
+                const i = arr.indexOf(val);
+                if (i !== -1) arr.splice(i, 1);
+            }
+            state[view][key] = arr;
+            updateSummary(view, key);
+            loadActive();
+        });
+
+        // Select all
+        $('#aif-view .aif-ms-all').off('click').on('click', function (e) {
+            e.stopPropagation();
+            const view = $(this).data('view');
+            const key = $(this).data('key');
+            const box = $(this).closest('.aif-ms-panel');
+            const all = box.find('input[type="checkbox"]').map(function () { return $(this).val(); }).get();
+            state[view][key] = all;
+            box.find('input[type="checkbox"]').prop('checked', true);
+            updateSummary(view, key);
+            loadActive();
+        });
+
+        // Clear
+        $('#aif-view .aif-ms-clear').off('click').on('click', function (e) {
+            e.stopPropagation();
+            const view = $(this).data('view');
+            const key = $(this).data('key');
+            state[view][key] = [];
+            $(this).closest('.aif-ms-panel').find('input[type="checkbox"]').prop('checked', false);
+            updateSummary(view, key);
+            loadActive();
+        });
+
+        // Keep clicks inside the panel from closing it
+        $('#aif-view .aif-ms-panel').off('click').on('click', function (e) {
+            e.stopPropagation();
+        });
+
+        // Date filter
+        $('#aif-view input[type="date"][data-view]').off('change').on('change', function () {
             const view = $(this).data('view');
             const key = $(this).data('key');
             state[view][key] = $(this).val();
             loadActive();
         });
     }
+
+    // Close any open dropdown when clicking elsewhere on the page
+    $(document).off('click.aifms').on('click.aifms', function () {
+        if (openDropdown) closeAllDropdowns();
+    });
 
     root.find('.aif-tab').on('click', function () {
         root.find('.aif-tab').removeClass('active');
