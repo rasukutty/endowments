@@ -191,6 +191,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         /* ================= KPI CARDS (match .kpi-card) ================= */
         .aif-kpi-grid { display: grid; gap: 12px; }
         .aif-kpi-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+        .aif-kpi-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
         .aif-kpi-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
 
         .aif-kpi {
@@ -310,6 +311,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         @media (max-width: 1100px) {
             .aif-filters { grid-template-columns: repeat(2, 1fr); }
             .aif-kpi-grid.cols-5 { grid-template-columns: repeat(3, 1fr); }
+            .aif-kpi-grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
             .aif-charts { grid-template-columns: 1fr; }
             .aif-fee-grid { grid-template-columns: repeat(2, 1fr); }
         }
@@ -516,6 +518,12 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 ${kpiCard('1 Yr. Ret', fmtPct(r.one_yr_ret), {unit:'%'})}
                 ${kpiCard('3 Yr. Ret', fmtPct(r.three_yr_ret), {unit:'%'})}
                 ${kpiCard('5 Yr. Ret', fmtPct(r.five_yr_ret), {unit:'%'})}
+            </div>
+            <div class="aif-kpi-grid cols-4">
+                ${kpiCard('FYTD Sensex Pre Tax', fmtPct(r.fytd_sensex_ret), {unit:'%'})}
+                ${kpiCard('1 Yr. Sensex Pre Tax', fmtPct(r.one_yr_sensex_ret), {unit:'%'})}
+                ${kpiCard('3 Yr. Sensex Pre Tax', fmtPct(r.three_yr_sensex_ret), {unit:'%'})}
+                ${kpiCard('5 Yr. Sensex Pre Tax', fmtPct(r.five_yr_sensex_ret), {unit:'%'})}
             </div>
             <div class="aif-kpi-grid cols-3">
                 ${kpiCard('DPI', fmtRatio(ra.dpi), {emph:true})}

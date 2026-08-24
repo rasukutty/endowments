@@ -152,6 +152,15 @@ def execute(filters=None):
         {"label": "Sub asset class", "fieldname": "sub_cat", "fieldtype": "Data", "width": 180, "tree": True},
         {"label": "Fund name", "fieldname": "fund_name", "fieldtype": "Data", "width": 250},
         {"label": "Entity", "fieldname": "entity", "fieldtype": "Data"},
+        # {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
+        # {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},        
+        # {"label": "Cashflow Post Tax", "fieldname": "cashflow_post_tax", "fieldtype": "Float", "precision": 2, "width": 150},
+        # {"label": "Total Return Post Tax", "fieldname": "total_return_post_tax", "fieldtype": "Float", "precision": 2, "width": 170},
+        # {"label": "Tax Liability", "fieldname": "tax_liability", "fieldtype": "Float", "precision": 2},
+        # {"label": "notional_profit", "fieldname": "notional_profit", "fieldtype": "Float", "precision": 2},
+        # {"label": "Unrealised profit", "fieldname": "unrealised_profit", "fieldtype": "Float", "precision": 2},
+        # {"label": "Realised profit", "fieldname": "realised_profit", "fieldtype": "Float", "precision": 2},
+        # {"label": "Realised income", "fieldname": "realised_income", "fieldtype": "Float", "precision": 2},
         {"label": "Closing Value", "fieldname": "closing_value", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "Average invest.", "fieldname": "avg_investment", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "XIRR", "fieldname": "xirr_percent", "fieldtype": "Percent", "width": 100},
@@ -182,11 +191,11 @@ def execute(filters=None):
         {"label": "Sensex Pre-Tax Return", "fieldname": "sensex_pre_tax_return", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "Sensex Outperformance", "fieldname": "sensex_outperformance", "fieldtype": "Float", "precision": 2, "width": 180},
         {"label": "FIFO Securities", "fieldname": "fifo_securities", "fieldtype": "Float", "precision": 3, "width": 160},
-        {"label": "Cost_investment", "fieldname": "value_at_cost", "fieldtype": "Float", "precision": 2},
+        # {"label": "Cost_investment", "fieldname": "value_at_cost", "fieldtype": "Float", "precision": 2},
         {"label": "Unrealised profit", "fieldname": "unrealised_profit", "fieldtype": "Float", "precision": 2},
         {"label": "Tax Liability", "fieldname": "tax_liability", "fieldtype": "Float", "precision": 2},
-        {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
-        {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},        
+        # {"label": "Post-Tax Return%", "fieldname": "post_tax_return_pct", "fieldtype": "Percent"},
+        # {"label": "Post-Tax Return", "fieldname": "post_tax_return", "fieldtype": "Float", "precision": 2, "width": 140},        
         {"label": "Asset class", "fieldname": "new_mis", "fieldtype": "Data"},
         {"label": "Asset groups", "fieldname": "new_mis1", "fieldtype": "Data"}
     #     # {"label": "ETR%", "fieldname": "etr_pct", "fieldtype": "Percent"},
@@ -749,6 +758,7 @@ def execute(filters=None):
         xirr_entity_nt_results[key] = xirr_val
 
     avg_investment_accumulator = defaultdict(float)
+    total_return_post_tax_accumulator = defaultdict(float)  # sum of per-row Cashflows Post Tax (AD)
     investment_only_accumulator = defaultdict(float)
     total_avg_investment_accumulator = defaultdict(float)
     total_avg_investment_key_accumulator = defaultdict(float)
@@ -780,6 +790,7 @@ def execute(filters=None):
     value_at_cost_opening_accumulator   = defaultdict(float)
     realised_profit_accumulator   = defaultdict(float)
     realised_income_accumulator   = defaultdict(float)
+    notional_profit_accumulator = defaultdict(float)
     xirr_accumulator = defaultdict(float)
     closing_value_accumulator = defaultdict(float)
     value_with_sign_accumulator = defaultdict(float)
@@ -878,6 +889,7 @@ def execute(filters=None):
             sensex_price_dates = {}
             sensex_avg_price_dates = {}
             EPSILON = 1e-6
+            closing_value = 0
 
             filter_date = start_date if txn_date <= start_date else txn_date
             is_opening_or_start = txn_date <= start_date
@@ -987,7 +999,7 @@ def execute(filters=None):
                     total_investment = 0
                 
             v_sign = flt(v_sign)
-            # closing_value = closing_value_map.get(key, 0)
+            closing_value = closing_value_map.get(key, 0)
             # total_return = closing_value + v_sign
             # value_in_crores = round(closing_value / 1e7, 2) if closing_value else 0
             
@@ -1051,16 +1063,18 @@ def execute(filters=None):
                         # closing_value_opening = oi_isin_price_map.get(isin, {}).get(start_date, {}).get(entity, 0)
                         conc_key = normalize_key(row.conc)
                         closing_value_opening = -(_np2(aif_price_map, conc_key, start_date, 0, "aif"))
+                        closing_value = closing_value_opening
                         # frappe.log_error(title="Opening Value Debug", message=f"ISIN: {isin}, Entity: {entity}, Opening Value: {closing_value_opening}")
                     else:
                         closing_value_opening = -v_sign
+                        closing_value = v_sign
                 
                 value_with_sign_opening_accumulator[key] += v_sign
                 closing_value_opening_accumulator[key]   += closing_value_opening
                 value_at_cost_opening_accumulator[key]   += value_at_cost
                 # frappe.log_error(title="Opening Value Debug", message=f"ISIN: {isin}, Entity: {entity}, Opening Value: {closing_value_opening}, Value at Cost: {value_at_cost}, Value with Sign: {v_sign}")
             
-            if is_aif_pe and ttype == "SELL":
+            if is_aif_pe and is_opening_or_start and ttype == "SELL":
                 realised_profit = v_sign - value_at_cost
                 realised_profit_accumulator[key] += realised_profit
             else:
@@ -1071,7 +1085,45 @@ def execute(filters=None):
                 realised_income_accumulator[key] += realised_income
             else:
                 realised_income = 0
-            
+
+            notional_profit = 0
+            # notional_profit = (v_sign - closing_value)
+
+            # ==============================================================
+            # PER-TRANSACTION Cashflows Post Tax (Excel col AD)
+            #
+            #   total_gain (per row) = notional + unrealised + realised_profit
+            #                          + realised_income
+            #   tax_liability (AC)   = total_gain * row_gain_tax_rate
+            #   Cashflows Post Tax (AD) = value_with_sign (Q) - tax_liability
+            #
+            # Applied to EVERY row: on Buy/plain rows the gain columns are 0,
+            # so tax = 0 and AD == v_sign. Total Return Post Tax is the sum of
+            # AD across the conc (emitted on the closing row).
+            #
+            # gain_tax_rate varies PER TRANSACTION — taken from the row, with
+            # the same Direct (DI) override used in the closing block.
+            # ==============================================================
+            row_gain_tax_rate = flt(row.get("gain_tax_rate") or 0)
+            if sub_cat in ("DIRECT",):
+                row_gain_tax_rate = 0.1495
+
+            # Per-row unrealised profit (Excel col W): Opening first-row of a
+            # conc = SUMIFS(R,Opening) - SUMIFS(U,Opening); else 0 on plain
+            # transaction rows (the Closing branch belongs to the synthetic
+            # closing row emitted separately).
+            row_unrealised = 0.0
+            if is_opening_or_start and is_first_row:
+                row_unrealised = round(
+                    closing_value_opening_accumulator.get(key, 0)
+                    - value_at_cost_opening_accumulator.get(key, 0), 2)
+
+            row_total_gain = (flt(notional_profit) + flt(row_unrealised)
+                              + flt(realised_profit) + flt(realised_income))
+            row_tax_liability = row_total_gain * row_gain_tax_rate
+            cashflow_post_tax = v_sign - row_tax_liability
+            total_return_post_tax_accumulator[key] += cashflow_post_tax
+
             # sensex_cash_flows_map[key].append((filter_date, sensex_value))
             # value_at_cost_isin_accumulator[isin] += flt(row.get("value_at_cost") or 0)
             # closing_value_isin_accumulator[isin] += closing_value
@@ -1108,6 +1160,46 @@ def execute(filters=None):
                 idx == len(rows) - 1 or
                 (rows[idx + 1].isin, rows[idx + 1].entity) != current_key
             )
+
+            # ==============================================================
+            # PER-TRANSACTION Closing Value (Excel col R)
+            #
+            #  =ROUND(IF(OR(D="AIF",D="Private Equity"),
+            #      IF(N="Opening", IF(G=G_prev, 0, -VLOOKUP(AIF Data, date)),
+            #         IF(N="Closing", VLOOKUP(AIF Data, date), Q)),
+            #      IF(N="Closing", Q,
+            #         IF(N="Opening", IF(G<>G_prev, SUMIFS(Q,Opening), 0), Q))), 3)
+            #
+            #  These are TRANSACTION rows (never N="Closing"; the synthetic
+            #  closing row is emitted separately), so the Closing branch is
+            #  not reached here.
+            #    AIF/PE : Opening first-row -> -VLOOKUP(aif,date) (already in
+            #             closing_value_opening); Opening non-first -> 0; else Q
+            #    non-AIF: Opening first-row -> SUMIFS(Q,Opening); Opening
+            #             non-first -> 0; else Q
+            # ==============================================================
+            if is_aif_pe:
+                if is_opening_or_start:
+                    if is_first_row:
+                        # -VLOOKUP(AIF Data, date) — already computed above
+                        conc_key = normalize_key(row.conc)
+                        row_closing_value = -(_np2(aif_price_map, conc_key, start_date, 0, "aif"))
+                    else:
+                        row_closing_value = 0.0
+                else:
+                    row_closing_value = v_sign
+            else:
+                if is_opening_or_start:
+                    # SUMIFS(Q, Opening) for this conc = the opening v_sign
+                    # accumulator, but only on the FIRST opening row; else 0.
+                    if is_first_row:
+                        row_closing_value = value_with_sign_opening_accumulator.get(key, 0)
+                    else:
+                        row_closing_value = 0.0
+                else:
+                    row_closing_value = v_sign
+            closing_value = round(row_closing_value, 3)
+
             # Prepare data dict for this row
             data_row = {
                 "isin": row.isin,
@@ -1125,7 +1217,7 @@ def execute(filters=None):
                 "transaction_type": row.transaction_type,
                 "quantity_with_sign": q_sign,
                 "value_with_sign": v_sign,
-                "closing_value": "",
+                "closing_value": closing_value,
                 "value_in_crores": "",
                 "total_investment": "",
                 "total_return": "",
@@ -1152,7 +1244,11 @@ def execute(filters=None):
                 "sensex_avg": sensex_avg,
                 "sensex_return": "",
                 "sensex_pre_tax_return": "",
-                "sensex_outperformance": sensex_outperformance
+                "sensex_outperformance": sensex_outperformance,
+                "notional_profit": notional_profit,
+                "realised_profit": realised_profit,
+                "realised_income": realised_income,
+                "cashflow_post_tax": round(cashflow_post_tax, 2),
                 
             }
             current_data_rows.append(data_row)
@@ -1191,6 +1287,9 @@ def execute(filters=None):
                 # first_txn_date = avg_investment_accumulator.get(isin, today)
                 # holding_days1 = (today - (first_txn_date if isinstance(first_txn_date, datetime) else today)).days or 365
                 gain_tax_rate = flt(row.get("gain_tax_rate") or 0) #0.1794
+                is_di = sub_cat in ("DIRECT")
+                if is_di:
+                    gain_tax_rate = 0.1495 #0.1495 #0.1495 1495# gain_tax_rate_pct / 100
                 security_tax_rate = flt(row.get("security_tax_rate") or 0) #0.1794 #0.1794 1495# security_tax_rate_pct / 100 
                 entity_rate = flt(row.get("entity_rate") or 0)
                 entity_max_tax_rate = flt(row.get("entity_max_tax_rate") or 0) #0.3461 #0.3461 #entity_rate_pct / 100
@@ -1314,26 +1413,36 @@ def execute(filters=None):
                 # total_investment_accumulator[key] += abs(investment_only_accumulator.get(key, 0))
 
                 notional_profit = 0
+                notional_profitp = 0
                 # realised_profit = 0
                 # notional_profit = value_with_sign - closing_value
-                notional_profit = (value_with_sign - closing_value) + round(
-                    value_with_sign_opening_accumulator.get(key, 0)   
-                    - closing_value_opening_accumulator.get(key, 0),  
-                    2
-                )
+                notional_profit = (value_with_sign - closing_value)
+                notional_profit_accumulator[key] = notional_profit
+                notional_profitp = (value_with_sign - closing_value) + round(value_with_sign_opening_accumulator.get(key, 0) - closing_value_opening_accumulator.get(key, 0), 2)
+                # + round(value_with_sign_opening_accumulator.get(key, 0) - closing_value_opening_accumulator.get(key, 0), 2)
                 # frappe.log_error(title="Notional Profit Debug", message=f"ISIN: {isin}, Entity: {entity}, Value with Sign: {value_with_sign}, Closing Value: {closing_value}, value_with_sign_opening: {value_with_sign_opening_accumulator.get(key, 0)}, closing_value_opening: {closing_value_opening_accumulator.get(key, 0)}, Notional Profit: {notional_profit}")
                 # frappe.log_error(title="Notional Profit Debug", message=f"ISIN: {isin}, Entity: {entity}, Value with Sign: {value_with_sign}, Closing Value: {closing_value}, Notional Profit: {notional_profit}")
-                unrealised_profit = (closing_value - (-value_at_cost_key_accumulator.get(key, 0))) + round(
-                    closing_value_opening_accumulator.get(key, 0)   
-                    - value_at_cost_opening_accumulator.get(key, 0), 
-                    2
-                )
+                position_fully_sold = (quantity_with_sign_key_accumulator.get(key, 0) == 0)
+                # if position_fully_sold:
+                #     # No units held -> no unrealised profit at all.
+                #     unrealised_profit = 0.0
+                #     frappe.log_error(title="Unrealised Profit Debug", message=f"ISIN: {isin}, Entity: {entity}, Closing Value: {closing_value}, Value at Cost: {value_at_cost_key_accumulator.get(key, 0)}, Unrealised Profit: {unrealised_profit}") 
+                # else:
+                unrealised_profit = (closing_value -(-value_at_cost_key_accumulator.get(key, 0)))
+                unrealised_profitp = (closing_value - value_at_cost_key_accumulator.get(key, 0)) + round(closing_value_opening_accumulator.get(key, 0) - value_at_cost_opening_accumulator.get(key, 0),2)
+                # frappe.log_error(title="Unrealised Profit Debug", message=f"ISIN: {isin}, Entity: {entity}, Closing Value: {closing_value}, Value at Cost: {value_at_cost_key_accumulator.get(key, 0)}, Unrealised Profit: {unrealised_profit}") 
+                    # + round(closing_value_opening_accumulator.get(key, 0) - value_at_cost_opening_accumulator.get(key, 0),2)
                 # frappe.log_error(title="Unrealised Profit Debug", message=f"ISIN: {isin}, Entity: {entity}, Closing Value: {closing_value}, Value at Cost: {value_at_cost_key_accumulator.get(key, 0)}, closing_value_opening: {closing_value_opening_accumulator.get(key, 0)}, value_at_cost_opening: {value_at_cost_opening_accumulator.get(key, 0)}, Unrealised Profit: {unrealised_profit}")
                 # realised_profit = value_with_sign_key_accumulator.get(key, 0) + value_at_cost_key_accumulator.get(key, 0)
+                realised_income = 0
+                realised_profit = 0
                 total_gain = 0
-                total_gain = (notional_profit + unrealised_profit + realised_profit_accumulator.get(key, 0) + realised_income_accumulator.get(key, 0))
-                # frappe.log_error(title="Total Gain Debug", message=f"ISIN: {isin}, Entity: {entity}, Notional Profit: {notional_profit}, Unrealised Profit: {unrealised_profit}, Realised Profit: {realised_profit_accumulator.get(key, 0)}, Realised Income: {realised_income_accumulator.get(key, 0)}, Total Gain: {total_gain}")
+                total_gain = (notional_profit + unrealised_profit + realised_profit + realised_income)
+                # taxable_gain = total_gain if total_gain > 0 else 0.0
                 tax_liability = total_gain * gain_tax_rate
+                total_gainp = 0
+                total_gainp = (notional_profitp + unrealised_profitp + realised_profit_accumulator.get(key, 0) + realised_income_accumulator.get(key, 0))
+                tax_liabilityp = total_gainp * gain_tax_rate
                 # frappe.log_error(title="Tax Liability Debug", message=f"ISIN: {isin}, Entity: {entity}, Unrealised Profit: {unrealised_profit}, Notional Profit: {notional_profit}, Gain Tax Rate: {gain_tax_rate}, Tax Liability: {tax_liability}")
                 unrealised_profit_key_accumulator[key] = unrealised_profit
                 tax_liability_key_accumulator[key] = tax_liability
@@ -1347,7 +1456,7 @@ def execute(filters=None):
                         post_tax_return = 0.035 * (1 - entity_max_tax_rate)
                         post_tax_return_pct = (post_tax_return / total_avg_investment_accumulator.get(key, 0) * 100) if total_avg_investment_accumulator.get(key, 0) else 0
                     elif is_equity:
-                        total_return_post_tax = total_return_accumulator.get(key, 0) - tax_liability
+                        total_return_post_tax = total_return_accumulator.get(key, 0) - tax_liabilityp
                         # frappe.log_error(title="Post Tax Return Debug", message=f"ISIN: {isin}, Entity: {entity}, total return: {total_return_accumulator.get(key, 0)}, tax liability: {tax_liability}, notional profit: {notional_profit}, total return post tax: {total_return_post_tax}")
                         post_tax_return_per = total_return_post_tax / abs(investment_only_accumulator.get(key, 0)) if abs(investment_only_accumulator.get(key, 0)) else 0
                         # frappe.log_error(title="Post Tax Return Per Debug", message=f"ISIN: {isin}, Entity: {entity}, investment: {investment_only_accumulator.get(key, 0)}, Post Tax Return Per: {post_tax_return_per}")  
@@ -1356,6 +1465,11 @@ def execute(filters=None):
                         post_tax_return_pct = (post_tax_return / total_avg_investment_accumulator.get(key, 0) * 100) if total_avg_investment_accumulator.get(key, 0) else 0
                         # frappe.log_error(title="Post Tax Return Pct Debug", message=f"ISIN: {isin}, Entity: {entity}, Post Tax Return Pct: {post_tax_return_pct}, Total Avg Investment: {total_avg_investment_accumulator.get(key, 0)}")
                     else:
+                        # _pre_per = (pre_tax_return / total_avg_investment_accumulator.get(key, 0)) if total_avg_investment_accumulator.get(key, 0) else 0
+                        # if pre_tax_return > 0:
+                        #     post_tax_return_per = _pre_per * (1 - entity_max_tax_rate)
+                        # else:
+                        #     post_tax_return_per = _pre_per
                         post_tax_return_per = (pre_tax_return / total_avg_investment_accumulator.get(key, 0)) * (1 - entity_max_tax_rate)
                         post_tax_return = post_tax_return_per * total_avg_investment_accumulator.get(key, 0)
                         post_tax_return_pct = (post_tax_return / total_avg_investment_accumulator.get(key, 0) * 100) if total_avg_investment_accumulator.get(key, 0) else 0
@@ -1448,6 +1562,8 @@ def execute(filters=None):
                     # "total_investment": abs(value_with_sign_isin_accumulator[isin]),
                     "total_investment": round(-(investment_only_accumulator[key]), 2),
                     "total_return": round(total_return, 2),
+                    # Total Return Post Tax = sum of per-row Cashflows Post Tax (AD)
+                    "total_return_post_tax": round(total_return_post_tax_accumulator.get(key, 0), 2),
                     # "total_return": closing_value_isin_map.get(row.isin, 0) + (value_with_sign_isin_accumulator[isin]),
                     "tax_liability": round(tax_liability, 2),
                     "ticker": ticker,
@@ -1460,7 +1576,10 @@ def execute(filters=None):
                     "sensex_avg": sensex_avg_accumulator[key],
                     "sensex_pre_tax_return": round(sensex_pre_tax_return_accumulator.get(key, 0), 2),
                     "sensex_return": round(sensex_return_accumulator.get(key, 0), 2),
-                    "sensex_outperformance": round(sensex_outperformance_accumulator.get(key, 0), 2)
+                    "sensex_outperformance": round(sensex_outperformance_accumulator.get(key, 0), 2),
+                    "notional_profit": round(notional_profit, 2),
+                    "realised_profit": round(realised_profit, 2),
+                    "realised_income": round(realised_income, 2)
                 }
                 # data.append(closing_row)
 
@@ -1512,6 +1631,9 @@ def execute(filters=None):
             "unrealised_profit": sum(r["unrealised_profit"] for r in closing_rows),
             "tax_liability": sum(r["tax_liability"] for r in closing_rows),
             "value_at_cost": sum(r["value_at_cost"] for r in closing_rows),
+            "notional_profit": sum(r["notional_profit"] for r in closing_rows),
+            "realised_profit": sum(r["realised_profit"] for r in closing_rows),
+            "realised_income": sum(r["realised_income"] for r in closing_rows),
             "transaction_type": "",
             "indent": 0,
             "is_group": 1,
@@ -1574,6 +1696,9 @@ def execute(filters=None):
     grand_total_sensex_avg = sum(sensex_avg_accumulator.values())
     grand_total_sensex_pre_tax_return = sum(sensex_pre_tax_return_accumulator.values())
     grand_total_sensex_outperformance = sum(sensex_outperformance_accumulator.values())
+    grand_total_notional_profit = sum(notional_profit_accumulator.values())
+    grand_total_realised_profit = sum(realised_profit_accumulator.values()) 
+    grand_total_realised_income = sum(realised_income_accumulator.values())
 
     total_xirr_percent_isin = grand_total_xirr / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
     total_pre_tax_return_pct = grand_total_pre_tax_return / grand_total_avg_investment * 100 if grand_total_avg_investment else 0
@@ -1622,6 +1747,9 @@ def execute(filters=None):
         "sensex_return": round(total_sensex_return, 2),
         "sensex_pre_tax_return": round(grand_total_sensex_pre_tax_return, 2),
         "sensex_outperformance": round(grand_total_sensex_outperformance, 2),
+        "notional_profit": round(grand_total_notional_profit, 2),
+        "realised_profit": round(grand_total_realised_profit, 2),
+        "realised_income": round(grand_total_realised_income, 2),
         "indent": 0,
         "is_group": 1,
     }

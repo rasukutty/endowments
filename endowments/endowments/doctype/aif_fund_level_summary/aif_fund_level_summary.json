@@ -44,7 +44,21 @@
   "carry_age",
   "management_fees",
   "operating_expenses",
-  "set_up_fees"
+  "set_up_fees",
+  "sensex_returns_section",
+  "fytd_sensex_pre_tax",
+  "fytd_sensex_average",
+  "one_yr_sensex_pre_tax",
+  "one_yr_sensex_average",
+  "three_yr_sensex_pre_tax",
+  "three_yr_sensex_average",
+  "five_yr_sensex_pre_tax",
+  "five_yr_sensex_average",
+  "close_dates_section",
+  "first_close_date",
+  "final_close_date",
+  "commitment_close_date",
+  "fund_closure_date"
  ],
  "fields": [
   {
@@ -273,12 +287,90 @@
    "fieldname": "set_up_fees",
    "fieldtype": "Small Text",
    "label": "Set Up Fees"
+  },
+  {
+   "fieldname": "sensex_returns_section",
+   "fieldtype": "Section Break",
+   "label": "Sensex Benchmark Returns"
+  },
+  {
+   "fieldname": "fytd_sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "FYTD Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "fytd_sensex_average",
+   "fieldtype": "Float",
+   "label": "FYTD Sensex Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "1 yr Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_sensex_average",
+   "fieldtype": "Float",
+   "label": "1 yr Sensex Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "3 yr Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_sensex_average",
+   "fieldtype": "Float",
+   "label": "3 yr Sensex Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "5 yr Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_sensex_average",
+   "fieldtype": "Float",
+   "label": "5 yr Sensex Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "close_dates_section",
+   "fieldtype": "Section Break",
+   "label": "Close Dates"
+  },
+  {
+   "fieldname": "first_close_date",
+   "fieldtype": "Date",
+   "label": "First Close Date"
+  },
+  {
+   "fieldname": "final_close_date",
+   "fieldtype": "Date",
+   "label": "Final Close Date"
+  },
+  {
+   "fieldname": "commitment_close_date",
+   "fieldtype": "Date",
+   "label": "Commitment Close Date"
+  },
+  {
+   "fieldname": "fund_closure_date",
+   "fieldtype": "Date",
+   "label": "Fund Closure Date"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-08-06 10:00:00.000000",
+ "modified": "2026-08-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "AIF fund level summary",

@@ -108,6 +108,12 @@ def _fetch(filters):
             "five_yr_pre_tax", "five_yr_average",
             "since_inception_pre_tax", "since_inception_average",
             "sensex_pre_tax", "sensex_average",
+            "fytd_sensex_pre_tax", "fytd_sensex_average",
+            "one_yr_sensex_pre_tax", "one_yr_sensex_average",
+            "three_yr_sensex_pre_tax", "three_yr_sensex_average",
+            "five_yr_sensex_pre_tax", "five_yr_sensex_average",
+            "first_close_date", "final_close_date",
+            "commitment_close_date", "fund_closure_date",
             "hurdle_rate", "carry_age", "management_fees",
             "operating_expenses", "set_up_fees",
         ],
@@ -214,6 +220,10 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
         "five_yr_ret":         _weighted_return("five_yr_pre_tax", "five_yr_average"),
         "since_inception_ret": _weighted_return("since_inception_pre_tax", "since_inception_average"),
         "sensex_ret":          _weighted_return("sensex_pre_tax", "sensex_average"),
+        "fytd_sensex_ret":     _weighted_return("fytd_sensex_pre_tax", "fytd_sensex_average"),
+        "one_yr_sensex_ret":   _weighted_return("one_yr_sensex_pre_tax", "one_yr_sensex_average"),
+        "three_yr_sensex_ret": _weighted_return("three_yr_sensex_pre_tax", "three_yr_sensex_average"),
+        "five_yr_sensex_ret":  _weighted_return("five_yr_sensex_pre_tax", "five_yr_sensex_average"),
     }
 
     # DPI / RVPI / TVPI use aggregated money columns
