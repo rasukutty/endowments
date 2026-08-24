@@ -2154,7 +2154,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
     const end_date = page.add_field({
         label: 'End Date',
         fieldtype: 'Date',
-        default: '2026-07-31'
+        default: '2026-08-31'
     });
 
     // Apply month-end-only restriction
