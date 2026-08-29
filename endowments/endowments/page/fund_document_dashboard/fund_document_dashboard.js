@@ -1615,6 +1615,7 @@ page.main.html(`
       <table class="fdd-table">
         <thead><tr>
           <th class="fdd-main-cb-col"><input type="checkbox" class="fdd-main-head-cb" id="fdd-head-cb" title="Select all"></th>
+          <th class="c-file">File</th>
           <th data-col="fund_name">Fund Name <span class="sort-icon">↕</span></th>
           <th data-col="financial_year" class="c-fy">FY <span class="sort-icon">↕</span></th>
           <th data-col="quarter" class="c-qtr">Quarter <span class="sort-icon">↕</span></th>
@@ -1623,7 +1624,6 @@ page.main.html(`
           <th data-col="current_fund_status" class="c-status">Status <span class="sort-icon">↕</span></th>
           <th data-col="asset_head" class="c-ah">Asset Class <span class="sort-icon">↕</span></th>
           <th data-col="sub_head" class="c-sh">Sub Asset Class <span class="sort-icon">↕</span></th>
-          <th class="c-file">File</th>
           <th data-col="file_reference" class="c-ref">File Ref <span class="sort-icon">↕</span></th>
           <th class="c-action-col" style="width:80px">Action</th>
         </tr></thead>
@@ -1763,6 +1763,7 @@ page.main.html(`
         <table class="fdd-edit-tbl" id="rv-table">
           <thead><tr>
             <th class="col-rv-cb"><input type="checkbox" class="rv-head-cb" id="rv-check-all" title="Select all"></th>
+            <th class="c-file">File</th>
             <th class="col-rv-status">Status</th>
             <th class="th-sort" data-rv-sort="filename">Filename <span class="rv-sort-ico">↕</span></th>
             <th class="th-sort" data-rv-sort="sender">Sender Email <span class="rv-sort-ico">↕</span></th>
@@ -1780,7 +1781,7 @@ page.main.html(`
             <th>Actions</th>
           </tr></thead>
           <tbody id="fdd-review-tbody">
-            <tr><td colspan="16" class="fdd-empty"><span class="fdd-empty-icon">⏳</span>Loading…</td></tr>
+            <tr><td colspan="17" class="fdd-empty"><span class="fdd-empty-icon">⏳</span>Loading…</td></tr>
           </tbody>
         </table>
       </div>
@@ -2552,6 +2553,7 @@ function renderPage() {
         const isSel = mainSelected.has(r.name);
         return `<tr data-name="${r.name}" class="${isSel ? 'fdd-row-sel' : ''}">
             <td class="fdd-main-cb-col"><input type="checkbox" class="fdd-main-row-cb" ${isSel ? 'checked' : ''}></td>
+            <td class="c-file">${link}</td>
             <td class="fund-name fdd-fund-link" data-fund="${_esc(r.fund_name||'')}" title="View all ${_esc(r.fund_name||'')} documents">${_esc(r.fund_name||'—')}</td>
             <td class="c-fy">${r.financial_year ? `<span class="fdd-fy-chip">${r.financial_year}</span>` : '—'}</td>
             <td class="c-qtr">${r.quarter ? `<span class="fdd-qtr-chip">${r.quarter}</span>` : '—'}</td>
@@ -2560,7 +2562,6 @@ function renderPage() {
             <td class="c-status">${r.current_fund_status ? `<span class="fdd-cat-chip">${_esc(r.current_fund_status)}</span>` : '—'}</td>
             <td class="c-ah">${_esc(r.asset_head_name||r.asset_head||'—')}</td>
             <td class="c-sh">${_esc(r.sub_head_name||r.sub_head||'—')}</td>
-            <td class="c-file">${link}</td>
             <td class="c-ref">${_esc(r.file_reference||'—')}</td>
             <td class="fdd-action-cell c-action-col">${currentTab === 'all' ? `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename this document">✏ Edit</button>` : ''}</td>
         </tr>`;
@@ -2883,7 +2884,7 @@ function rvRender() {
 
     if (!rvFiltered.length) {
         const isEmpty = rvDocs.length === 0;
-        tbody.innerHTML = `<tr><td colspan="16"><div class="fdd-rv-empty">
+        tbody.innerHTML = `<tr><td colspan="17"><div class="fdd-rv-empty">
           <span class="fdd-rv-empty-icon">${isEmpty ? '🎉' : '🔍'}</span>
           <div class="fdd-rv-empty-title">${isEmpty ? 'All documents are clean!' : 'No matching files'}</div>
           <div class="fdd-rv-empty-sub">${isEmpty ? 'Nothing to review.' : 'Try adjusting your search or filter.'}</div>
@@ -2916,8 +2917,27 @@ function rvRender() {
         tr.dataset.name = d.name;
         if (isSel) tr.classList.add('rv-row-selected');
 
+        const rvExt  = resolveExt(d.file_extension, d.file);
+        const rvLink = d.file
+            ? `<a href="#" class="fdd-file-open"
+                   data-file-url="${encodeURIComponent(d.file)}"
+                   data-filename="${_esc(d.original_filename||'')}"
+                   data-status="${_esc(d.current_fund_status||'')}"
+                   data-ah="${_esc(d.asset_head_name||d.asset_head||'')}"
+                   data-sh="${_esc(d.sub_head_name||d.sub_head||'')}"
+                   data-fund="${_esc(d.fund_name||'')}"
+                   data-fy="${_esc(d.financial_year||'')}"
+                   data-qtr="${_esc(d.quarter||'')}"
+                   data-mon="${_esc(d.month||'')}"
+                   data-cat="${_esc(d.category||'')}"
+                   data-ref="${_esc(d.file_reference||'')}"
+                   data-ext="${_esc(rvExt)}"
+                   title="${_esc(d.original_filename||'Open')}"><span class="fdd-ext ${extClass(rvExt)}">${rvExt ? rvExt.toUpperCase() : '📄'}</span></a>`
+            : '<span style="color:var(--gray-300)">—</span>';
+
         tr.innerHTML = `
           <td class="col-rv-cb"><input type="checkbox" class="rv-row-cb" ${isSel ? 'checked' : ''}></td>
+          <td class="c-file">${rvLink}</td>
           <td class="col-rv-status rv-status-cell">${rvStatusPill(status)}</td>
           <td><div class="fdd-fname-cell" title="${_esc(d.original_filename)}">${_esc(d.original_filename)}</div></td>
           <td style="min-width:150px;font-size:12px;color:var(--gray-600)">${d.sender_email ? `<a href="mailto:${_esc(d.sender_email)}" style="color:var(--blue-md)">${_esc(d.sender_email)}</a>` : '—'}</td>
@@ -2985,9 +3005,10 @@ function rvRender() {
             rvUpdateBulk();
         });
 
-        // Click row to toggle (not on inputs/buttons)
+        // Click row to toggle (not on inputs/buttons/file link)
         tr.addEventListener('click', e => {
             if (['INPUT','SELECT','BUTTON'].includes(e.target.tagName)) return;
+            if (e.target.closest('.fdd-file-open')) return;
             const cb = tr.querySelector('.rv-row-cb');
             cb.checked = !cb.checked; cb.dispatchEvent(new Event('change'));
         });
@@ -4110,6 +4131,18 @@ document.getElementById('fdd-fund-overlay').addEventListener('click', e => {
     openPreviewPanel(decodeURIComponent(a.dataset.fileUrl), a.dataset.filename || 'Document', {
         fund: a.dataset.fund, fy: a.dataset.fy,
         qtr:  a.dataset.qtr,  cat: a.dataset.cat, ext: a.dataset.ext,
+    });
+});
+
+// Also handle file links inside the Needs Review table
+document.getElementById('fdd-review-panel').addEventListener('click', e => {
+    const a = e.target.closest('.fdd-file-open');
+    if (!a) return;
+    e.preventDefault();
+    openPreviewPanel(decodeURIComponent(a.dataset.fileUrl), a.dataset.filename || 'Document', {
+        status: a.dataset.status, ah: a.dataset.ah, sh: a.dataset.sh,
+        fund: a.dataset.fund, fy: a.dataset.fy, qtr: a.dataset.qtr,
+        mon: a.dataset.mon, cat: a.dataset.cat, ref: a.dataset.ref, ext: a.dataset.ext,
     });
 });
 
