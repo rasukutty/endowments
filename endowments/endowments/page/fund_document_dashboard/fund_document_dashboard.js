@@ -956,15 +956,17 @@ $('<style id="fdd-styles">').text(`
   }
   .fdd-preview-overlay.open { opacity: 1; pointer-events: auto; }
   .fdd-preview-panel {
-    position: fixed; top: 0; right: 0;
-    width: min(540px, 44vw); height: 100vh;
+    position: fixed; top: 50%; left: 50%;
+    width: min(1300px, 95vw); height: min(92vh, 1100px);
     background: #fff; z-index: 1999;
-    box-shadow: -8px 0 40px rgba(0,0,0,.14);
+    border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.25);
     display: flex; flex-direction: column;
-    transform: translateX(100%);
-    transition: transform .28s cubic-bezier(.4,0,.2,1);
+    transform: translate(-50%, -50%) scale(.96);
+    opacity: 0; pointer-events: none;
+    transition: transform .22s cubic-bezier(.4,0,.2,1), opacity .22s ease;
   }
-  .fdd-preview-panel.open { transform: translateX(0); }
+  .fdd-preview-panel.open { transform: translate(-50%, -50%) scale(1); opacity: 1; pointer-events: auto; }
   .fdd-preview-hdr {
     display: flex; align-items: flex-start; justify-content: space-between;
     gap: 12px; padding: 18px 20px 14px;
