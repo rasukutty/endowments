@@ -106,8 +106,8 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
 
         /* ================= FILTERS ================= */
         .aif-filters {
-            display: grid; grid-template-columns: repeat(5, 1fr);
-            gap: 12px;
+            display: grid; grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
         }
         .aif-filter {
             background: var(--bg-1); border: 1px solid var(--line);
@@ -305,8 +305,45 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         .aif-fee-row:last-child { border-bottom: none; }
         .aif-fee-empty { color: var(--fg-3); text-align: center; }
 
+        /* Multi-select search box */
+        .aif-ms-search { padding: 8px 10px 4px; border-bottom: 1px solid var(--line); }
+        .aif-ms-search-input {
+            width: 100%; padding: 6px 8px; font-size: 12px; font-family: var(--sans);
+            border: 1px solid var(--line); border-radius: var(--radius);
+            background: var(--bg-2); color: var(--fg-0);
+        }
+        .aif-ms-search-input:focus { outline: none; border-color: var(--brand); }
+
+        /* Fees & Terms per-fund table */
+        .aif-ft-card {
+            background: var(--bg-1); border: 1px solid var(--line);
+            border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden;
+        }
+        .aif-ft-scroll { overflow-x: auto; max-height: 620px; overflow-y: auto; }
+        table.aif-ft-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+        .aif-ft-table th, .aif-ft-table td {
+            padding: 8px 12px; text-align: left; vertical-align: top;
+            border-bottom: 1px solid var(--line); white-space: normal;
+        }
+        .aif-ft-table thead th {
+            position: sticky; top: 0; z-index: 2; background: var(--bg-2);
+            font-family: var(--mono); font-size: 10px; font-weight: 600;
+            letter-spacing: 0.05em; text-transform: uppercase; color: var(--fg-2);
+            border-bottom: 1px solid var(--line-2); white-space: nowrap;
+        }
+        .aif-ft-table td.ft-fund {
+            position: sticky; left: 0; background: var(--bg-1); z-index: 1;
+            font-weight: 600; color: var(--fg-0); border-right: 1px solid var(--line);
+            white-space: nowrap;
+        }
+        .aif-ft-table thead th:first-child { left: 0; z-index: 3; }
+        .aif-ft-table tbody tr:hover td { background: var(--bg-3); }
+        .aif-ft-table tbody tr:hover td.ft-fund { background: var(--bg-3); }
+        .ft-empty { color: var(--fg-3); }
+        .ft-none { text-align: center; color: var(--fg-3); padding: 20px; }
+
         @media (max-width: 1400px) {
-            .aif-filters { grid-template-columns: repeat(3, 1fr); }
+            .aif-filters { grid-template-columns: repeat(4, 1fr); }
         }
         @media (max-width: 1100px) {
             .aif-filters { grid-template-columns: repeat(2, 1fr); }
@@ -345,9 +382,15 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     `).appendTo(page.body);
 
     let filterOptions = {};
+    // Same filter set + ORDER on both tabs (req #5). Keys are uniform; the
+    // dashboard endpoint maps asset_type -> asset_class when calling.
+    function emptyFilters() {
+        return { end_date: '', status: [], asset_type: [], asset_sub_type: [],
+                 category: [], fund_group: [], fund_name: [] };
+    }
     const state = {
-        dashboard: { status: [], asset_class: [], fund_group: [], fund_name: [], end_date: '' },
-        summary:   { asset_type: [], asset_sub_type: [], fund_group: [], fund_name: [], end_date: '' },
+        dashboard: emptyFilters(),
+        summary:   emptyFilters(),
     };
     let activeView = 'dashboard';
     let openDropdown = null;   // currently open multiselect key ("view:key")
@@ -399,7 +442,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     // ---------- multi-select filter (checkbox dropdown) ----------
     // state[view][key] is an array of selected values. Renders a button
     // showing the selection summary + a hidden checkbox panel.
-    function multiSelect(view, key, label, options) {
+    function multiSelect(view, key, label, options, searchable) {
         const sel = state[view][key] || [];
         const opts = options || [];
         const summary = sel.length === 0
@@ -416,6 +459,10 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 </label>`;
         }).join('');
 
+        const searchBox = searchable
+            ? `<div class="aif-ms-search"><input type="text" class="aif-ms-search-input" placeholder="Search…"></div>`
+            : '';
+
         return `
             <div class="aif-filter aif-ms" data-ms="${view}:${key}">
                 <div class="flabel">${esc(label)}</div>
@@ -424,6 +471,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                     <span class="aif-ms-caret">▾</span>
                 </button>
                 <div class="aif-ms-panel" style="display:none;">
+                    ${searchBox}
                     <div class="aif-ms-actions">
                         <button type="button" class="aif-ms-all" data-view="${view}" data-key="${key}">Select all</button>
                         <button type="button" class="aif-ms-clear" data-view="${view}" data-key="${key}">Clear</button>
@@ -433,23 +481,77 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             </div>`;
     }
 
-    function dateFilter(view, key, label) {
-        const cur = state[view][key] || '';
+    // End Date: a date filter. Only the LAST day of a month is valid (data is
+    // uploaded month-end). Calculations use the selected date (funds with
+    // end_date <= selected); defaults to the max available date. Bounded by
+    // the min/max uploaded dates.
+    function endDateFilter(view) {
+        const cur = state[view].end_date || (filterOptions.max_end_date || '');
+        const minD = filterOptions.min_end_date || '';
+        const maxD = filterOptions.max_end_date || '';
+        const minAttr = minD ? `min="${esc(minD)}"` : '';
+        const maxAttr = maxD ? `max="${esc(maxD)}"` : '';
         return `
             <div class="aif-filter">
-                <div class="flabel">${esc(label)}</div>
-                <input type="date" data-view="${view}" data-key="${key}" value="${esc(cur)}">
+                <div class="flabel">End Date</div>
+                <input type="date" data-view="${view}" data-key="end_date"
+                       class="aif-enddate" value="${esc(cur)}" ${minAttr} ${maxAttr}>
             </div>`;
     }
 
-    function feeTable(title, values) {
-        const rows = (values && values.length)
-            ? values.map(v => `<div class="aif-fee-row">${esc(v)}</div>`).join('')
-            : `<div class="aif-fee-row aif-fee-empty">—</div>`;
+    // Last calendar day of the month containing isoDate (YYYY-MM-DD).
+    function monthEnd(isoDate) {
+        if (!isoDate) return isoDate;
+        const p = String(isoDate).slice(0, 10).split('-');
+        if (p.length !== 3) return isoDate;
+        const y = parseInt(p[0], 10), m = parseInt(p[1], 10);
+        // day 0 of next month = last day of this month
+        const last = new Date(y, m, 0).getDate();
+        const dd = String(last).padStart(2, '0');
+        const mm = String(m).padStart(2, '0');
+        return `${y}-${mm}-${dd}`;
+    }
+
+    function fmtDMY(iso) {
+        if (!iso) return '';
+        const p = String(iso).slice(0, 10).split('-');
+        return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : iso;
+    }
+
+    // Fees & Terms — one table, one row per fund, all term/date columns.
+    function feesTermsTable(rows) {
+        const cols = [
+            ['fund_name', 'Fund Name'],
+            ['first_close_date', 'First Close'],
+            ['final_close_date', 'Final Close'],
+            ['commitment_close_date', 'Commitment Close'],
+            ['fund_closure_date', 'Fund Closure'],
+            ['first_dd', 'First DD Date'],
+            ['management_fees', 'Management Fees'],
+            ['set_up_fees', 'Set Up Fees'],
+            ['operating_expenses', 'Operating Expenses'],
+            ['hurdle_rate', 'Hurdle Rate'],
+            ['carry_age', 'Carry %age'],
+        ];
+        const dateCols = new Set(['first_close_date','final_close_date','commitment_close_date','fund_closure_date','first_dd']);
+        let head = '<tr>' + cols.map(c => `<th>${esc(c[1])}</th>`).join('') + '</tr>';
+        let body = '';
+        (rows || []).forEach(r => {
+            body += '<tr>' + cols.map(c => {
+                let v = r[c[0]] || '';
+                if (dateCols.has(c[0])) v = v ? fmtDMY(v) : '';
+                const cls = c[0] === 'fund_name' ? 'ft-fund' : '';
+                return `<td class="${cls}">${esc(v) || '<span class="ft-empty">—</span>'}</td>`;
+            }).join('') + '</tr>';
+        });
+        if (!rows || !rows.length) {
+            body = `<tr><td colspan="${cols.length}" class="ft-none">No funds</td></tr>`;
+        }
         return `
-            <div class="aif-fee-card">
-                <div class="aif-fee-head">${esc(title)}</div>
-                <div class="aif-fee-body">${rows}</div>
+            <div class="aif-ft-card">
+                <div class="aif-ft-scroll">
+                    <table class="aif-ft-table"><thead>${head}</thead><tbody>${body}</tbody></table>
+                </div>
             </div>`;
     }
 
@@ -461,11 +563,13 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 <div class="rhs">${fmtNum(d.row_count)} Funds</div>
             </div>
             <div class="aif-filters">
-                ${dateFilter('dashboard', 'end_date', 'End Date')}
+                ${endDateFilter('dashboard')}
                 ${multiSelect('dashboard', 'status', 'Status', filterOptions.status)}
-                ${multiSelect('dashboard', 'asset_class', 'Asset Class', filterOptions.asset_type)}
-                ${multiSelect('dashboard', 'fund_group', 'Fund Group', filterOptions.fund_group)}
-                ${multiSelect('dashboard', 'fund_name', 'Fund Name', filterOptions.fund_name)}
+                ${multiSelect('dashboard', 'asset_type', 'Asset Type', filterOptions.asset_type)}
+                ${multiSelect('dashboard', 'asset_sub_type', 'Asset Sub Type', filterOptions.asset_sub_type)}
+                ${multiSelect('dashboard', 'category', 'Category', filterOptions.category)}
+                ${multiSelect('dashboard', 'fund_group', 'Fund Group', filterOptions.fund_group, true)}
+                ${multiSelect('dashboard', 'fund_name', 'Fund Name', filterOptions.fund_name, true)}
             </div>
             <div class="aif-kpi-grid cols-5">
                 ${kpiCard('Total Commitment', fmtNum(h.total_commitment), {unit:'Cr'})}
@@ -499,11 +603,13 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 <div class="rhs">${fmtNum(d.row_count)} Funds</div>
             </div>
             <div class="aif-filters">
+                ${endDateFilter('summary')}
+                ${multiSelect('summary', 'status', 'Status', filterOptions.status)}
                 ${multiSelect('summary', 'asset_type', 'Asset Type', filterOptions.asset_type)}
                 ${multiSelect('summary', 'asset_sub_type', 'Asset Sub Type', filterOptions.asset_sub_type)}
-                ${multiSelect('summary', 'fund_group', 'Fund Group', filterOptions.fund_group)}
-                ${multiSelect('summary', 'fund_name', 'Fund Name', filterOptions.fund_name)}
-                ${dateFilter('summary', 'end_date', 'End Date')}
+                ${multiSelect('summary', 'category', 'Category', filterOptions.category)}
+                ${multiSelect('summary', 'fund_group', 'Fund Group', filterOptions.fund_group, true)}
+                ${multiSelect('summary', 'fund_name', 'Fund Name', filterOptions.fund_name, true)}
             </div>
             <div class="aif-kpi-grid cols-5">
                 ${kpiCard('Total Commitment', fmtNum(h.total_commitment), {unit:'Cr'})}
@@ -519,8 +625,9 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 ${kpiCard('3 Yr. Ret', fmtPct(r.three_yr_ret), {unit:'%'})}
                 ${kpiCard('5 Yr. Ret', fmtPct(r.five_yr_ret), {unit:'%'})}
             </div>
-            <div class="aif-kpi-grid cols-4">
+            <div class="aif-kpi-grid cols-5">
                 ${kpiCard('FYTD Sensex Pre Tax', fmtPct(r.fytd_sensex_ret), {unit:'%'})}
+                ${kpiCard('Sensex IRR Since Incep', fmtPct(r.sensex_since_inception_ret), {unit:'%'})}
                 ${kpiCard('1 Yr. Sensex Pre Tax', fmtPct(r.one_yr_sensex_ret), {unit:'%'})}
                 ${kpiCard('3 Yr. Sensex Pre Tax', fmtPct(r.three_yr_sensex_ret), {unit:'%'})}
                 ${kpiCard('5 Yr. Sensex Pre Tax', fmtPct(r.five_yr_sensex_ret), {unit:'%'})}
@@ -532,14 +639,9 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             </div>
             <div class="aif-section-title" style="margin-top:6px;">
                 <div class="lhs">Fees &amp; Terms</div>
+                <div class="rhs">${fmtNum((d.fee_table_rows || []).length)} funds</div>
             </div>
-            <div class="aif-fee-grid">
-                ${feeTable('Hurdle Rate', (d.fee_tables || {}).hurdle_rate)}
-                ${feeTable('Carry %age', (d.fee_tables || {}).carry_age)}
-                ${feeTable('Management Fees', (d.fee_tables || {}).management_fees)}
-                ${feeTable('Operating Expenses', (d.fee_tables || {}).operating_expenses)}
-                ${feeTable('Set Up Fees', (d.fee_tables || {}).set_up_fees)}
-            </div>
+            ${feesTermsTable(d.fee_table_rows)}
         `);
         bindFilterHandlers();
     }
@@ -553,8 +655,9 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     }
 
     // ================= DATA LOAD =================
-    // Build args from state, JSON-encoding any array (multi-select) values
-    // so the backend's _normalize_multiselect parses them into lists.
+    // Build args from state, JSON-encoding array (multi-select) values so the
+    // backend's _normalize_multiselect parses them into lists. The dashboard
+    // endpoint expects asset_class (mapped from the unified asset_type key).
     function buildArgs(view) {
         const src = state[view];
         const out = {};
@@ -562,7 +665,27 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             const v = src[k];
             out[k] = Array.isArray(v) ? JSON.stringify(v) : (v || '');
         });
+        if (view === 'dashboard') {
+            out.asset_class = out.asset_type;   // dashboard endpoint param name
+        }
         return out;
+    }
+
+    // Re-fetch dependent filter options (fund_name/fund_group narrow to the
+    // selected primary filters) and re-render the active view.
+    function refreshOptionsAndReload() {
+        const s = state[activeView];
+        frappe.call({
+            method: API.options,
+            args: {
+                status: JSON.stringify(s.status || []),
+                asset_type: JSON.stringify(s.asset_type || []),
+                asset_sub_type: JSON.stringify(s.asset_sub_type || []),
+                category: JSON.stringify(s.category || []),
+            },
+            callback: (res) => { filterOptions = res.message || filterOptions; loadActive(); },
+            error: () => loadActive(),
+        });
     }
 
     function loadDashboard() {
@@ -614,6 +737,8 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             }
         });
 
+        const PRIMARY = ['status', 'asset_type', 'asset_sub_type', 'category'];
+
         // Checkbox change -> update state array + summary + reload
         $('#aif-view .aif-ms-list input[type="checkbox"]').off('change').on('change', function (e) {
             e.stopPropagation();
@@ -629,8 +754,22 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             }
             state[view][key] = arr;
             updateSummary(view, key);
-            loadActive();
+            // Primary filters change which funds/groups are relevant -> refetch
+            // dependent options; other filters just reload the data.
+            if (PRIMARY.indexOf(key) !== -1) refreshOptionsAndReload();
+            else loadActive();
         });
+
+        // Search box inside a dropdown -> filter its checkbox items live
+        $('#aif-view .aif-ms-search-input').off('input').on('input', function (e) {
+            e.stopPropagation();
+            const q = ($(this).val() || '').toLowerCase();
+            $(this).closest('.aif-ms-panel').find('.aif-ms-item').each(function () {
+                const t = $(this).text().toLowerCase();
+                $(this).css('display', t.indexOf(q) !== -1 ? '' : 'none');
+            });
+        });
+        $('#aif-view .aif-ms-search-input').off('click').on('click', function (e) { e.stopPropagation(); });
 
         // Select all
         $('#aif-view .aif-ms-all').off('click').on('click', function (e) {
@@ -642,7 +781,8 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             state[view][key] = all;
             box.find('input[type="checkbox"]').prop('checked', true);
             updateSummary(view, key);
-            loadActive();
+            if (PRIMARY.indexOf(key) !== -1) refreshOptionsAndReload();
+            else loadActive();
         });
 
         // Clear
@@ -653,7 +793,8 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             state[view][key] = [];
             $(this).closest('.aif-ms-panel').find('input[type="checkbox"]').prop('checked', false);
             updateSummary(view, key);
-            loadActive();
+            if (PRIMARY.indexOf(key) !== -1) refreshOptionsAndReload();
+            else loadActive();
         });
 
         // Keep clicks inside the panel from closing it
@@ -661,11 +802,26 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             e.stopPropagation();
         });
 
-        // Date filter
-        $('#aif-view input[type="date"][data-view]').off('change').on('change', function () {
+        // Any select filters (kept generic)
+        $('#aif-view select[data-view]').off('change').on('change', function () {
             const view = $(this).data('view');
             const key = $(this).data('key');
             state[view][key] = $(this).val();
+            loadActive();
+        });
+
+        // End Date input — snap the picked date to that month's LAST day
+        // (data is month-end), clamp to max, then reload.
+        $('#aif-view input[type="date"][data-key="end_date"]').off('change').on('change', function () {
+            const view = $(this).data('view');
+            let val = $(this).val();
+            if (val) {
+                val = monthEnd(val);
+                const maxD = filterOptions.max_end_date || '';
+                if (maxD && val > maxD) val = maxD;   // never beyond uploaded data
+                $(this).val(val);                     // reflect the snap in the UI
+            }
+            state[view].end_date = val;
             loadActive();
         });
     }
@@ -685,7 +841,17 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     // ================= INIT =================
     frappe.call({
         method: API.options,
-        callback: (res) => { filterOptions = res.message || {}; loadActive(); },
+        callback: (res) => {
+            filterOptions = res.message || {};
+            // Default End Date to the latest uploaded (month-end) date so the
+            // headline calculations reflect the most recent period.
+            const maxD = filterOptions.max_end_date || '';
+            if (maxD) {
+                if (!state.dashboard.end_date) state.dashboard.end_date = maxD;
+                if (!state.summary.end_date) state.summary.end_date = maxD;
+            }
+            loadActive();
+        },
         error: () => { filterOptions = {}; loadActive(); },
     });
 };

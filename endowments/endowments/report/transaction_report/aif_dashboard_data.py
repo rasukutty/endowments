@@ -19,11 +19,9 @@ from frappe.utils import flt
 
 DOCTYPE = "AIF fund level summary"
 
-# The stored Commit / DD / Received / Value / Bal Commit are captured in the
-# same unit as your source sheet. The dashboard shows "(Cr.)". If your stored
-# values are already in Crores, keep _CR_DIVISOR = 1. If they are raw rupees,
-# set it to 1e7. Adjust once to match your data.
-_CR_DIVISOR = 1.0
+# The stored Commit / DD / Received / Value / Bal Commit are captured in raw
+# rupees. The dashboard shows "(Cr.)", so divide by 1e7 (1 crore = 10^7).
+_CR_DIVISOR = 1e7
 
 
 def _to_cr(value):
@@ -112,6 +110,7 @@ def _fetch(filters):
             "one_yr_sensex_pre_tax", "one_yr_sensex_average",
             "three_yr_sensex_pre_tax", "three_yr_sensex_average",
             "five_yr_sensex_pre_tax", "five_yr_sensex_average",
+            "since_inception_sensex_pre_tax", "since_inception_sensex_average",
             "first_close_date", "final_close_date",
             "commitment_close_date", "fund_closure_date",
             "hurdle_rate", "carry_age", "management_fees",
@@ -138,7 +137,8 @@ def _headline_cards(rows):
 
 @frappe.whitelist()
 def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
-                      fund_name=None, end_date=None):
+                      fund_name=None, end_date=None,
+                      asset_sub_type=None, category=None):
     """AIF Dashboard tab: headline cards + two bar charts.
 
     - Commit by Category (Cr.): sum(commit) grouped by `category`, desc.
@@ -148,6 +148,7 @@ def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
     _check_permission()
     filters = _build_filters(
         status=status, asset_type=asset_class,
+        asset_sub_type=asset_sub_type, category=category,
         fund_group=fund_group, fund_name=fund_name,
         end_date=end_date,
     )
@@ -185,7 +186,8 @@ def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
 
 @frappe.whitelist()
 def get_fund_level_summary(asset_type=None, asset_sub_type=None,
-                           fund_group=None, fund_name=None, end_date=None):
+                           fund_group=None, fund_name=None, end_date=None,
+                           status=None, category=None):
     """Fund Level Summary tab: headline cards (row 2) + return/ratio cards.
 
     Returns (row 3): weighted % = sum(pre_tax) / sum(average) * 100
@@ -200,7 +202,7 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
     filters = _build_filters(
         asset_type=asset_type, asset_sub_type=asset_sub_type,
         fund_group=fund_group, fund_name=fund_name,
-        end_date=end_date,
+        end_date=end_date, status=status, category=category,
     )
     rows = _fetch(filters)
 
@@ -220,6 +222,7 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
         "five_yr_ret":         _weighted_return("five_yr_pre_tax", "five_yr_average"),
         "since_inception_ret": _weighted_return("since_inception_pre_tax", "since_inception_average"),
         "sensex_ret":          _weighted_return("sensex_pre_tax", "sensex_average"),
+        "sensex_since_inception_ret": _weighted_return("since_inception_sensex_pre_tax", "since_inception_sensex_average"),
         "fytd_sensex_ret":     _weighted_return("fytd_sensex_pre_tax", "fytd_sensex_average"),
         "one_yr_sensex_ret":   _weighted_return("one_yr_sensex_pre_tax", "one_yr_sensex_average"),
         "three_yr_sensex_ret": _weighted_return("three_yr_sensex_pre_tax", "three_yr_sensex_average"),
@@ -243,28 +246,30 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
     cats = sorted({(r.get("category") or "").strip() for r in rows if r.get("category")})
     category_label = cats[0] if len(cats) == 1 else ("All" if not cats else "Multiple")
 
-    # Fee / term tables — distinct text values across the filtered funds.
-    def _distinct_values(field):
-        seen = []
-        for r in rows:
-            v = (r.get(field) or "").strip()
-            if v and v not in seen:
-                seen.append(v)
-        return seen
-
-    fee_tables = {
-        "hurdle_rate":        _distinct_values("hurdle_rate"),
-        "carry_age":          _distinct_values("carry_age"),
-        "management_fees":    _distinct_values("management_fees"),
-        "operating_expenses": _distinct_values("operating_expenses"),
-        "set_up_fees":        _distinct_values("set_up_fees"),
-    }
+    # Fees & Terms — one row per fund with all term/date columns.
+    def _d(v):
+        return str(v) if v else ""
+    fee_table_rows = []
+    for r in sorted(rows, key=lambda x: (x.get("name_of_aif") or "")):
+        fee_table_rows.append({
+            "fund_name":            r.get("name_of_aif") or "",
+            "first_close_date":     _d(r.get("first_close_date")),
+            "final_close_date":     _d(r.get("final_close_date")),
+            "commitment_close_date": _d(r.get("commitment_close_date")),
+            "fund_closure_date":    _d(r.get("fund_closure_date")),
+            "first_dd":             _d(r.get("first_dd")),
+            "management_fees":      (r.get("management_fees") or "").strip(),
+            "set_up_fees":          (r.get("set_up_fees") or "").strip(),
+            "operating_expenses":   (r.get("operating_expenses") or "").strip(),
+            "hurdle_rate":          (r.get("hurdle_rate") or "").strip(),
+            "carry_age":            (r.get("carry_age") or "").strip(),
+        })
 
     return {
         "headline": headline,
         "returns": returns,
         "ratios": ratios,
-        "fee_tables": fee_tables,
+        "fee_table_rows": fee_table_rows,
         "first_dd": str(first_dd) if first_dd else None,
         "category": category_label,
         "row_count": len(rows),
@@ -272,19 +277,68 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
 
 
 @frappe.whitelist()
-def get_aif_filter_options():
-    """Distinct values for the dashboard dropdowns."""
+def get_aif_filter_options(status=None, asset_type=None, asset_sub_type=None,
+                           category=None, fund_group=None, fund_name=None):
+    """Distinct values for the dashboard dropdowns.
+
+    Fund Name and Fund Group options are DEPENDENT: they narrow to the funds
+    matching the currently-selected Status / Asset Type / Asset Sub Type /
+    Category filters. Status / Asset Type / Asset Sub Type / Category options
+    stay complete (the primary axes). Also returns the valid End Date(s) —
+    the last uploaded data date — since all other dates auto-consolidate.
+    """
     _check_permission()
-    def _distinct(field):
+
+    def _distinct_all(field):
         vals = frappe.get_all(DOCTYPE, fields=[field], distinct=True)
-        out = sorted({(v.get(field) or "").strip() for v in vals if v.get(field)})
-        return out
+        return sorted({(v.get(field) or "").strip() for v in vals if v.get(field)})
+
+    # Primary axes — always the full list.
+    status_opts = _distinct_all("current_status")
+    asset_type_opts = _distinct_all("asset_type")
+    asset_sub_type_opts = _distinct_all("asset_sub_type")
+    category_opts = _distinct_all("category")
+
+    # Dependent axes (fund_group, fund_name): narrow by the selected primary
+    # filters so only relevant funds appear.
+    dep_filters = {}
+    st = _normalize_multiselect(status)
+    at = _normalize_multiselect(asset_type)
+    ast_ = _normalize_multiselect(asset_sub_type)
+    cat = _normalize_multiselect(category)
+    if st:
+        dep_filters["current_status"] = ["in", st]
+    if at:
+        dep_filters["asset_type"] = ["in", at]
+    if ast_:
+        dep_filters["asset_sub_type"] = ["in", ast_]
+    if cat:
+        dep_filters["category"] = ["in", cat]
+
+    dep_rows = frappe.get_all(
+        DOCTYPE, filters=dep_filters,
+        fields=["name_of_aif", "fund_group"],
+    )
+    fund_name_opts = sorted({(r.get("name_of_aif") or "").strip()
+                             for r in dep_rows if r.get("name_of_aif")})
+    fund_group_opts = sorted({(r.get("fund_group") or "").strip()
+                              for r in dep_rows if r.get("fund_group")})
+
+    # Valid End Dates. end_date is a datetime.date (NOT a string) so it has no
+    # .strip() — handle it separately from the text fields above.
+    ed_vals = frappe.get_all(DOCTYPE, fields=["end_date"], distinct=True)
+    end_dates = sorted({str(v.get("end_date")) for v in ed_vals if v.get("end_date")})
+    max_end_date = end_dates[-1] if end_dates else None
+    min_end_date = end_dates[0] if end_dates else None
 
     return {
-        "status":        _distinct("current_status"),
-        "asset_type":    _distinct("asset_type"),
-        "asset_sub_type": _distinct("asset_sub_type"),
-        "fund_group":    _distinct("fund_group"),
-        "fund_name":     _distinct("name_of_aif"),
-        "category":      _distinct("category"),
+        "status":         status_opts,
+        "asset_type":     asset_type_opts,
+        "asset_sub_type": asset_sub_type_opts,
+        "category":       category_opts,
+        "fund_group":     fund_group_opts,
+        "fund_name":      fund_name_opts,
+        "end_dates":      end_dates,
+        "max_end_date":   max_end_date,
+        "min_end_date":   min_end_date,
     }
