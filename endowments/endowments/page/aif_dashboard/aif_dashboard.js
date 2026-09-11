@@ -102,7 +102,18 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         .aif-section-title .rhs {
             font-family: var(--mono); font-size: 10px; color: var(--fg-2);
             text-transform: uppercase; letter-spacing: 0.1em;
+            display: flex; align-items: center; gap: 16px;
         }
+        .aif-cr-toggle {
+            display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+            font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+            text-transform: uppercase; color: var(--fg-1); margin: 0;
+            padding: 4px 10px; border: 1px solid var(--line);
+            border-radius: var(--radius); background: var(--bg-1);
+        }
+        .aif-cr-toggle:hover { border-color: var(--brand); color: var(--brand-2); }
+        .aif-cr-toggle input { cursor: pointer; accent-color: var(--brand); margin: 0; }
+        .aif-fund-count { color: var(--fg-2); }
 
         /* ================= FILTERS ================= */
         .aif-filters {
@@ -396,10 +407,23 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     let openDropdown = null;   // currently open multiselect key ("view:key")
 
     // ---------- format helpers ----------
+    let showInCrores = true;   // Cr toggle (like MIS); default = crores view
+
     function fmtNum(n) { return (Math.round(Number(n) || 0)).toLocaleString('en-IN'); }
     function fmtPct(n) { return (Number(n) || 0).toFixed(2); }
     function fmtRatio(n) { return (Number(n) || 0).toFixed(2); }
     function esc(s) { return frappe.utils.escape_html(String(s == null ? '' : s)); }
+
+    // Money formatter that respects the Cr toggle. The stored values are RAW
+    // RUPEES (e.g. 60,00,00,000 = ₹60 crore). Crores mode divides by 1e7;
+    // full (₹) mode shows the raw rupee figure as-is.
+    function fmtMoney(n) {
+        const rupees = Number(n) || 0;
+        return showInCrores
+            ? (Math.round(rupees / 1e7)).toLocaleString('en-IN')
+            : (Math.round(rupees)).toLocaleString('en-IN');
+    }
+    function moneyUnit() { return showInCrores ? 'Cr' : '₹'; }
 
     // Palette for allocation bars — brand-led, matching reference chart hues
     const PALETTE = ['#2563eb', '#7c3aed', '#0891b2', '#c026d3', '#b45309', '#0d9488', '#db2777'];
@@ -421,7 +445,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                         <span class="swatch" style="background:${color}"></span>${esc(d.label)}
                     </div>
                     <div class="bar"><div class="fill" style="width:${pct}%;background:${color}"></div></div>
-                    <div class="vals">${fmtNum(d.value)}</div>
+                    <div class="vals">${fmtMoney(d.value)}</div>
                 </div>`;
         });
         return `<div class="aif-alloc-wrap">${rows}</div>`;
@@ -526,7 +550,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             ['final_close_date', 'Final Close'],
             ['commitment_close_date', 'Commitment Close'],
             ['fund_closure_date', 'Fund Closure'],
-            ['first_dd', 'First DD Date'],
+            ['first_dd', 'First DD'],
             ['management_fees', 'Management Fees'],
             ['set_up_fees', 'Set Up Fees'],
             ['operating_expenses', 'Operating Expenses'],
@@ -560,7 +584,13 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         $('#aif-view').html(`
             <div class="aif-section-title">
                 <div class="lhs">AIF Portfolio Overview</div>
-                <div class="rhs">${fmtNum(d.row_count)} Funds</div>
+                <div class="rhs">
+                    <label class="aif-cr-toggle" title="Show full numbers or in crores">
+                        <input type="checkbox" id="aif-crores-check" ${showInCrores ? 'checked' : ''}>
+                        <span>Show in Crores</span>
+                    </label>
+                    <span class="aif-fund-count">${fmtNum(d.row_count)} Funds</span>
+                </div>
             </div>
             <div class="aif-filters">
                 ${endDateFilter('dashboard')}
@@ -572,19 +602,19 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 ${multiSelect('dashboard', 'fund_name', 'Fund Name', filterOptions.fund_name, true)}
             </div>
             <div class="aif-kpi-grid cols-5">
-                ${kpiCard('Total Commitment', fmtNum(h.total_commitment), {unit:'Cr'})}
-                ${kpiCard('Total Drawdown', fmtNum(h.total_drawdown), {unit:'Cr'})}
-                ${kpiCard('Total Received', fmtNum(h.total_received), {unit:'Cr'})}
-                ${kpiCard('Balance Commitment', fmtNum(h.balance_commitment), {unit:'Cr'})}
-                ${kpiCard('Current Value', fmtNum(h.current_value), {unit:'Cr'})}
+                ${kpiCard('Total Commitment', fmtMoney(h.total_commitment), {unit:moneyUnit()})}
+                ${kpiCard('Total Drawdown', fmtMoney(h.total_drawdown), {unit:moneyUnit()})}
+                ${kpiCard('Total Received', fmtMoney(h.total_received), {unit:moneyUnit()})}
+                ${kpiCard('Balance Commitment', fmtMoney(h.balance_commitment), {unit:moneyUnit()})}
+                ${kpiCard('Current Value', fmtMoney(h.current_value), {unit:moneyUnit()})}
             </div>
             <div class="aif-charts">
                 <div class="aif-card">
-                    <div class="card-head"><div class="title">Commit by Category</div><div class="sub">Cr</div></div>
+                    <div class="card-head"><div class="title">Commit by Category</div><div class="sub">${esc(moneyUnit())}</div></div>
                     <div class="card-body">${allocBars(d.commit_by_category)}</div>
                 </div>
                 <div class="aif-card">
-                    <div class="card-head"><div class="title">AUM by Asset Class</div><div class="sub">Cr</div></div>
+                    <div class="card-head"><div class="title">AUM by Asset Class</div><div class="sub">${esc(moneyUnit())}</div></div>
                     <div class="card-body">${allocBars(d.aum_by_asset_class)}</div>
                 </div>
             </div>
@@ -600,7 +630,13 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         $('#aif-view').html(`
             <div class="aif-section-title">
                 <div class="lhs">Fund Level Summary</div>
-                <div class="rhs">${fmtNum(d.row_count)} Funds</div>
+                <div class="rhs">
+                    <label class="aif-cr-toggle" title="Show full numbers or in crores">
+                        <input type="checkbox" id="aif-crores-check" ${showInCrores ? 'checked' : ''}>
+                        <span>Show in Crores</span>
+                    </label>
+                    <span class="aif-fund-count">${fmtNum(d.row_count)} Funds</span>
+                </div>
             </div>
             <div class="aif-filters">
                 ${endDateFilter('summary')}
@@ -612,11 +648,11 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 ${multiSelect('summary', 'fund_name', 'Fund Name', filterOptions.fund_name, true)}
             </div>
             <div class="aif-kpi-grid cols-5">
-                ${kpiCard('Total Commitment', fmtNum(h.total_commitment), {unit:'Cr'})}
-                ${kpiCard('Total Drawdown', fmtNum(h.total_drawdown), {unit:'Cr'})}
-                ${kpiCard('Total Received', fmtNum(h.total_received), {unit:'Cr'})}
-                ${kpiCard('Balance Commitment', fmtNum(h.balance_commitment), {unit:'Cr'})}
-                ${kpiCard('Current Value', fmtNum(h.current_value), {unit:'Cr'})}
+                ${kpiCard('Total Commitment', fmtMoney(h.total_commitment), {unit:moneyUnit()})}
+                ${kpiCard('Total Drawdown', fmtMoney(h.total_drawdown), {unit:moneyUnit()})}
+                ${kpiCard('Total Received', fmtMoney(h.total_received), {unit:moneyUnit()})}
+                ${kpiCard('Balance Commitment', fmtMoney(h.balance_commitment), {unit:moneyUnit()})}
+                ${kpiCard('Current Value', fmtMoney(h.current_value), {unit:moneyUnit()})}
             </div>
             <div class="aif-kpi-grid cols-5">
                 ${kpiCard('FYTD Ret', fmtPct(r.fytd_ret), {unit:'%'})}
@@ -721,6 +757,11 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     }
 
     function bindFilterHandlers() {
+        // Cr toggle — flip full-numbers vs crores and re-render.
+        $('#aif-view #aif-crores-check').off('change').on('change', function () {
+            showInCrores = this.checked;
+            loadActive();
+        });
         // Toggle dropdown panel
         $('#aif-view .aif-ms-btn').off('click').on('click', function (e) {
             e.stopPropagation();
@@ -771,27 +812,44 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         });
         $('#aif-view .aif-ms-search-input').off('click').on('click', function (e) { e.stopPropagation(); });
 
-        // Select all
+        // Select all — only the VISIBLE items (respects the search filter),
+        // merged with anything already selected so successive searches
+        // accumulate rather than replace.
         $('#aif-view .aif-ms-all').off('click').on('click', function (e) {
             e.stopPropagation();
             const view = $(this).data('view');
             const key = $(this).data('key');
             const box = $(this).closest('.aif-ms-panel');
-            const all = box.find('input[type="checkbox"]').map(function () { return $(this).val(); }).get();
-            state[view][key] = all;
-            box.find('input[type="checkbox"]').prop('checked', true);
+            const cur = state[view][key] || [];
+            const merged = cur.slice();
+            box.find('.aif-ms-item').each(function () {
+                if ($(this).css('display') === 'none') return;   // skip hidden
+                const cb = $(this).find('input[type="checkbox"]');
+                const val = cb.val();
+                cb.prop('checked', true);
+                if (merged.indexOf(val) === -1) merged.push(val);
+            });
+            state[view][key] = merged;
             updateSummary(view, key);
             if (PRIMARY.indexOf(key) !== -1) refreshOptionsAndReload();
             else loadActive();
         });
 
-        // Clear
+        // Clear — only the VISIBLE items (respects the search filter).
         $('#aif-view .aif-ms-clear').off('click').on('click', function (e) {
             e.stopPropagation();
             const view = $(this).data('view');
             const key = $(this).data('key');
-            state[view][key] = [];
-            $(this).closest('.aif-ms-panel').find('input[type="checkbox"]').prop('checked', false);
+            const box = $(this).closest('.aif-ms-panel');
+            let cur = state[view][key] || [];
+            box.find('.aif-ms-item').each(function () {
+                if ($(this).css('display') === 'none') return;   // skip hidden
+                const cb = $(this).find('input[type="checkbox"]');
+                const val = cb.val();
+                cb.prop('checked', false);
+                cur = cur.filter(v => v !== val);
+            });
+            state[view][key] = cur;
             updateSummary(view, key);
             if (PRIMARY.indexOf(key) !== -1) refreshOptionsAndReload();
             else loadActive();

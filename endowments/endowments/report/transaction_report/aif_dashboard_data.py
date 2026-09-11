@@ -120,18 +120,22 @@ def _fetch(filters):
 
 
 def _headline_cards(rows):
-    """Row 1 cards shared by both tabs (sum of the money columns)."""
+    """Row 1 cards shared by both tabs (sum of the money columns).
+
+    Returns RAW rupee sums; the frontend decides whether to show full numbers
+    or divide by 1e7 for crores (Cr toggle), like the MIS dashboard.
+    """
     total_commit   = sum(flt(r.get("commit")) for r in rows)
     total_dd       = sum(flt(r.get("dd")) for r in rows)
     total_received = sum(flt(r.get("received")) for r in rows)
     total_value    = sum(flt(r.get("value")) for r in rows)
     total_bal      = sum(flt(r.get("bal_commit")) for r in rows)
     return {
-        "total_commitment":     round(_to_cr(total_commit)),
-        "total_drawdown":       round(_to_cr(total_dd)),
-        "total_received":       round(_to_cr(total_received)),
-        "balance_commitment":   round(_to_cr(total_bal)),
-        "current_value":        round(_to_cr(total_value)),
+        "total_commitment":     round(total_commit, 2),
+        "total_drawdown":       round(total_dd, 2),
+        "total_received":       round(total_received, 2),
+        "balance_commitment":   round(total_bal, 2),
+        "current_value":        round(total_value, 2),
     }
 
 
@@ -154,6 +158,23 @@ def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
     )
     rows = _fetch(filters)
 
+    # --- TEMP DEBUG: detect mixed units in the commit column ---
+    try:
+        cvals = sorted(flt(r.get("commit")) for r in rows)
+        _mn = cvals[0] if cvals else 0
+        _mx = cvals[-1] if cvals else 0
+        _samp = [(r.get("name_of_aif"), r.get("commit"), r.get("received"),
+                  r.get("value")) for r in rows[:8]]
+        frappe.log_error(
+            title="AIF DEBUG units",
+            message=(f"n={len(rows)} commit_min={_mn} commit_max={_mx}\n"
+                     f"sum_commit={sum(cvals)}\n"
+                     f"sample(name,commit,received,value)={_samp}")
+        )
+    except Exception:
+        pass
+    # --- END TEMP DEBUG ---
+
     headline = _headline_cards(rows)
 
     # Commit by Category
@@ -162,7 +183,7 @@ def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
         cat = (r.get("category") or "Uncategorized").strip() or "Uncategorized"
         commit_by_cat[cat] = commit_by_cat.get(cat, 0.0) + flt(r.get("commit"))
     commit_by_category = sorted(
-        [{"label": k, "value": round(_to_cr(v))} for k, v in commit_by_cat.items()],
+        [{"label": k, "value": round(v, 2)} for k, v in commit_by_cat.items()],
         key=lambda x: x["value"], reverse=True,
     )
 
@@ -172,7 +193,7 @@ def get_aif_dashboard(status=None, asset_class=None, fund_group=None,
         ac = (r.get("asset_type") or "Others").strip() or "Others"
         aum_by_ac[ac] = aum_by_ac.get(ac, 0.0) + flt(r.get("value"))
     aum_by_asset_class = sorted(
-        [{"label": k, "value": round(_to_cr(v))} for k, v in aum_by_ac.items()],
+        [{"label": k, "value": round(v, 2)} for k, v in aum_by_ac.items()],
         key=lambda x: x["value"], reverse=True,
     )
 
@@ -215,6 +236,18 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
         avg = sum(flt(r.get(avg_field)) for r in rows)
         return round((pre / avg * 100.0), 2) if avg else 0.0
 
+    def _weighted_return_fallback(pre_field, avg_field, fb_pre, fb_avg):
+        """Weighted return, falling back to fb_* fields when the primary pair
+        sums to zero (e.g. the dedicated column isn't populated yet)."""
+        pre = sum(flt(r.get(pre_field)) for r in rows)
+        avg = sum(flt(r.get(avg_field)) for r in rows)
+        if avg:
+            return round(pre / avg * 100.0, 2)
+        # fall back to the general sensex benchmark fields
+        fpre = sum(flt(r.get(fb_pre)) for r in rows)
+        favg = sum(flt(r.get(fb_avg)) for r in rows)
+        return round(fpre / favg * 100.0, 2) if favg else 0.0
+
     returns = {
         "fytd_ret":            _weighted_return("fytd_pre_tax", "fytd_average"),
         "one_yr_ret":          _weighted_return("one_yr_pre_tax", "one_yr_average"),
@@ -222,7 +255,9 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
         "five_yr_ret":         _weighted_return("five_yr_pre_tax", "five_yr_average"),
         "since_inception_ret": _weighted_return("since_inception_pre_tax", "since_inception_average"),
         "sensex_ret":          _weighted_return("sensex_pre_tax", "sensex_average"),
-        "sensex_since_inception_ret": _weighted_return("since_inception_sensex_pre_tax", "since_inception_sensex_average"),
+        "sensex_since_inception_ret": _weighted_return_fallback(
+            "since_inception_sensex_pre_tax", "since_inception_sensex_average",
+            "sensex_pre_tax", "sensex_average"),
         "fytd_sensex_ret":     _weighted_return("fytd_sensex_pre_tax", "fytd_sensex_average"),
         "one_yr_sensex_ret":   _weighted_return("one_yr_sensex_pre_tax", "one_yr_sensex_average"),
         "three_yr_sensex_ret": _weighted_return("three_yr_sensex_pre_tax", "three_yr_sensex_average"),
