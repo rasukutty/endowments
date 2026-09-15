@@ -17,7 +17,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "other investment",
-   "options": "Other investment"
+   "options": "Other Investment"
   },
   {
    "fieldname": "date",
@@ -40,7 +40,7 @@
  "modified": "2025-10-16 20:13:50.593199",
  "modified_by": "Administrator",
  "module": "endowments",
- "name": "other investment value",
+ "name": "Other Investment Value",
  "naming_rule": "Autoincrement",
  "owner": "Administrator",
  "permissions": [

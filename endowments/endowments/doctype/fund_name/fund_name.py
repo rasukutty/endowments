@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class fundname(Document):
+class FundName(Document):
 	pass

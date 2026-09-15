@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class AIFfundlevelsummary(Document):
+class AIFFundLevelSummary(Document):
 	pass

@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class subcategory(Document):
+class SubCategory(Document):
 	pass

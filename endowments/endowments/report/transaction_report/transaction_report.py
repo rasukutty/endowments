@@ -117,7 +117,7 @@ def execute(filters=None):
     # --- Collect ISINs from Sub-Cat selections ---
     if sub_cat_filter_list:
         isin_records_from_subcat = frappe.get_all(
-            "fund name",
+            "Fund Name",
             filters={"sub_cat": ["in", sub_cat_filter_list]},
             fields=["isin"]
         )
@@ -204,7 +204,7 @@ def execute(filters=None):
 
     # Fetch prices and build price maps
     prices = frappe.get_all(
-        "mutual fund prices",
+        "Mutual Fund Prices",
         filters={"date": ["between", [start_date, end_date]]},
         fields=["date", "fund_name", "price"],
         order_by="date asc"
@@ -276,8 +276,8 @@ def execute(filters=None):
         oi.conc as conc,
         oiv.date,
         oiv.value AS price
-    FROM `tabother investment value` AS oiv
-    LEFT JOIN `tabOther investment` AS oi
+    FROM `tabOther Investment Value` AS oiv
+    LEFT JOIN `tabOther Investment` AS oi
         ON oiv.other_investment = oi.name
     WHERE oiv.date BETWEEN %s AND %s
     ORDER BY oiv.date ASC
@@ -295,8 +295,8 @@ def execute(filters=None):
         oi.isin AS isin,
         oi.entity as entity,                      
         oiv.value AS price
-    FROM `tabother investment value` AS oiv
-    LEFT JOIN `tabOther investment` AS oi
+    FROM `tabOther Investment Value` AS oiv
+    LEFT JOIN `tabOther Investment` AS oi
         ON oiv.other_investment = oi.name
     WHERE oiv.date BETWEEN %s AND %s
     ORDER BY oiv.date ASC
@@ -315,7 +315,7 @@ def execute(filters=None):
         aif.conc as conc,                      
         aifv.date,
         aifv.value AS price
-    FROM `tabAIF value` AS aifv
+    FROM `tabAIF Value` AS aifv
     LEFT JOIN `tabAIF` AS aif
         ON aifv.AIF = aif.name
     WHERE aifv.date BETWEEN %s AND %s
@@ -2338,14 +2338,14 @@ def get_price_freshness():
 
     return {
         "mutual_fund": _max_date(
-            "SELECT MAX(`date`) AS d FROM `tabmutual fund prices`"),
+            "SELECT MAX(`date`) AS d FROM `tabMutual Fund Prices`"),
         "other_investment": _max_date(
-            "SELECT MAX(`date`) AS d FROM `tabother investment value`"),
+            "SELECT MAX(`date`) AS d FROM `tabOther Investment Value`"),
         # oi_isin shares the same value table as other_investment
         # "oi_isin": _max_date(
-        #     "SELECT MAX(`date`) AS d FROM `tabother investment value`"),
+        #     "SELECT MAX(`date`) AS d FROM `tabOther Investment Value`"),
         "aif": _max_date(
-            "SELECT MAX(`date`) AS d FROM `tabAIF value`"),
+            "SELECT MAX(`date`) AS d FROM `tabAIF Value`"),
     }
 
 
@@ -2649,7 +2649,7 @@ def get_fund_detail(isin=None, entity=None, start_date=None, end_date=None):
     if ticker:
         prices = frappe.db.sql("""
             SELECT date, price
-            FROM `tabmutual fund prices`
+            FROM `tabMutual Fund Prices`
             WHERE UPPER(fund_name) = %s
               AND date BETWEEN %s AND %s
             ORDER BY date ASC
@@ -2673,7 +2673,7 @@ def get_fund_detail(isin=None, entity=None, start_date=None, end_date=None):
         # AIF periodic valuations
         aif_prices = frappe.db.sql("""
             SELECT aifv.date, aifv.value AS price
-            FROM `tabAIF value` aifv
+            FROM `tabAIF Value` aifv
             JOIN `tabAIF` aif ON aifv.AIF = aif.name
             WHERE UPPER(aif.conc) = %s
               AND aifv.date BETWEEN %s AND %s
@@ -2690,8 +2690,8 @@ def get_fund_detail(isin=None, entity=None, start_date=None, end_date=None):
         if not price_history:
             oi_prices = frappe.db.sql("""
                 SELECT oiv.date, oiv.value AS price
-                FROM `tabother investment value` oiv
-                JOIN `tabOther investment` oi ON oiv.other_investment = oi.name
+                FROM `tabOther Investment Value` oiv
+                JOIN `tabOther Investment` oi ON oiv.other_investment = oi.name
                 WHERE UPPER(oi.isin) = %s
                   AND UPPER(oi.entity) = %s
                   AND oiv.date BETWEEN %s AND %s

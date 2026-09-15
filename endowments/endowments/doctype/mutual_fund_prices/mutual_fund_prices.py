@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class mutualfundprices(Document):
+class MutualFundPrices(Document):
 	pass
