@@ -117,9 +117,17 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
 
         /* ================= FILTERS ================= */
         .aif-filters {
-            display: grid; grid-template-columns: repeat(7, 1fr);
-            gap: 10px;
+            display: grid; grid-template-columns: repeat(7, 1fr) auto;
+            gap: 10px; align-items: end;
         }
+        .aif-apply-btn {
+            padding: 8px 18px; background: var(--brand); color: #fff;
+            border: 1px solid var(--brand); border-radius: var(--radius);
+            font-family: var(--sans); font-size: 12.5px; font-weight: 600;
+            cursor: pointer; transition: opacity .12s; white-space: nowrap;
+        }
+        .aif-apply-btn:hover { opacity: 0.88; }
+        .aif-apply-btn:active { opacity: 0.75; }
         .aif-filter {
             background: var(--bg-1); border: 1px solid var(--line);
             border-radius: var(--radius); padding: 12px 14px;
@@ -600,6 +608,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 ${multiSelect('dashboard', 'category', 'Category', filterOptions.category)}
                 ${multiSelect('dashboard', 'fund_group', 'Fund Group', filterOptions.fund_group, true)}
                 ${multiSelect('dashboard', 'fund_name', 'Fund Name', filterOptions.fund_name, true)}
+                <button type="button" class="aif-apply-btn" data-view="dashboard">Apply</button>
             </div>
             <div class="aif-kpi-grid cols-5">
                 ${kpiCard('Total Commitment', fmtMoney(h.total_commitment), {unit:moneyUnit()})}
@@ -646,6 +655,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 ${multiSelect('summary', 'category', 'Category', filterOptions.category)}
                 ${multiSelect('summary', 'fund_group', 'Fund Group', filterOptions.fund_group, true)}
                 ${multiSelect('summary', 'fund_name', 'Fund Name', filterOptions.fund_name, true)}
+                <button type="button" class="aif-apply-btn" data-view="summary">Apply</button>
             </div>
             <div class="aif-kpi-grid cols-5">
                 ${kpiCard('Total Commitment', fmtMoney(h.total_commitment), {unit:moneyUnit()})}
@@ -707,9 +717,13 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         return out;
     }
 
-    // Re-fetch dependent filter options (fund_name/fund_group narrow to the
-    // selected primary filters) and re-render the active view.
-    function refreshOptionsAndReload() {
+    // Re-fetch dependent filter options — the filter chain is:
+    //   Status / Asset Type / Category -> Asset Sub Type -> Fund Group -> Fund Name
+    // i.e. picking a parent narrows its child's dropdown. Prunes any
+    // currently-selected child values that fell out of the new (narrowed)
+    // option list, so a stale selection can't silently zero out the results.
+    // `onDone` runs after filterOptions/state are updated.
+    function fetchDependentOptions(onDone) {
         const s = state[activeView];
         frappe.call({
             method: API.options,
@@ -718,10 +732,72 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 asset_type: JSON.stringify(s.asset_type || []),
                 asset_sub_type: JSON.stringify(s.asset_sub_type || []),
                 category: JSON.stringify(s.category || []),
+                fund_group: JSON.stringify(s.fund_group || []),
             },
-            callback: (res) => { filterOptions = res.message || filterOptions; loadActive(); },
-            error: () => loadActive(),
+            callback: (res) => {
+                filterOptions = res.message || filterOptions;
+                ['asset_sub_type', 'fund_group', 'fund_name'].forEach((key) => {
+                    const valid = filterOptions[key] || [];
+                    const cur = state[activeView][key] || [];
+                    state[activeView][key] = cur.filter((v) => valid.indexOf(v) !== -1);
+                });
+                onDone();
+            },
+            error: onDone,
         });
+    }
+
+    // Apply button: refetch dependent options (in case the last live update
+    // failed) and reload the actual dashboard/summary data.
+    function refreshOptionsAndReload() {
+        fetchDependentOptions(loadActive);
+    }
+
+    // Cascade order: Status/Asset Type/Category are top-level; each of these
+    // narrows the next one down the chain.
+    const CASCADE_CHAIN = ['asset_sub_type', 'fund_group', 'fund_name'];
+    function downstreamKeys(changedKey) {
+        if (changedKey === 'status' || changedKey === 'asset_type' || changedKey === 'category') {
+            return CASCADE_CHAIN.slice();
+        }
+        const idx = CASCADE_CHAIN.indexOf(changedKey);
+        return idx === -1 ? [] : CASCADE_CHAIN.slice(idx + 1);
+    }
+
+    // Live cascade, fired immediately when a parent filter changes:
+    // re-fetch dependent options and swap just the affected *downstream*
+    // dropdowns' checkbox lists in place (never the dropdown the user is
+    // currently clicking in). Deliberately does NOT touch the KPI/chart/
+    // table view or call the server for the actual data — that only
+    // happens on Apply — so picking several checkboxes in a row doesn't
+    // reload/flicker the whole page.
+    function updateDependentDropdowns(changedKey) {
+        const keys = downstreamKeys(changedKey);
+        if (!keys.length) return;
+        fetchDependentOptions(() => {
+            keys.forEach((key) => repopulateMultiSelect(activeView, key));
+        });
+    }
+
+    // Rebuild one multi-select dropdown's checkbox list + trigger label in
+    // place from the current filterOptions/state, without touching anything
+    // else on the page (keeps other open dropdowns/scroll position intact).
+    function repopulateMultiSelect(view, key) {
+        const opts = filterOptions[key] || [];
+        const sel = state[view][key] || [];
+        const items = opts.map((o) => {
+            const checked = sel.indexOf(o) !== -1 ? 'checked' : '';
+            return `
+                <label class="aif-ms-item">
+                    <input type="checkbox" value="${esc(o)}" ${checked}
+                           data-view="${view}" data-key="${key}">
+                    <span>${esc(o)}</span>
+                </label>`;
+        }).join('');
+        const list = $(`#aif-view .aif-ms[data-ms="${view}:${key}"] .aif-ms-list`);
+        list.html(items || '<div class="aif-ms-empty">No options</div>');
+        updateSummary(view, key);
+        bindFilterHandlers();
     }
 
     function loadDashboard() {
@@ -778,9 +854,12 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             }
         });
 
-        const PRIMARY = ['status', 'asset_type', 'asset_sub_type', 'category'];
-
-        // Checkbox change -> update state array + summary + reload
+        // Checkbox change -> update state array + summary label, and (for
+        // parent filters) live-narrow the downstream dropdowns' options.
+        // The actual data (re)load only happens when the user clicks Apply,
+        // so picking several items in a row doesn't reload/flicker the
+        // whole dashboard after each click — but the option lists you're
+        // about to pick from still update immediately.
         $('#aif-view .aif-ms-list input[type="checkbox"]').off('change').on('change', function (e) {
             e.stopPropagation();
             const view = $(this).data('view');
@@ -795,10 +874,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             }
             state[view][key] = arr;
             updateSummary(view, key);
-            // Primary filters change which funds/groups are relevant -> refetch
-            // dependent options; other filters just reload the data.
-            if (PRIMARY.indexOf(key) !== -1) refreshOptionsAndReload();
-            else loadActive();
+            updateDependentDropdowns(key);
         });
 
         // Search box inside a dropdown -> filter its checkbox items live
@@ -831,8 +907,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             });
             state[view][key] = merged;
             updateSummary(view, key);
-            if (PRIMARY.indexOf(key) !== -1) refreshOptionsAndReload();
-            else loadActive();
+            updateDependentDropdowns(key);
         });
 
         // Clear — only the VISIBLE items (respects the search filter).
@@ -851,8 +926,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             });
             state[view][key] = cur;
             updateSummary(view, key);
-            if (PRIMARY.indexOf(key) !== -1) refreshOptionsAndReload();
-            else loadActive();
+            updateDependentDropdowns(key);
         });
 
         // Keep clicks inside the panel from closing it
@@ -865,11 +939,11 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             const view = $(this).data('view');
             const key = $(this).data('key');
             state[view][key] = $(this).val();
-            loadActive();
         });
 
         // End Date input — snap the picked date to that month's LAST day
-        // (data is month-end), clamp to max, then reload.
+        // (data is month-end), clamp to max. Applied on Apply, like the
+        // other filters.
         $('#aif-view input[type="date"][data-key="end_date"]').off('change').on('change', function () {
             const view = $(this).data('view');
             let val = $(this).val();
@@ -880,7 +954,14 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 $(this).val(val);                     // reflect the snap in the UI
             }
             state[view].end_date = val;
-            loadActive();
+        });
+
+        // Apply — the only thing that actually refetches dependent filter
+        // options and reloads the data, so picking several checkboxes across
+        // several dropdowns doesn't reload/flicker after every click.
+        $('#aif-view .aif-apply-btn').off('click').on('click', function () {
+            closeAllDropdowns();
+            refreshOptionsAndReload();
         });
     }
 

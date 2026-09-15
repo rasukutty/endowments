@@ -314,13 +314,17 @@ def get_fund_level_summary(asset_type=None, asset_sub_type=None,
 @frappe.whitelist()
 def get_aif_filter_options(status=None, asset_type=None, asset_sub_type=None,
                            category=None, fund_group=None, fund_name=None):
-    """Distinct values for the dashboard dropdowns.
+    """Distinct values for the dashboard dropdowns, built as a filter chain:
 
-    Fund Name and Fund Group options are DEPENDENT: they narrow to the funds
-    matching the currently-selected Status / Asset Type / Asset Sub Type /
-    Category filters. Status / Asset Type / Asset Sub Type / Category options
-    stay complete (the primary axes). Also returns the valid End Date(s) —
-    the last uploaded data date — since all other dates auto-consolidate.
+        Status, Asset Type, Category   -> always the full list (top-level axes)
+        Asset Sub Type                 -> narrowed by Status / Asset Type / Category
+        Fund Group                     -> narrowed by the above + Asset Sub Type
+        Fund Name                      -> narrowed by the above + Fund Group
+
+    i.e. picking a parent (e.g. Asset Type, or Fund Group) narrows the
+    options offered for its child (Asset Sub Type, or Fund Name). Also
+    returns the valid End Date(s) — the last uploaded data date — since all
+    other dates auto-consolidate.
     """
     _check_permission()
 
@@ -328,36 +332,42 @@ def get_aif_filter_options(status=None, asset_type=None, asset_sub_type=None,
         vals = frappe.get_all(DOCTYPE, fields=[field], distinct=True)
         return sorted({(v.get(field) or "").strip() for v in vals if v.get(field)})
 
-    # Primary axes — always the full list.
-    status_opts = _distinct_all("current_status")
-    asset_type_opts = _distinct_all("asset_type")
-    asset_sub_type_opts = _distinct_all("asset_sub_type")
-    category_opts = _distinct_all("category")
+    def _distinct_filtered(field, filters):
+        vals = frappe.get_all(DOCTYPE, filters=filters, fields=[field], distinct=True)
+        return sorted({(v.get(field) or "").strip() for v in vals if v.get(field)})
 
-    # Dependent axes (fund_group, fund_name): narrow by the selected primary
-    # filters so only relevant funds appear.
-    dep_filters = {}
     st = _normalize_multiselect(status)
     at = _normalize_multiselect(asset_type)
     ast_ = _normalize_multiselect(asset_sub_type)
     cat = _normalize_multiselect(category)
-    if st:
-        dep_filters["current_status"] = ["in", st]
-    if at:
-        dep_filters["asset_type"] = ["in", at]
-    if ast_:
-        dep_filters["asset_sub_type"] = ["in", ast_]
-    if cat:
-        dep_filters["category"] = ["in", cat]
+    fg = _normalize_multiselect(fund_group)
 
-    dep_rows = frappe.get_all(
-        DOCTYPE, filters=dep_filters,
-        fields=["name_of_aif", "fund_group"],
-    )
-    fund_name_opts = sorted({(r.get("name_of_aif") or "").strip()
-                             for r in dep_rows if r.get("name_of_aif")})
-    fund_group_opts = sorted({(r.get("fund_group") or "").strip()
-                              for r in dep_rows if r.get("fund_group")})
+    # Top-level axes — always the full list.
+    status_opts = _distinct_all("current_status")
+    asset_type_opts = _distinct_all("asset_type")
+    category_opts = _distinct_all("category")
+
+    # Asset Sub Type depends on Status / Asset Type / Category.
+    sub_type_filters = {}
+    if st:
+        sub_type_filters["current_status"] = ["in", st]
+    if at:
+        sub_type_filters["asset_type"] = ["in", at]
+    if cat:
+        sub_type_filters["category"] = ["in", cat]
+    asset_sub_type_opts = _distinct_filtered("asset_sub_type", sub_type_filters)
+
+    # Fund Group depends on the above plus the selected Asset Sub Type.
+    group_filters = dict(sub_type_filters)
+    if ast_:
+        group_filters["asset_sub_type"] = ["in", ast_]
+    fund_group_opts = _distinct_filtered("fund_group", group_filters)
+
+    # Fund Name depends on all of the above plus the selected Fund Group.
+    name_filters = dict(group_filters)
+    if fg:
+        name_filters["fund_group"] = ["in", fg]
+    fund_name_opts = _distinct_filtered("name_of_aif", name_filters)
 
     # Valid End Dates. end_date is a datetime.date (NOT a string) so it has no
     # .strip() — handle it separately from the text fields above.
