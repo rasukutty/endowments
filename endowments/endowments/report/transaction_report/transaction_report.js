@@ -9,26 +9,17 @@ frappe.query_reports["Transaction report"] = {
             label: "Fund Name",
             fieldtype: "MultiSelectList",
             reqd: 1,
-            options: "Fund Name",
+            options: "fund name",
 
             get_data: function(txt) {
-                // Fund Name has its own "Sub category" field, so selecting a
-                // Sub-Cat above should narrow which funds show up here --
-                // same parent/child relationship as Fund Group -> Fund Name
-                // on the AIF dashboard.
-                const sub_cat = frappe.query_report.get_filter_value('sub_cat') || [];
-                const filters = {};
-                if (sub_cat.length) {
-                    filters.sub_cat = ["in", sub_cat];
-                }
 
                 return frappe.call({
                     method: "frappe.desk.search.search_link",
                     args: {
-                        doctype: "Fund Name",
+                        doctype: "fund name",
                         txt: txt,
                         page_length: 20,
-                        filters: filters,
+                        filters: {},
                         ignore_user_permissions: 0
                     }
                 }).then(r => {
@@ -36,19 +27,19 @@ frappe.query_reports["Transaction report"] = {
                 });
 
             }
-        },
+        },    
         {
             "fieldname": "sub_cat",
             "label": "Sub-Cat",
             "fieldtype": "MultiSelectList",
             "reqd": 1,
-            options: "Sub Category",
+            options: "sub category",
             get_data: function(txt) {
 
                 return frappe.call({
                     method: "frappe.desk.search.search_link",
                     args: {
-                        doctype: "Sub Category",
+                        doctype: "sub category",
                         txt: txt,
                         page_length: 20,
                         filters: {},

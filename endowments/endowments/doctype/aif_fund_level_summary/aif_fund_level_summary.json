@@ -387,7 +387,7 @@
  "modified": "2026-08-20 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
- "name": "AIF Fund Level Summary",
+ "name": "AIF fund level summary",
  "naming_rule": "Autoincrement",
  "owner": "Administrator",
  "permissions": [

@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class AIFValue(Document):
+class AIFvalue(Document):
 	pass

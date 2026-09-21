@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class NewMIS(Document):
+class newmis(Document):
 	pass

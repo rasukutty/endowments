@@ -23,7 +23,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Sub category",
-   "options": "Sub Category"
+   "options": "sub category"
   },
   {
    "fieldname": "isin",
@@ -36,7 +36,7 @@
    "fieldname": "new_mis",
    "fieldtype": "Link",
    "label": "New MIS",
-   "options": "New MIS"
+   "options": "new mis"
   }
  ],
  "grid_page_length": 50,
@@ -45,7 +45,7 @@
  "modified": "2025-10-17 14:53:11.959948",
  "modified_by": "Administrator",
  "module": "endowments",
- "name": "Fund Name",
+ "name": "fund name",
  "naming_rule": "Set by user",
  "owner": "Administrator",
  "permissions": [
