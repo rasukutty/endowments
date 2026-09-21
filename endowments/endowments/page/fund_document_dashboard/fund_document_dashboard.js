@@ -290,6 +290,18 @@ $('<style id="fdd-styles">').text(`
     width: 100%; border: none; border-bottom: 1.5px solid var(--gray-100);
     padding: 9px 13px; font-size: 13px; outline: none; box-sizing: border-box; color: var(--gray-700);
   }
+  .fdd-ms-actions {
+    display: flex; align-items: center; gap: 14px;
+    padding: 8px 13px; border-bottom: 1.5px solid var(--gray-100);
+    position: sticky; top: 0; background: #fff; z-index: 1;
+  }
+  .fdd-ms-actions button {
+    border: none; background: none; cursor: pointer; padding: 0;
+    font-size: 12px; font-weight: 700;
+  }
+  .fdd-ms-selectall { color: var(--blue-md); }
+  .fdd-ms-clearall  { color: var(--gray-600); }
+  .fdd-ms-actions button:hover { text-decoration: underline; }
   .fdd-filter-btns { display: none; } /* buttons moved to fdd-filter-btns-row */
   .fdd-btn {
     padding: 8px 20px; border-radius: var(--r-sm);
@@ -1499,45 +1511,74 @@ page.main.html(`
         <div class="fdd-filter-group">
           <label>Asset Class</label>
           <div class="fdd-ms-trigger" id="ms-ah-trigger">All Asset Classes</div>
-          <div class="fdd-ms-dropdown" id="ms-ah-drop"><div id="ms-ah-items"></div></div>
+          <div class="fdd-ms-dropdown" id="ms-ah-drop">
+            <input class="fdd-ms-search" placeholder="Search…" id="ms-ah-search">
+            <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
+            <div id="ms-ah-items"></div>
+          </div>
         </div>
         <div class="fdd-filter-group">
           <label>Sub Asset Class</label>
           <div class="fdd-ms-trigger" id="ms-sh-trigger">All Sub Asset Classes</div>
-          <div class="fdd-ms-dropdown" id="ms-sh-drop"><div id="ms-sh-items"></div></div>
+          <div class="fdd-ms-dropdown" id="ms-sh-drop">
+            <input class="fdd-ms-search" placeholder="Search…" id="ms-sh-search">
+            <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
+            <div id="ms-sh-items"></div>
+          </div>
         </div>
         <div class="fdd-filter-group">
           <label>Fund Name</label>
           <div class="fdd-ms-trigger" id="ms-fund-trigger">All Funds</div>
           <div class="fdd-ms-dropdown" id="ms-fund-drop">
             <input class="fdd-ms-search" placeholder="Search funds…" id="ms-fund-search">
+            <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
             <div id="ms-fund-items"></div>
           </div>
         </div>
         <div class="fdd-filter-group">
           <label>Financial Year</label>
           <div class="fdd-ms-trigger" id="ms-fy-trigger">All Years</div>
-          <div class="fdd-ms-dropdown" id="ms-fy-drop"><div id="ms-fy-items"></div></div>
+          <div class="fdd-ms-dropdown" id="ms-fy-drop">
+            <input class="fdd-ms-search" placeholder="Search…" id="ms-fy-search">
+            <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
+            <div id="ms-fy-items"></div>
+          </div>
         </div>
         <div class="fdd-filter-group">
           <label>Quarter</label>
           <div class="fdd-ms-trigger" id="ms-qtr-trigger">All Quarters</div>
-          <div class="fdd-ms-dropdown" id="ms-qtr-drop"><div id="ms-qtr-items"></div></div>
+          <div class="fdd-ms-dropdown" id="ms-qtr-drop">
+            <input class="fdd-ms-search" placeholder="Search…" id="ms-qtr-search">
+            <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
+            <div id="ms-qtr-items"></div>
+          </div>
         </div>
         <div class="fdd-filter-group">
           <label>Month</label>
           <div class="fdd-ms-trigger" id="ms-mon-trigger">All Months</div>
-          <div class="fdd-ms-dropdown" id="ms-mon-drop"><div id="ms-mon-items"></div></div>
+          <div class="fdd-ms-dropdown" id="ms-mon-drop">
+            <input class="fdd-ms-search" placeholder="Search…" id="ms-mon-search">
+            <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
+            <div id="ms-mon-items"></div>
+          </div>
         </div>
         <div class="fdd-filter-group">
           <label>Category</label>
           <div class="fdd-ms-trigger" id="ms-cat-trigger">All Categories</div>
-          <div class="fdd-ms-dropdown" id="ms-cat-drop"><div id="ms-cat-items"></div></div>
+          <div class="fdd-ms-dropdown" id="ms-cat-drop">
+            <input class="fdd-ms-search" placeholder="Search…" id="ms-cat-search">
+            <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
+            <div id="ms-cat-items"></div>
+          </div>
         </div>
         <div class="fdd-filter-group">
           <label>Extension</label>
           <div class="fdd-ms-trigger" id="ms-ext-trigger">All Extensions</div>
-          <div class="fdd-ms-dropdown" id="ms-ext-drop"><div id="ms-ext-items"></div></div>
+          <div class="fdd-ms-dropdown" id="ms-ext-drop">
+            <input class="fdd-ms-search" placeholder="Search…" id="ms-ext-search">
+            <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
+            <div id="ms-ext-items"></div>
+          </div>
         </div>
       </div>
       <div class="fdd-filter-btns-row">
@@ -1677,13 +1718,18 @@ page.main.html(`
           <!-- FY multi-select -->
           <div class="fdd-filter-group" style="position:relative">
             <div class="fdd-ms-trigger" id="comp-ms-fy-trigger" style="min-width:110px">All Years</div>
-            <div class="fdd-ms-dropdown" id="comp-ms-fy-drop"><div id="comp-ms-fy-items"></div></div>
+            <div class="fdd-ms-dropdown" id="comp-ms-fy-drop">
+              <input class="fdd-ms-search" placeholder="Search…" id="comp-ms-fy-search">
+              <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
+              <div id="comp-ms-fy-items"></div>
+            </div>
           </div>
           <!-- Fund multi-select -->
           <div class="fdd-filter-group" style="position:relative">
             <div class="fdd-ms-trigger" id="comp-ms-fund-trigger" style="min-width:180px">All Funds</div>
             <div class="fdd-ms-dropdown" id="comp-ms-fund-drop">
               <input class="fdd-ms-search" placeholder="Search funds…" id="comp-ms-fund-search">
+              <div class="fdd-ms-actions"><button type="button" class="fdd-ms-selectall">Select all</button><button type="button" class="fdd-ms-clearall">Clear</button></div>
               <div id="comp-ms-fund-items"></div>
             </div>
           </div>
@@ -2093,12 +2139,20 @@ function makeMultiselect(triggerId, dropId, itemsId, key, searchId) {
     });
     drop.addEventListener('click', e => e.stopPropagation());
 
+    // Current search text is kept here so it can be reapplied after every
+    // populate() rebuild (populate() wipes and recreates the item nodes on
+    // each filter change, which used to silently drop the active search).
+    let searchQuery = '';
+    const applySearchFilter = () => {
+        if (!searchId) return;
+        itemsEl.querySelectorAll('.fdd-ms-item').forEach(item => {
+            item.style.display = item.dataset.val.toLowerCase().includes(searchQuery) ? '' : 'none';
+        });
+    };
     if (searchId) {
         document.getElementById(searchId).addEventListener('input', function() {
-            const q = this.value.toLowerCase();
-            itemsEl.querySelectorAll('.fdd-ms-item').forEach(item => {
-                item.style.display = item.dataset.val.toLowerCase().includes(q) ? '' : 'none';
-            });
+            searchQuery = this.value.toLowerCase();
+            applySearchFilter();
         });
     }
 
@@ -2106,6 +2160,29 @@ function makeMultiselect(triggerId, dropId, itemsId, key, searchId) {
 
     // Central refresh — called after every toggle, clear, and window-resize
     const refresh = () => _buildTriggerLabel(trigger, [...selections[key]], labels[key]);
+
+    const selectAllBtn = drop.querySelector('.fdd-ms-selectall');
+    const clearAllBtn  = drop.querySelector('.fdd-ms-clearall');
+    if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', () => {
+            itemsEl.querySelectorAll('.fdd-ms-item').forEach(item => {
+                if (item.style.display === 'none') return; // respect active search filter
+                selections[key].add(item.dataset.val);
+                const cb = item.querySelector('input');
+                if (cb) cb.checked = true;
+            });
+            refresh();
+            cascadeFilters();
+        });
+    }
+    if (clearAllBtn) {
+        clearAllBtn.addEventListener('click', () => {
+            selections[key].clear();
+            itemsEl.querySelectorAll('input').forEach(cb => cb.checked = false);
+            refresh();
+            cascadeFilters();
+        });
+    }
 
     return {
         populate(values) {
@@ -2128,6 +2205,7 @@ function makeMultiselect(triggerId, dropId, itemsId, key, searchId) {
                 item.addEventListener('click', e => { if (e.target !== cb) cb.click(); });
                 itemsEl.appendChild(item);
             });
+            applySearchFilter(); // keep the dropdown filtered after a rebuild
             refresh(); // re-render label after options change (e.g. tab switch)
         },
         clear() {
@@ -2141,14 +2219,14 @@ function makeMultiselect(triggerId, dropId, itemsId, key, searchId) {
 
 document.addEventListener('click', () => document.querySelectorAll('.fdd-ms-dropdown.open').forEach(d => d.classList.remove('open')));
 
-const msAh   = makeMultiselect('ms-ah-trigger','ms-ah-drop','ms-ah-items','ah');
-const msSh   = makeMultiselect('ms-sh-trigger','ms-sh-drop','ms-sh-items','sh');
+const msAh   = makeMultiselect('ms-ah-trigger','ms-ah-drop','ms-ah-items','ah','ms-ah-search');
+const msSh   = makeMultiselect('ms-sh-trigger','ms-sh-drop','ms-sh-items','sh','ms-sh-search');
 const msFund = makeMultiselect('ms-fund-trigger','ms-fund-drop','ms-fund-items','fund','ms-fund-search');
-const msFy   = makeMultiselect('ms-fy-trigger','ms-fy-drop','ms-fy-items','fy');
-const msQtr  = makeMultiselect('ms-qtr-trigger','ms-qtr-drop','ms-qtr-items','qtr');
-const msMon  = makeMultiselect('ms-mon-trigger','ms-mon-drop','ms-mon-items','mon');
-const msCat  = makeMultiselect('ms-cat-trigger','ms-cat-drop','ms-cat-items','cat');
-const msExt  = makeMultiselect('ms-ext-trigger','ms-ext-drop','ms-ext-items','ext');
+const msFy   = makeMultiselect('ms-fy-trigger','ms-fy-drop','ms-fy-items','fy','ms-fy-search');
+const msQtr  = makeMultiselect('ms-qtr-trigger','ms-qtr-drop','ms-qtr-items','qtr','ms-qtr-search');
+const msMon  = makeMultiselect('ms-mon-trigger','ms-mon-drop','ms-mon-items','mon','ms-mon-search');
+const msCat  = makeMultiselect('ms-cat-trigger','ms-cat-drop','ms-cat-items','cat','ms-cat-search');
+const msExt  = makeMultiselect('ms-ext-trigger','ms-ext-drop','ms-ext-items','ext','ms-ext-search');
 
 // Recompute "+N more" truncation whenever the viewport is resized
 window.addEventListener('resize', () => {
@@ -3580,7 +3658,7 @@ function renderComplianceTab() {
 
     // Initialise multi-select instances once
     if (!compMsFy) {
-        compMsFy   = makeMultiselect('comp-ms-fy-trigger',   'comp-ms-fy-drop',   'comp-ms-fy-items',   'comp-fy');
+        compMsFy   = makeMultiselect('comp-ms-fy-trigger',   'comp-ms-fy-drop',   'comp-ms-fy-items',   'comp-fy', 'comp-ms-fy-search');
         compMsFund = makeMultiselect('comp-ms-fund-trigger',  'comp-ms-fund-drop', 'comp-ms-fund-items', 'comp-fund', 'comp-ms-fund-search');
 
         ['comp-ms-fy-items', 'comp-ms-fund-items'].forEach(id => {
