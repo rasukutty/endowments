@@ -1,0 +1,362 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "creation": "2026-09-24 18:20:47.893564",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "classification_section",
+  "fund_house",
+  "fund_name",
+  "isin",
+  "asset_type",
+  "asset_sub_type",
+  "fund_benchmark",
+  "current_status",
+  "first_investment",
+  "end_date",
+  "money_section",
+  "invested_amount",
+  "received",
+  "value",
+  "returns_section",
+  "fytd_pre_tax",
+  "fytd_average",
+  "one_yr_pre_tax",
+  "one_yr_average",
+  "three_yr_pre_tax",
+  "three_yr_average",
+  "five_yr_pre_tax",
+  "five_yr_average",
+  "total_expenses_ratio",
+  "sensex_section",
+  "fytd_sensex_pre_tax",
+  "fytd_sensex_average",
+  "one_yr_sensex_pre_tax",
+  "one_yr_sensex_average",
+  "three_yr_sensex_pre_tax",
+  "three_yr_sensex_average",
+  "five_yr_sensex_pre_tax",
+  "five_yr_sensex_average",
+  "since_inception_sensex_pre_tax",
+  "since_inception_sensex_average",
+  "benchmark_section",
+  "fytd_benchmark_pre_tax",
+  "fytd_benchmark_average",
+  "one_yr_benchmark_pre_tax",
+  "one_yr_benchmark_average",
+  "three_yr_benchmark_pre_tax",
+  "three_yr_benchmark_average",
+  "five_yr_benchmark_pre_tax",
+  "five_yr_benchmark_average",
+  "since_inception_benchmark_pre_tax",
+  "since_inception_benchmark_average"
+ ],
+ "fields": [
+  {
+   "fieldname": "classification_section",
+   "fieldtype": "Section Break",
+   "label": "Classification"
+  },
+  {
+   "fieldname": "fund_house",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Fund House"
+  },
+  {
+   "fieldname": "fund_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Fund Name"
+  },
+  {
+   "fieldname": "isin",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "ISIN"
+  },
+  {
+   "fieldname": "asset_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Asset Type"
+  },
+  {
+   "fieldname": "asset_sub_type",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Asset Sub Type"
+  },
+  {
+   "fieldname": "fund_benchmark",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Fund Benchmark"
+  },
+  {
+   "default": "Active",
+   "fieldname": "current_status",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Current Status",
+   "options": "Active\nClosed\nExited\nRedeemed\nOn Hold"
+  },
+  {
+   "fieldname": "first_investment",
+   "fieldtype": "Date",
+   "label": "First Investment"
+  },
+  {
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "label": "End Date"
+  },
+  {
+   "fieldname": "money_section",
+   "fieldtype": "Section Break",
+   "label": "Invested & Value"
+  },
+  {
+   "fieldname": "invested_amount",
+   "fieldtype": "Float",
+   "label": "Invested Amount",
+   "precision": "2"
+  },
+  {
+   "fieldname": "received",
+   "fieldtype": "Float",
+   "label": "Received",
+   "precision": "2"
+  },
+  {
+   "fieldname": "value",
+   "fieldtype": "Float",
+   "label": "Value",
+   "precision": "2"
+  },
+  {
+   "fieldname": "returns_section",
+   "fieldtype": "Section Break",
+   "label": "Fund Returns"
+  },
+  {
+   "fieldname": "fytd_pre_tax",
+   "fieldtype": "Float",
+   "label": "FYTD Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "fytd_average",
+   "fieldtype": "Float",
+   "label": "FYTD Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_pre_tax",
+   "fieldtype": "Float",
+   "label": "1 yr Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_average",
+   "fieldtype": "Float",
+   "label": "1 yr Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_pre_tax",
+   "fieldtype": "Float",
+   "label": "3 yr Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_average",
+   "fieldtype": "Float",
+   "label": "3 yr Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_pre_tax",
+   "fieldtype": "Float",
+   "label": "5 yr Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_average",
+   "fieldtype": "Float",
+   "label": "5 yr Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "total_expenses_ratio",
+   "fieldtype": "Float",
+   "label": "Total Expenses Ratio",
+   "precision": "2"
+  },
+  {
+   "fieldname": "sensex_section",
+   "fieldtype": "Section Break",
+   "label": "Sensex Benchmark Returns"
+  },
+  {
+   "fieldname": "fytd_sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "FYTD Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "fytd_sensex_average",
+   "fieldtype": "Float",
+   "label": "FYTD Sensex Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "1 yr Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_sensex_average",
+   "fieldtype": "Float",
+   "label": "1 yr Sensex Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "3 yr Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_sensex_average",
+   "fieldtype": "Float",
+   "label": "3 yr Sensex Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "5 yr Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_sensex_average",
+   "fieldtype": "Float",
+   "label": "5 yr Sensex Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "since_inception_sensex_pre_tax",
+   "fieldtype": "Float",
+   "label": "Since Inception Sensex Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "since_inception_sensex_average",
+   "fieldtype": "Float",
+   "label": "Since Inception Sensex Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "benchmark_section",
+   "fieldtype": "Section Break",
+   "label": "Fund Benchmark Returns"
+  },
+  {
+   "fieldname": "fytd_benchmark_pre_tax",
+   "fieldtype": "Float",
+   "label": "FYTD Benchmark Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "fytd_benchmark_average",
+   "fieldtype": "Float",
+   "label": "FYTD Benchmark Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_benchmark_pre_tax",
+   "fieldtype": "Float",
+   "label": "1 yr Benchmark Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "one_yr_benchmark_average",
+   "fieldtype": "Float",
+   "label": "1 yr Benchmark Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_benchmark_pre_tax",
+   "fieldtype": "Float",
+   "label": "3 yr Benchmark Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "three_yr_benchmark_average",
+   "fieldtype": "Float",
+   "label": "3 yr Benchmark Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_benchmark_pre_tax",
+   "fieldtype": "Float",
+   "label": "5 yr Benchmark Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "five_yr_benchmark_average",
+   "fieldtype": "Float",
+   "label": "5 yr Benchmark Average",
+   "precision": "2"
+  },
+  {
+   "fieldname": "since_inception_benchmark_pre_tax",
+   "fieldtype": "Float",
+   "label": "Since Inception Benchmark Pre Tax",
+   "precision": "2"
+  },
+  {
+   "fieldname": "since_inception_benchmark_average",
+   "fieldtype": "Float",
+   "label": "Since Inception Benchmark Average",
+   "precision": "2"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-09-24 19:11:44.228834",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "MF Fund Level Summary",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "track_seen": 1,
+ "track_views": 1
+}

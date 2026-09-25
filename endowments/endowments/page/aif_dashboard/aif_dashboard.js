@@ -64,7 +64,9 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             background: var(--bg-1);
             border-bottom: 1px solid var(--line);
             padding: 0 28px;
+            overflow-x: auto; scrollbar-width: thin;   /* 5 tabs: scroll, don't wrap */
         }
+        .aif-tabs .aif-tab { flex: 0 0 auto; white-space: nowrap; }
         .aif-tab {
             display: flex; align-items: center; gap: 8px;
             background: transparent; border: none;
@@ -361,6 +363,82 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         .ft-empty { color: var(--fg-3); }
         .ft-none { text-align: center; color: var(--fg-3); padding: 20px; }
 
+        /* ===== AIF Equity Public Market — pivot ===== */
+        .aif-pv-config {
+            display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px;
+        }
+        .aif-pv-zone {
+            background: var(--bg-1); border: 1px solid var(--line);
+            border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow-sm);
+            min-height: 74px; transition: border-color .12s, background .12s;
+        }
+        .aif-pv-zone .zlabel {
+            font-family: var(--mono); font-size: 10px; font-weight: 600;
+            letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-2);
+            margin-bottom: 8px; display: flex; justify-content: space-between;
+        }
+        .aif-pv-zone .zlabel .hint { letter-spacing: 0.04em; text-transform: none; font-weight: 500; color: var(--fg-3); }
+        .aif-pv-zone .zbody { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
+        .aif-pv-zone.over { border-color: var(--brand); background: var(--brand-soft); }
+        .aif-pv-zone.static .zbody { color: var(--fg-1); font-size: 12.5px; }
+        .aif-pv-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 5px 9px; border: 1px solid var(--line-2); border-radius: 4px;
+            background: var(--bg-2); font-size: 12px; font-weight: 500; color: var(--fg-0);
+            cursor: grab; user-select: none;
+        }
+        .aif-pv-chip:hover { border-color: var(--brand); }
+        .aif-pv-chip.dragging { opacity: .4; }
+        .aif-pv-chip .grip { color: var(--fg-3); font-size: 11px; }
+        .aif-pv-chip .ord { font-family: var(--mono); font-size: 10px; color: var(--brand); }
+        .aif-pv-chip .rm { border: none; background: none; color: var(--fg-3); cursor: pointer; padding: 0 0 0 2px; font-size: 13px; line-height: 1; }
+        .aif-pv-chip .rm:hover { color: var(--negative); }
+        .aif-pv-rows-zone .aif-pv-chip { background: var(--brand-soft); border-color: #bfdbfe; }
+        .aif-pv-empty { font-size: 12px; color: var(--fg-3); }
+        .aif-pv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .aif-pv-toolbar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+        .aif-pv-btn {
+            padding: 6px 12px; font-size: 12px; font-weight: 600; font-family: var(--sans);
+            border: 1px solid var(--line); border-radius: var(--radius);
+            background: var(--bg-1); color: var(--fg-1); cursor: pointer;
+        }
+        .aif-pv-btn:hover { border-color: var(--brand); color: var(--brand-2); }
+        .aif-pv-btn.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+        #aif-eq-results { transition: opacity .15s; }
+        .aif-pv-card { background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; }
+        .aif-pv-scroll { overflow: auto; max-height: 70vh; }
+        table.aif-pv-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12.5px; }
+        .aif-pv-table th, .aif-pv-table td { padding: 7px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        .aif-pv-table thead th {
+            position: sticky; background: var(--bg-2); z-index: 2;
+            font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+            letter-spacing: 0.05em; color: var(--fg-1); text-align: right;
+        }
+        .aif-pv-table thead tr:first-child th { top: 0; }
+        .aif-pv-table thead tr:nth-child(2) th { top: 31px; border-bottom: 1px solid var(--line-2); }
+        .aif-pv-table thead th.fy { text-align: center; border-left: 1px solid var(--line); }
+        .aif-pv-table thead th.lbl { text-align: left; left: 0; z-index: 3; min-width: 260px; }
+        .aif-pv-table td.lbl {
+            position: sticky; left: 0; background: var(--bg-1); z-index: 1;
+            text-align: left; border-right: 1px solid var(--line);
+        }
+        .aif-pv-table td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+        .aif-pv-table td.fyt, .aif-pv-table th.fyt { background: var(--bg-2); }
+        .aif-pv-table td.gt, .aif-pv-table th.gt { font-weight: 600; border-left: 1px solid var(--line); }
+        .aif-pv-table tr.grp td { font-weight: 600; }
+        .aif-pv-table tr.grp td.lbl { background: var(--bg-2); }
+        .aif-pv-table tbody tr:hover td { background: var(--bg-3); }
+        .aif-pv-table tfoot td {
+            position: sticky; bottom: 0; background: var(--bg-2); font-weight: 700;
+            border-top: 1px solid var(--line-2); z-index: 2;
+        }
+        .aif-pv-table tfoot td.lbl { z-index: 3; }
+        .aif-pv-tog {
+            display: inline-block; width: 16px; text-align: center; cursor: pointer;
+            color: var(--brand); font-size: 10px; user-select: none;
+        }
+        .aif-pv-tog.leaf { cursor: default; color: transparent; }
+
         @media (max-width: 1400px) {
             .aif-filters { grid-template-columns: repeat(4, 1fr); }
         }
@@ -384,6 +462,8 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
         dashboard: "endowments.endowments.report.transaction_report.aif_dashboard_data.get_aif_dashboard",
         summary:   "endowments.endowments.report.transaction_report.aif_dashboard_data.get_fund_level_summary",
         options:   "endowments.endowments.report.transaction_report.aif_dashboard_data.get_aif_filter_options",
+        eq_pivot:   "endowments.endowments.report.transaction_report.aif_dashboard_data.get_aif_equity_pivot",
+        eq_options: "endowments.endowments.report.transaction_report.aif_dashboard_data.get_aif_equity_filter_options",
     };
 
     const root = $(`
@@ -394,6 +474,15 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
                 </button>
                 <button class="aif-tab" data-view="summary">
                     <span class="tab-icon">▣</span><span>Fund Level Summary</span>
+                </button>
+                <button class="aif-tab" data-view="equity">
+                    <span class="tab-icon">▦</span><span>AIF Equity Public Market</span>
+                </button>
+                <button class="aif-tab" data-view="equity_pe">
+                    <span class="tab-icon">▦</span><span>AIF Equity Private Equity Market</span>
+                </button>
+                <button class="aif-tab" data-view="equity_debt">
+                    <span class="tab-icon">▦</span><span>AIF Equity Debt Market</span>
                 </button>
             </div>
             <div class="aif-content" id="aif-view"></div>
@@ -410,6 +499,11 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     const state = {
         dashboard: emptyFilters(),
         summary:   emptyFilters(),
+        // AIF Equity Public Market pivot tab — its own filters and option
+        // store, so it never touches the Fund Level Summary dropdowns.
+        equity:      { start_date: '', end_date: '', name_of_aif: [], portfolio_company: [] },
+        equity_pe:   { start_date: '', end_date: '', name_of_aif: [], portfolio_company: [] },
+        equity_debt: { start_date: '', end_date: '', name_of_aif: [], portfolio_company: [] },
     };
     let activeView = 'dashboard';
     let openDropdown = null;   // currently open multiselect key ("view:key")
@@ -750,6 +844,7 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     // Apply button: refetch dependent options (in case the last live update
     // failed) and reload the actual dashboard/summary data.
     function refreshOptionsAndReload() {
+        if (isEq(activeView)) { loadEquity(); return; }
         fetchDependentOptions(loadActive);
     }
 
@@ -772,6 +867,8 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     // happens on Apply — so picking several checkboxes in a row doesn't
     // reload/flicker the whole page.
     function updateDependentDropdowns(changedKey) {
+        // The equity pivot tab has its own cascade + option store.
+        if (isEq(activeView)) { eqCascade(changedKey); return; }
         const keys = downstreamKeys(changedKey);
         if (!keys.length) return;
         fetchDependentOptions(() => {
@@ -782,8 +879,8 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
     // Rebuild one multi-select dropdown's checkbox list + trigger label in
     // place from the current filterOptions/state, without touching anything
     // else on the page (keeps other open dropdowns/scroll position intact).
-    function repopulateMultiSelect(view, key) {
-        const opts = filterOptions[key] || [];
+    function repopulateMultiSelect(view, key, src) {
+        const opts = (src || filterOptions)[key] || [];
         const sel = state[view][key] || [];
         const items = opts.map((o) => {
             const checked = sel.indexOf(o) !== -1 ? 'checked' : '';
@@ -816,7 +913,432 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
             error: () => $('#aif-view').html(`<div class="aif-loading">Failed to load — check AIF Fund Level Summary data</div>`),
         });
     }
-    function loadActive() { activeView === 'dashboard' ? loadDashboard() : loadSummary(); }
+    function loadActive() {
+        if (isEq(activeView)) { enterEquity(); return; }
+        activeView === 'dashboard' ? loadDashboard() : loadSummary();
+    }
+
+    // ================= AIF EQUITY PUBLIC MARKET (pivot) =================
+    // Rows are chosen by drag & drop; Columns are FY › Q1..Q4 between the
+    // Start/End dates; Values are SUM(Portfolio Wgt) shown as a percentage.
+    // Rule: whichever of Name of AIF / Portfolio Company is NOT in Rows is
+    // offered as a filter. So "Fund → Company" = filter by fund, companies
+    // as rows; "Company → Fund" = filter by company, funds as rows.
+    // The server returns weights pre-aggregated per (fund, company, FY,
+    // quarter) and the pivot is built here, so re-arranging rows or
+    // expanding groups needs no reload.
+    const EQ_FIELDS = {
+        name_of_aif: 'Name of AIF',
+        portfolio_company: 'Portfolio Company',
+    };
+    const EQ_PRESETS = {
+        fund_company: ['portfolio_company'],   // filter: Name of AIF
+        company_fund: ['name_of_aif'],         // filter: Portfolio Company
+        period: [],                            // filter: both
+    };
+    const EQ_FILTER_KEYS = ['name_of_aif', 'portfolio_company'];
+    // One entry per market tab. `market` is the key the backend maps to the
+    // DocType; everything else is that tab's own saved context.
+    const EQ_TABS = {
+        equity:      { market: 'public',  title: 'AIF Equity Public Market' },
+        equity_pe:   { market: 'private', title: 'AIF Equity Private Equity Market' },
+        equity_debt: { market: 'debt',    title: 'AIF Equity Debt Market' },
+    };
+    const isEq = (v) => Object.prototype.hasOwnProperty.call(EQ_TABS, v);
+
+    // Working copy for the tab on screen; swapped in/out by eqSwitch().
+    let eqView = 'equity';
+    let eqOptions = {};
+    let eqOptionsLoaded = false;
+    let eqRows = EQ_PRESETS.fund_company.slice();
+    let eqData = null;              // last pivot payload from the server
+    let eqExpanded = new Set();     // expanded group paths
+    let eqDragField = null;
+
+    // Save the current tab's context and load the target tab's, so each
+    // market keeps its own options, row layout, data and expanded groups.
+    function eqSwitch(view) {
+        if (view === eqView) return;
+        Object.assign(EQ_TABS[eqView], {
+            options: eqOptions, optionsLoaded: eqOptionsLoaded,
+            rows: eqRows, data: eqData, expanded: eqExpanded,
+        });
+        const t = EQ_TABS[view];
+        eqOptions = t.options || {};
+        eqOptionsLoaded = !!t.optionsLoaded;
+        eqRows = t.rows || EQ_PRESETS.fund_company.slice();
+        eqData = t.data || null;
+        eqExpanded = t.expanded || new Set();
+        eqView = view;
+    }
+    const eqMarket = () => EQ_TABS[eqView].market;
+
+    // Portfolio Wgt is stored as a fraction (0.099 = 9.90%).
+    function fmtW(v) {
+        return (v === undefined || v === null) ? '' : (Number(v) * 100).toFixed(2) + '%';
+    }
+
+    function eqDateInput(key, label) {
+        const v = state[eqView][key] || '';
+        const mn = eqOptions.min_date ? `min="${esc(eqOptions.min_date)}"` : '';
+        const mx = eqOptions.max_date ? `max="${esc(eqOptions.max_date)}"` : '';
+        // data-eq-key (not data-key) so the fund-summary End Date handler,
+        // which snaps to month-end, never touches these inputs.
+        return `
+            <div class="aif-filter">
+                <div class="flabel">${esc(label)}</div>
+                <input type="date" class="aif-eq-date" data-eq-key="${key}" value="${esc(v)}" ${mn} ${mx}>
+            </div>`;
+    }
+
+    function enterEquity() {
+        eqSwitch(activeView);              // load this market tab's own context
+        const view = eqView;
+        const title = EQ_TABS[view].title;
+        const go = () => { renderEquityShell(); loadEquity(); };
+        if (eqOptionsLoaded) { go(); return; }
+        $('#aif-view').html(`<div class="aif-loading">Loading ${esc(title)}…</div>`);
+        frappe.call({
+            method: API.eq_options,
+            args: { market: EQ_TABS[view].market },
+            callback: (res) => {
+                const opts = res.message || {};
+                // Default to financial-year-to-date of the latest uploaded data.
+                if (!state[view].start_date) state[view].start_date = opts.default_start || '';
+                if (!state[view].end_date) state[view].end_date = opts.default_end || '';
+                if (view !== eqView) {           // user already moved to another tab
+                    Object.assign(EQ_TABS[view], { options: opts, optionsLoaded: true });
+                    return;
+                }
+                eqOptions = opts;
+                eqOptionsLoaded = true;
+                go();
+            },
+            error: () => {
+                if (view === eqView) {
+                    $('#aif-view').html(`<div class="aif-loading">Failed to load — check the ${esc(title)} DocType</div>`);
+                }
+            },
+        });
+    }
+
+    function renderEquityShell() {
+        $('#aif-view').html(`
+            <div class="aif-section-title">
+                <div class="lhs">${esc(EQ_TABS[eqView].title)}</div>
+                <div class="rhs"><span class="aif-fund-count" id="aif-eq-count"></span></div>
+            </div>
+            <div id="aif-eq-filters"></div>
+            <div id="aif-eq-config"></div>
+            <div id="aif-eq-results"><div class="aif-loading">Building pivot…</div></div>
+        `);
+        renderEqFilters();
+        renderEqConfig();
+    }
+
+    // Filter bar: dates + whichever of fund/company is NOT a Row.
+    function renderEqFilters() {
+        const dd = EQ_FILTER_KEYS
+            .filter((k) => eqRows.indexOf(k) === -1)
+            .map((k) => multiSelect(eqView, k, EQ_FIELDS[k], eqOptions[k], true))
+            .join('');
+        $('#aif-eq-filters').html(`
+            <div class="aif-filters">
+                ${eqDateInput('start_date', 'Start Date')}
+                ${eqDateInput('end_date', 'End Date')}
+                ${dd}
+                <button type="button" class="aif-apply-btn" data-view="${eqView}">Apply</button>
+            </div>`);
+        bindFilterHandlers();
+    }
+
+    function eqChip(f, inRows) {
+        const ord = inRows ? `<span class="ord">${eqRows.indexOf(f) + 1}</span>` : '';
+        const rm = inRows ? `<button type="button" class="rm" data-rm="${f}" title="Remove from Rows">×</button>` : '';
+        const tip = inRows ? 'Drag to reorder, or drag back to Fields to remove' : 'Drag to Rows, or click to add';
+        return `<span class="aif-pv-chip" draggable="true" data-field="${f}" title="${tip}">
+                    <span class="grip">⠿</span>${ord}<span>${esc(EQ_FIELDS[f])}</span>${rm}
+                </span>`;
+    }
+
+    function renderEqConfig() {
+        const avail = Object.keys(EQ_FIELDS).filter((f) => eqRows.indexOf(f) === -1);
+        const isPreset = (k) => JSON.stringify(EQ_PRESETS[k]) === JSON.stringify(eqRows) ? 'active' : '';
+        $('#aif-eq-config').html(`
+            <div class="aif-pv-config">
+                <div class="aif-pv-zone" data-zone="available">
+                    <div class="zlabel"><span>Fields</span><span class="hint">drag to Rows</span></div>
+                    <div class="zbody">${avail.map((f) => eqChip(f, false)).join('') || '<span class="aif-pv-empty">All fields are in Rows</span>'}</div>
+                </div>
+                <div class="aif-pv-zone aif-pv-rows-zone" data-zone="rows">
+                    <div class="zlabel"><span>Rows</span><span class="hint">drag to reorder</span></div>
+                    <div class="zbody">${eqRows.map((f) => eqChip(f, true)).join('') || '<span class="aif-pv-empty">Drop a field here (empty = period totals)</span>'}</div>
+                </div>
+            </div>
+            <div class="aif-pv-toolbar" style="margin-top:12px;">
+                <button type="button" class="aif-pv-btn ${isPreset('fund_company')}" data-preset="fund_company">Fund → Company</button>
+                <button type="button" class="aif-pv-btn ${isPreset('company_fund')}" data-preset="company_fund">Company → Fund</button>
+                <button type="button" class="aif-pv-btn ${isPreset('period')}" data-preset="period">Period view</button>
+                ${eqRows.length > 1 ? `
+                <span class="sep"></span>
+                <button type="button" class="aif-pv-btn" data-expand="all">Expand all</button>
+                <button type="button" class="aif-pv-btn" data-expand="none">Collapse all</button>` : ''}
+            </div>
+        `);
+    }
+
+    function eqArgs() {
+        const s = state[eqView];
+        return {
+            start_date: s.start_date || '',
+            end_date: s.end_date || '',
+            name_of_aif: JSON.stringify(s.name_of_aif || []),
+            portfolio_company: JSON.stringify(s.portfolio_company || []),
+            market: eqMarket(),
+        };
+    }
+
+    // Reload pivot data into the results zone only (filters + field chooser
+    // stay put, so there is no whole-page flicker).
+    function loadEquity() {
+        const s = state[eqView];
+        if (s.start_date && s.end_date && s.start_date > s.end_date) {
+            frappe.show_alert({ message: __('Start Date is after End Date'), indicator: 'orange' });
+            return;
+        }
+        const $res = $('#aif-eq-results');
+        $res.css('opacity', '0.55');
+        const view = eqView;
+        frappe.call({
+            method: API.eq_pivot, args: eqArgs(),
+            callback: (res) => {
+                const payload = res.message || { records: [], periods: [] };
+                if (view !== eqView) { EQ_TABS[view].data = payload; return; }   // tab changed meanwhile
+                eqData = payload;
+                renderEqTable();
+                $('#aif-eq-results').css('opacity', '1');
+            },
+            error: () => {
+                if (view === eqView) $('#aif-eq-results').html(`<div class="aif-loading">Failed to load pivot</div>`).css('opacity', '1');
+            },
+        });
+    }
+
+    // Cascade: re-fetch options narrowed by the other selections + dates and
+    // refresh the other dropdowns in place (never the one being clicked).
+    function eqCascade(changedKey) {
+        const view = eqView;
+        frappe.call({
+            method: API.eq_options, args: eqArgs(),
+            callback: (res) => {
+                if (view !== eqView) return;     // tab changed meanwhile
+                const o = res.message || {};
+                EQ_FILTER_KEYS.forEach((k) => { eqOptions[k] = o[k] || []; });
+                EQ_FILTER_KEYS.forEach((k) => {
+                    if (k === changedKey) return;
+                    const valid = eqOptions[k];
+                    state[eqView][k] = (state[eqView][k] || []).filter((v) => valid.indexOf(v) !== -1);
+                    repopulateMultiSelect(eqView, k, eqOptions);
+                });
+            },
+        });
+    }
+
+    function eqPk(fy, q) { return fy + '|' + q; }
+
+    function eqBuildTree() {
+        const mk = (label) => ({ label, children: new Map(), vals: {}, fyTot: {}, total: 0 });
+        const root = mk('Grand Total');
+        ((eqData && eqData.records) || []).forEach((r) => {
+            const pk = eqPk(r.fy, r.q);
+            const w = Number(r.w) || 0;
+            const add = (n) => {
+                n.vals[pk] = (n.vals[pk] || 0) + w;
+                n.fyTot[r.fy] = (n.fyTot[r.fy] || 0) + w;
+                n.total += w;
+            };
+            let node = root;
+            add(node);
+            eqRows.forEach((f) => {
+                const k = r[f] || '(blank)';
+                if (!node.children.has(k)) node.children.set(k, mk(k));
+                node = node.children.get(k);
+                add(node);
+            });
+        });
+        return root;
+    }
+
+    function eqSorted(node) {
+        return Array.from(node.children.values()).sort((a, b) =>
+            String(a.label).localeCompare(String(b.label), undefined, { numeric: true, sensitivity: 'base' }));
+    }
+
+    function eqAllGroupPaths() {
+        const out = [];
+        const depthMax = eqRows.length - 1;
+        const walk = (node, depth, path) => node.children.forEach((k) => {
+            const p = path + '\u0001' + k.label;
+            if (depth < depthMax) { out.push(p); walk(k, depth + 1, p); }
+        });
+        walk(eqBuildTree(), 0, '');
+        return out;
+    }
+
+    function renderEqTable() {
+        if (!eqData) return;
+        const periods = eqData.periods || [];
+        const multiFy = periods.length > 1;
+        const tree = eqBuildTree();
+        const depthMax = eqRows.length - 1;
+        const nCols = 2 + periods.reduce((a, p) => a + p.quarters.length + (multiFy ? 1 : 0), 0);
+
+        $('#aif-eq-count').text(
+            `${fmtDMY(eqData.start_date)} → ${fmtDMY(eqData.end_date)} · ${fmtNum(eqData.row_count)} records`);
+
+        const cells = (n) => {
+            let h = '';
+            periods.forEach((p) => {
+                p.quarters.forEach((q) => { h += `<td class="num">${fmtW(n.vals[eqPk(p.fy, q)])}</td>`; });
+                if (multiFy) h += `<td class="num fyt">${fmtW(n.fyTot[p.fy])}</td>`;
+            });
+            return h + `<td class="num gt">${fmtW(n.total)}</td>`;
+        };
+
+        const title = eqRows.length ? eqRows.map((f) => EQ_FIELDS[f]).join(' › ') : 'Period';
+        let h1 = `<tr><th class="lbl" rowspan="2">${esc(title)}</th>`;
+        let h2 = '<tr>';
+        periods.forEach((p) => {
+            h1 += `<th class="fy" colspan="${p.quarters.length + (multiFy ? 1 : 0)}">${esc(p.fy)}</th>`;
+            p.quarters.forEach((q) => { h2 += `<th>Q${q}</th>`; });
+            if (multiFy) h2 += `<th class="fyt">Total</th>`;
+        });
+        h1 += `<th class="gt" rowspan="2">Grand Total</th></tr>`;
+        h2 += '</tr>';
+
+        let body = '';
+        const walk = (node, depth, path) => {
+            eqSorted(node).forEach((k) => {
+                const p = path + '\u0001' + k.label;
+                const isGroup = depth < depthMax;
+                const open = isGroup && eqExpanded.has(p);
+                const tog = isGroup
+                    ? `<span class="aif-pv-tog" data-path="${esc(p)}">${open ? '▾' : '▸'}</span>`
+                    : `<span class="aif-pv-tog leaf">·</span>`;
+                body += `<tr class="${isGroup ? 'grp' : ''}">
+                    <td class="lbl" style="padding-left:${12 + depth * 20}px">${tog}${esc(k.label)}</td>${cells(k)}</tr>`;
+                if (open) walk(k, depth + 1, p);
+            });
+        };
+        if (eqRows.length) walk(tree, 0, '');
+        if (!(eqData.records || []).length) {
+            body = `<tr><td colspan="${nCols}" class="ft-none">No holdings in the selected period</td></tr>`;
+        }
+
+        // Keep the scroll position when expanding/collapsing large tables.
+        const $old = $('#aif-eq-results .aif-pv-scroll');
+        const top = $old.scrollTop() || 0, left = $old.scrollLeft() || 0;
+        $('#aif-eq-results').html(`
+            <div class="aif-pv-card"><div class="aif-pv-scroll">
+                <table class="aif-pv-table">
+                    <thead>${h1}${h2}</thead>
+                    <tbody>${body}</tbody>
+                    <tfoot><tr><td class="lbl">Grand Total</td>${cells(tree)}</tr></tfoot>
+                </table>
+            </div></div>`);
+        $('#aif-eq-results .aif-pv-scroll').scrollTop(top).scrollLeft(left);
+    }
+
+    function eqSetRows(rows) {
+        // A field that becomes a Row stops being a filter. Drop any selection
+        // it had, so a hidden filter can't silently restrict the numbers; that
+        // change needs fresh data, otherwise just redraw the table.
+        let refetch = false;
+        rows.forEach((f) => {
+            if ((state[eqView][f] || []).length) { state[eqView][f] = []; refetch = true; }
+        });
+        eqRows = rows;
+        eqExpanded = new Set();
+        renderEqFilters();
+        renderEqConfig();
+        if (refetch) {
+            eqCascade(null);
+            loadEquity();
+        } else {
+            renderEqTable();
+        }
+    }
+
+    // ---- Pivot interactions (delegated on root, bound once) ----
+    root.on('change', 'input.aif-eq-date', function () {
+        state[eqView][$(this).attr('data-eq-key')] = $(this).val();
+        eqCascade(null);   // dates narrow the dropdown option lists too
+    });
+
+    root.on('dragstart', '.aif-pv-chip', function (e) {
+        eqDragField = $(this).attr('data-field');
+        $(this).addClass('dragging');
+        const dt = e.originalEvent.dataTransfer;
+        if (dt) { dt.effectAllowed = 'move'; dt.setData('text/plain', eqDragField); }
+    });
+    root.on('dragend', '.aif-pv-chip', function () {
+        $(this).removeClass('dragging');
+        eqDragField = null;
+        root.find('.aif-pv-zone').removeClass('over');
+    });
+    root.on('dragover', '.aif-pv-zone[data-zone]', function (e) {
+        if (!eqDragField) return;
+        e.preventDefault();
+        if (e.originalEvent.dataTransfer) e.originalEvent.dataTransfer.dropEffect = 'move';
+        $(this).addClass('over');
+    });
+    root.on('dragleave', '.aif-pv-zone[data-zone]', function (e) {
+        if (!this.contains(e.originalEvent.relatedTarget)) $(this).removeClass('over');
+    });
+    root.on('drop', '.aif-pv-zone[data-zone]', function (e) {
+        e.preventDefault();
+        $(this).removeClass('over');
+        const dt = e.originalEvent.dataTransfer;
+        const f = eqDragField || (dt && dt.getData('text/plain'));
+        if (!f || !EQ_FIELDS[f]) return;
+        const without = eqRows.filter((x) => x !== f);
+        if ($(this).attr('data-zone') === 'available') { eqSetRows(without); return; }
+        // Insert before the first chip that sits after the drop point.
+        const x = e.originalEvent.clientX, y = e.originalEvent.clientY;
+        let idx = without.length;
+        $(this).find('.aif-pv-chip').each(function () {
+            const cf = $(this).attr('data-field');
+            if (cf === f) return;
+            const r = this.getBoundingClientRect();
+            const before = (y < r.top) || (y <= r.bottom && x < r.left + r.width / 2);
+            if (before) idx = Math.min(idx, without.indexOf(cf));
+        });
+        without.splice(idx, 0, f);
+        eqSetRows(without);
+    });
+
+    // Click fallbacks (keyboard/touch friendly)
+    root.on('click', '.aif-pv-zone[data-zone="available"] .aif-pv-chip', function () {
+        const f = $(this).attr('data-field');
+        if (eqRows.indexOf(f) === -1) eqSetRows(eqRows.concat([f]));
+    });
+    root.on('click', '.aif-pv-chip .rm', function (e) {
+        e.stopPropagation();
+        const f = $(this).attr('data-rm');
+        eqSetRows(eqRows.filter((x) => x !== f));
+    });
+    root.on('click', '[data-preset]', function () {
+        eqSetRows(EQ_PRESETS[$(this).attr('data-preset')].slice());
+    });
+    root.on('click', '[data-expand]', function () {
+        eqExpanded = $(this).attr('data-expand') === 'all' ? new Set(eqAllGroupPaths()) : new Set();
+        renderEqTable();
+    });
+    root.on('click', '.aif-pv-tog[data-path]', function () {
+        const p = $(this).attr('data-path');
+        if (eqExpanded.has(p)) eqExpanded.delete(p); else eqExpanded.add(p);
+        renderEqTable();
+    });
 
     // ================= EVENTS =================
     function closeAllDropdowns() {

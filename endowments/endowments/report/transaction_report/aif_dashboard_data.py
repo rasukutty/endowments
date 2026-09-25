@@ -14,7 +14,7 @@
 
 import json
 import frappe
-from frappe.utils import flt
+from frappe.utils import flt, getdate, nowdate
 
 
 DOCTYPE = "AIF fund level summary"
@@ -386,4 +386,215 @@ def get_aif_filter_options(status=None, asset_type=None, asset_sub_type=None,
         "end_dates":      end_dates,
         "max_end_date":   max_end_date,
         "min_end_date":   min_end_date,
+    }
+
+# ======================================================================
+#  AIF EQUITY PUBLIC MARKET — pivot report (3rd dashboard tab)
+#
+#  Rows    : Name of AIF and/or Portfolio Company (chosen by drag & drop on
+#            the frontend; whichever is not a Row is offered as a filter).
+#            Pivoting happens client-side, so re-arranging rows needs no
+#            server round-trip.
+#  Columns : Indian financial year (Apr–Mar) > Q1..Q4, limited to the quarters
+#            that fall between Start Date and End Date
+#  Values  : SUM(Portfolio Wgt) — the frontend displays it as a percentage
+# ======================================================================
+import re
+
+# market key (sent by the dashboard tab) -> DocType name, lower-cased.
+# Only these keys are accepted, so the client can never pick an arbitrary table.
+_EQ_MARKETS = {
+    "public":  "aif equity public market",
+    "private": "aif equity private equity market",
+    "debt":    "aif equity debt market",
+}
+
+# logical key -> (field label as created in the DocType, default fieldname)
+_EQ_FIELDS = {
+    "name_of_aif":       ("name of aif", "name_of_aif"),
+    "portfolio_company": ("portfolio company", "portfolio_company"),
+    "portfolio_wgt":     ("portfolio wgt", "portfolio_wgt"),
+    "date":              ("date", "date"),
+}
+_EQ_DIMENSIONS = ("name_of_aif", "portfolio_company")
+_IDENT = re.compile(r"^[a-z0-9_]+$")
+
+
+def _eq_doctype(market="public"):
+    """Resolve the market's DocType by its actual stored name, matched
+    case-insensitively (so 'AIF equity debt market' and 'AIF Equity Debt
+    Market' both work — MariaDB on Linux is case-sensitive)."""
+    lower = _EQ_MARKETS.get((market or "public").strip().lower())
+    if not lower:
+        frappe.throw("Unknown AIF equity market.")
+    row = frappe.db.sql(
+        "SELECT name FROM `tabDocType` WHERE LOWER(name) = %s LIMIT 1",
+        (lower,),
+    )
+    if not row:
+        frappe.throw(f"DocType '{lower.title()}' not found. Run bench migrate.")
+    name = row[0][0]
+    if "`" in name:
+        frappe.throw("Invalid DocType name.")
+    return name
+
+
+def _eq_fieldmap(dt):
+    """Map logical keys to real fieldnames, matched by field label first
+    (so a fieldname like 'portfolio_weight' still resolves)."""
+    meta = frappe.get_meta(dt)
+    by_label = {(df.label or "").strip().lower(): df.fieldname
+                for df in meta.fields if df.fieldname}
+    names = {df.fieldname for df in meta.fields}
+    out = {}
+    for key, (label, default) in _EQ_FIELDS.items():
+        fn = by_label.get(label) or (default if default in names else None)
+        if not fn or not _IDENT.match(fn):
+            frappe.throw(f"Field '{label.title()}' not found on DocType {dt}.")
+        out[key] = fn
+    return out
+
+
+def _eq_check_permission(dt):
+    if not frappe.has_permission(dt, "read"):
+        frappe.throw("You are not permitted to view AIF equity data.")
+
+
+def _fy_start(d):
+    return d.year if d.month >= 4 else d.year - 1
+
+
+def _fy_label(y):
+    return f"{y}-{str(y + 1)[-2:]}"
+
+
+def _fy_quarter(d):
+    # Apr-Jun=Q1, Jul-Sep=Q2, Oct-Dec=Q3, Jan-Mar=Q4
+    return ((d.month - 4) % 12) // 3 + 1
+
+
+def _eq_min_max(dt, fm):
+    row = frappe.db.sql(f"SELECT MIN(`{fm['date']}`), MAX(`{fm['date']}`) FROM `tab{dt}`")
+    mn, mx = (row[0] if row else (None, None))
+    return (getdate(mn) if mn else None), (getdate(mx) if mx else None)
+
+
+def _eq_date_range(dt, fm, start_date, end_date):
+    """Selected range, defaulting to financial-year-to-date of the latest data."""
+    _mn, mx = _eq_min_max(dt, fm)
+    end = getdate(end_date) if end_date else (mx or getdate(nowdate()))
+    start = getdate(start_date) if start_date else getdate(f"{_fy_start(end)}-04-01")
+    if start > end:
+        start, end = end, start
+    return start, end
+
+
+def _eq_periods(start, end):
+    """Ordered [{fy:'2024-25', quarters:[1,2,3,4]}, ...] covering start..end."""
+    y, q = _fy_start(start), _fy_quarter(start)
+    last = (_fy_start(end), _fy_quarter(end))
+    periods = []
+    guard = 0
+    while (y, q) <= last and guard < 400:
+        label = _fy_label(y)
+        if not periods or periods[-1]["fy"] != label:
+            periods.append({"fy": label, "quarters": []})
+        periods[-1]["quarters"].append(q)
+        q += 1
+        if q > 4:
+            q, y = 1, y + 1
+        guard += 1
+    return periods
+
+
+def _eq_selected(name_of_aif, portfolio_company):
+    return {
+        "name_of_aif": _normalize_multiselect(name_of_aif),
+        "portfolio_company": _normalize_multiselect(portfolio_company),
+    }
+
+
+@frappe.whitelist()
+def get_aif_equity_pivot(start_date=None, end_date=None, name_of_aif=None,
+                         portfolio_company=None, market="public"):
+    """Portfolio weights aggregated to (dimensions, FY, quarter) for the
+    client-side pivot, plus the FY/quarter column layout."""
+    dt = _eq_doctype(market)
+    _eq_check_permission(dt)
+    fm = _eq_fieldmap(dt)
+    start, end = _eq_date_range(dt, fm, start_date, end_date)
+
+    filters = {fm["date"]: ["between", [start, end]]}
+    for key, vals in _eq_selected(name_of_aif, portfolio_company).items():
+        if vals:
+            filters[fm[key]] = ["in", vals]
+
+    raw = frappe.get_all(
+        dt, filters=filters,
+        fields=[fm[k] for k in _EQ_DIMENSIONS] + [fm["portfolio_wgt"], fm["date"]],
+        limit_page_length=0,
+    )
+
+    agg = {}
+    for r in raw:
+        d = r.get(fm["date"])
+        if not d:
+            continue
+        d = getdate(d)
+        dims = tuple((str(r.get(fm[k]) or "").strip() or "(blank)") for k in _EQ_DIMENSIONS)
+        key = dims + (_fy_label(_fy_start(d)), _fy_quarter(d))   # (..., fy, q)
+        agg[key] = agg.get(key, 0.0) + flt(r.get(fm["portfolio_wgt"]))
+
+    records = []
+    for key, w in agg.items():
+        n = len(_EQ_DIMENSIONS)
+        rec = {k: key[i] for i, k in enumerate(_EQ_DIMENSIONS)}
+        rec.update({"fy": key[n], "q": key[n + 1], "w": round(w, 6)})
+        records.append(rec)
+
+    return {
+        "records": records,
+        "periods": _eq_periods(start, end),
+        "start_date": str(start),
+        "end_date": str(end),
+        "row_count": len(raw),
+    }
+
+
+@frappe.whitelist()
+def get_aif_equity_filter_options(name_of_aif=None, portfolio_company=None,
+                                  start_date=None, end_date=None, market="public"):
+    """Cascading options: each filter lists the values present in rows that
+    match all the OTHER selections (and the date range, when given)."""
+    dt = _eq_doctype(market)
+    _eq_check_permission(dt)
+    fm = _eq_fieldmap(dt)
+    sel = _eq_selected(name_of_aif, portfolio_company)
+
+    date_filter = {}
+    if start_date and end_date:
+        s, e = getdate(start_date), getdate(end_date)
+        if s > e:
+            s, e = e, s
+        date_filter = {fm["date"]: ["between", [s, e]]}
+
+    def _options_for(field):
+        f = dict(date_filter)
+        for k, vals in sel.items():
+            if k != field and vals:
+                f[fm[k]] = ["in", vals]
+        rows = frappe.get_all(dt, filters=f, fields=[fm[field]],
+                              distinct=True, limit_page_length=0)
+        return sorted({str(r.get(fm[field]) or "").strip()
+                       for r in rows if r.get(fm[field])})
+
+    mn, mx = _eq_min_max(dt, fm)
+    default_end = mx or getdate(nowdate())
+    return {
+        "name_of_aif": _options_for("name_of_aif"),
+        "portfolio_company": _options_for("portfolio_company"),
+        "min_date": str(mn) if mn else None,
+        "max_date": str(mx) if mx else None,
+        "default_start": f"{_fy_start(default_end)}-04-01",
+        "default_end": str(default_end),
     }

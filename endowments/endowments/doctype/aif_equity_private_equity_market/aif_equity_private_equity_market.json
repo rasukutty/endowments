@@ -1,0 +1,95 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "creation": "2026-09-25 07:39:26.026681",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "asset_type",
+  "name_of_aif",
+  "isin",
+  "portfolio_company",
+  "portfolio_company_short_name",
+  "date",
+  "portfolio_wgt",
+  "value_invested",
+  "last_valuation"
+ ],
+ "fields": [
+  {
+   "fieldname": "asset_type",
+   "fieldtype": "Data",
+   "label": "Asset Type"
+  },
+  {
+   "fieldname": "name_of_aif",
+   "fieldtype": "Data",
+   "label": "Name of AIF"
+  },
+  {
+   "fieldname": "isin",
+   "fieldtype": "Data",
+   "label": "ISIN"
+  },
+  {
+   "fieldname": "portfolio_company",
+   "fieldtype": "Data",
+   "label": "Portfolio Company"
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Date"
+  },
+  {
+   "fieldname": "portfolio_wgt",
+   "fieldtype": "Float",
+   "label": "Portfolio Wgt"
+  },
+  {
+   "fieldname": "portfolio_company_short_name",
+   "fieldtype": "Data",
+   "label": "Portfolio Company short Name"
+  },
+  {
+   "fieldname": "value_invested",
+   "fieldtype": "Float",
+   "label": "Value invested"
+  },
+  {
+   "fieldname": "last_valuation",
+   "fieldtype": "Float",
+   "label": "Last valuation"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-09-25 07:41:09.901213",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "AIF equity private equity market",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "track_seen": 1,
+ "track_views": 1
+}

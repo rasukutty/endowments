@@ -1839,10 +1839,25 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
     // We intentionally do NOT use a MutationObserver — it caused the page
     // to hang on Edge because air-datepicker mutates the DOM heavily during
     // animations and the observer fired hundreds of times per second.
-    function restrictToMonthEnds(field) {
+    // opts.allowToday: also accept TODAY as a valid value (used for End Date,
+    // which defaults to "as on today"), and never let the value go past today.
+    function restrictToMonthEnds(field, opts) {
 
         const $input = field.$input;
         if (!$input || !$input.length) return;
+
+        const allowToday = !!(opts && opts.allowToday);
+        const todayStr = () => frappe.datetime.get_today();          // 'YYYY-MM-DD'
+        const parseYmd = (s) => { const p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
+        const isAllowed = (d) => isMonthEnd(d) || (allowToday && ymd(d) === todayStr());
+        // Month-end snapping moves a date FORWARD to the end of its month; for
+        // End Date that could land in the future (e.g. 24 Sep -> 30 Sep), so cap
+        // it at today.
+        const targetFor = (d) => {
+            let t = isAllowed(d) ? new Date(d) : snapToMonthEnd(d);
+            if (allowToday && ymd(t) > todayStr()) t = parseYmd(todayStr());
+            return t;
+        };
 
         // Inject CSS once
         if (!document.getElementById('endow-datepicker-style')) {
@@ -1869,7 +1884,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 const dy = parseInt(cell.getAttribute('data-date'), 10);
                 if (isNaN(yr) || isNaN(mo) || isNaN(dy)) continue;
                 const cellDate = new Date(yr, mo, dy);
-                const isEnd = isMonthEnd(cellDate);
+                const isEnd = isAllowed(cellDate);
                 if (!isEnd && !cell.classList.contains('month-end-faded')) {
                     cell.classList.add('month-end-faded');
                 } else if (isEnd && cell.classList.contains('month-end-faded')) {
@@ -1878,14 +1893,15 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             }
         };
 
-        // Snap any non-month-end value back to month-end
+        // Snap any value that isn't allowed (month-end, or today when enabled)
         const snapValueIfNeeded = () => {
             const cur = field.get_value();
             if (!cur) return;
             const d = new Date(cur);
             if (isNaN(d)) return;
-            if (!isMonthEnd(d)) {
-                field.set_value(ymd(snapToMonthEnd(d)));
+            const target = ymd(targetFor(d));
+            if (target !== ymd(d)) {
+                field.set_value(target);
             }
         };
 
@@ -1909,16 +1925,18 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
             const userOnSelect = dp.opts.onSelect;
             dp.opts.onSelect = function (formattedDate, date, instance) {
-                if (date && !isMonthEnd(date)) {
-                    // User clicked a non-month-end day — snap it
-                    const snapped = snapToMonthEnd(date);
-                    field.set_value(ymd(snapped));
-                    // Also tell the picker to reflect the snapped date
-                    try {
-                        if (typeof instance.selectDate === 'function') {
-                            instance.selectDate(snapped);
-                        }
-                    } catch (e) { /* noop */ }
+                if (date) {
+                    const snapped = targetFor(date);
+                    if (ymd(snapped) !== ymd(date)) {
+                        // User clicked a day that isn't allowed — snap it
+                        field.set_value(ymd(snapped));
+                        // Also tell the picker to reflect the snapped date
+                        try {
+                            if (typeof instance.selectDate === 'function') {
+                                instance.selectDate(snapped);
+                            }
+                        } catch (e) { /* noop */ }
+                    }
                 }
                 if (typeof userOnSelect === 'function') {
                     return userOnSelect.apply(this, arguments);
@@ -2154,12 +2172,13 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
     const end_date = page.add_field({
         label: 'End Date',
         fieldtype: 'Date',
-        default: '2026-08-31'
+        default: frappe.datetime.get_today()     // "as on today", refreshed on every load
     });
 
-    // Apply month-end-only restriction
+    // Start Date: month-ends only. End Date: month-ends or today, never later
+    // than today (so it isn't snapped forward to a future month-end).
     restrictToMonthEnds(start_date);
-    restrictToMonthEnds(end_date);
+    restrictToMonthEnds(end_date, { allowToday: true });
 
     const category = page.add_field({
         fieldname: "category",
