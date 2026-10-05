@@ -7,7 +7,8 @@
  "engine": "InnoDB",
  "field_order": [
   "category_code",
-  "category_name"
+  "category_name",
+  "file_count"
  ],
  "fields": [
   {
@@ -23,10 +24,24 @@
    "fieldtype": "Data",
    "label": "Category Name",
    "in_list_view": 1
+  },
+  {
+   "fieldname": "file_count",
+   "fieldtype": "Int",
+   "label": "File Count",
+   "default": "0",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
   }
  ],
- "links": [],
- "modified": "2026-05-20 00:00:00.000000",
+ "links": [
+  {
+   "link_doctype": "Fund Document",
+   "link_fieldname": "category"
+  }
+ ],
+ "modified": "2026-10-05 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Fund Document Category",

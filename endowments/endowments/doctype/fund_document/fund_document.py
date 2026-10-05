@@ -2,7 +2,23 @@ import frappe
 from frappe.model.document import Document
 
 class FundDocument(Document):
-    pass
+    def after_insert(self):
+        self._update_category_counts()
+
+    def on_update(self):
+        before = self.get_doc_before_save()
+        self._update_category_counts(before.category if before else None)
+
+    def after_delete(self):
+        self._update_category_counts()
+
+    def _update_category_counts(self, *extra):
+        from endowments.endowments.doctype.fund_document_category.fund_document_category import (
+            update_file_counts,
+        )
+        categories = {c for c in (self.category, *extra) if c}
+        if categories:
+            update_file_counts(list(categories))
 
 
 def has_file_permission(doc, ptype="read", user=None):
