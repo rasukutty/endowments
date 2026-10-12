@@ -54,7 +54,8 @@ def link_attachments_to_fund_documents(email_log_name):
     created = linked = skipped = unlinked = duplicates = 0
 
     for row in log.attachments:
-        if row.fund_document or row.duplicate_of:
+        # No file means the attachment was not saved (e.g. above the size limit)
+        if row.fund_document or row.duplicate_of or not row.file:
             skipped += 1
             continue
 

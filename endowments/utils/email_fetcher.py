@@ -16,10 +16,62 @@ from email.utils import parseaddr, parsedate_to_datetime
 import frappe
 import requests
 from frappe.utils import now_datetime, get_files_path
-from frappe.utils.file_manager import save_file
+from frappe.utils.file_manager import save_file, MaxFileSizeReachedError
+
+
+# Fetched attachments may be larger than the site's default upload limit (10 MB)
+EMAIL_MAX_FILE_SIZE = 100 * 1024 * 1024
+
+# Email Log.subject is a Data field (max 140 chars)
+SUBJECT_MAX_LENGTH = 140
 
 
 # ─── helpers ────────────────────────────────────────────────────────────────
+
+def _normalize_message_id(message_id):
+	"""Strip the surrounding <> from a Message-ID.
+	Frappe HTML-escapes them on save (<x> is stored as &lt;x&gt;), so a raw
+	<x> never matched the stored value and the duplicate check always failed."""
+	return (message_id or "").strip().strip("<>").strip()
+
+
+def _email_log_exists(message_id):
+	"""True if an Email Log already exists for this (normalized) Message-ID.
+	Also matches the escaped form stored by older records."""
+	if not message_id:
+		return False
+	return frappe.db.exists(
+		"Email Log", {"message_id": ["in", [message_id, f"&lt;{message_id}&gt;"]]}
+	)
+
+
+def _save_email_file(fname, content, dn, is_private=1):
+	"""save_file() for Email Log files, with the size limit raised to EMAIL_MAX_FILE_SIZE."""
+	conf = frappe.local.conf
+	original = conf.get("max_file_size")
+	conf.max_file_size = max(EMAIL_MAX_FILE_SIZE, original or 0)
+	try:
+		return save_file(fname=fname, content=content, dt="Email Log", dn=dn, is_private=is_private)
+	finally:
+		if original is None:
+			conf.pop("max_file_size", None)
+		else:
+			conf.max_file_size = original
+
+
+def _too_large_attachment_row(filename, data):
+	"""Attachment row recorded when a file exceeds EMAIL_MAX_FILE_SIZE and is not saved."""
+	size_mb = round(len(data) / (1024 * 1024), 1)
+	return {
+		"original_filename": filename,
+		"file_extension": os.path.splitext(filename)[1].lstrip(".").lower(),
+		"file_size_kb": round(len(data) / 1024, 1),
+		"file": None,
+		"unlock_status": "Failed",
+		"unlock_note": f"Not saved: file is {size_mb} MB, above the {EMAIL_MAX_FILE_SIZE // (1024 * 1024)} MB limit",
+		"fund_document": None,
+	}
+
 
 def _decode_str(value):
 	"""Decode an encoded email header string to plain text."""
@@ -824,12 +876,12 @@ def _fetch_emails_via_graph(settings):
 	saved = 0
 	for msg in messages:
 		try:
-			message_id = msg.get("internetMessageId", "").strip()
-			if message_id and frappe.db.exists("Email Log", {"message_id": message_id}):
+			message_id = _normalize_message_id(msg.get("internetMessageId"))
+			if _email_log_exists(message_id):
 				_graph_mark_as_read(msg["id"], headers)
 				continue
 
-			subject = msg.get("subject") or "(No Subject)"
+			subject = (msg.get("subject") or "(No Subject)")[:SUBJECT_MAX_LENGTH]
 			from_addr = msg.get("from", {}).get("emailAddress", {})
 			sender_email = from_addr.get("address", "")
 			sender_name = from_addr.get("name", "") or sender_email
@@ -901,7 +953,12 @@ def _fetch_emails_via_graph(settings):
 			for filename, data in raw_attachments:
 				unlocked_data, unlock_status, unlock_note = _unlock_attachment(filename, data, password_hints)
 
-				saved_file = save_file(fname=filename, content=unlocked_data, dt="Email Log", dn=log.name, is_private=1)
+				try:
+					saved_file = _save_email_file(filename, unlocked_data, log.name, is_private=1)
+				except MaxFileSizeReachedError:
+					# Record the attachment as not saved instead of failing the whole email
+					log.append("attachments", _too_large_attachment_row(filename, unlocked_data))
+					continue
 				ext = os.path.splitext(filename)[1].lstrip(".").lower()
 				size_kb = round(len(data) / 1024, 1)
 
@@ -918,13 +975,7 @@ def _fetch_emails_via_graph(settings):
 							if merged_bytes == unlocked_data:
 								merged_bytes = cover_bytes
 							merged_fname = os.path.splitext(filename)[0] + "_with_email.pdf"
-							merged_file = save_file(
-								fname=merged_fname,
-								content=merged_bytes,
-								dt="Email Log",
-								dn=log.name,
-								is_private=1,
-							)
+							merged_file = _save_email_file(merged_fname, merged_bytes, log.name, is_private=1)
 							merged_pdf_url = merged_file.file_url
 					except Exception:
 						frappe.log_error(frappe.get_traceback(), f"Merged PDF generation failed: {filename}")
@@ -994,6 +1045,9 @@ def _fetch_emails_via_graph(settings):
 			saved += 1
 
 		except Exception:
+			# Discard the half-saved Email Log so the unread email is retried cleanly
+			# next fetch, instead of a partial record being committed later.
+			frappe.db.rollback()
 			frappe.log_error(frappe.get_traceback(), f"Graph Fetch: msg {msg.get('id', '?')}")
 			continue
 
@@ -1044,12 +1098,12 @@ def _fetch_and_save(settings):
 			raw_email = msg_data[0][1]
 			msg = email_lib.message_from_bytes(raw_email)
 
-			message_id = msg.get("Message-ID", "").strip()
+			message_id = _normalize_message_id(msg.get("Message-ID"))
 
-			if message_id and frappe.db.exists("Email Log", {"message_id": message_id}):
+			if _email_log_exists(message_id):
 				continue
 
-			subject = _decode_str(msg.get("Subject", "(No Subject)"))
+			subject = _decode_str(msg.get("Subject", "(No Subject)"))[:SUBJECT_MAX_LENGTH]
 			sender_raw = msg.get("From", "")
 			sender_name, sender_email = parseaddr(sender_raw)
 			sender_name = _decode_str(sender_name) or sender_email
@@ -1078,13 +1132,12 @@ def _fetch_and_save(settings):
 					filename, data, password_hints
 				)
 
-				saved_file = save_file(
-					fname=filename,
-					content=unlocked_data,
-					dt="Email Log",
-					dn=log.name,
-					is_private=1
-				)
+				try:
+					saved_file = _save_email_file(filename, unlocked_data, log.name, is_private=1)
+				except MaxFileSizeReachedError:
+					# Record the attachment as not saved instead of failing the whole email
+					log.append("attachments", _too_large_attachment_row(filename, unlocked_data))
+					continue
 
 				ext = os.path.splitext(filename)[1].lstrip(".").lower()
 				size_kb = round(len(data) / 1024, 1)
@@ -1101,13 +1154,7 @@ def _fetch_and_save(settings):
 							if merged_bytes == unlocked_data:
 								merged_bytes = cover_bytes
 							merged_fname = os.path.splitext(filename)[0] + "_with_email.pdf"
-							merged_file = save_file(
-								fname=merged_fname,
-								content=merged_bytes,
-								dt="Email Log",
-								dn=log.name,
-								is_private=1,
-							)
+							merged_file = _save_email_file(merged_fname, merged_bytes, log.name, is_private=1)
 							merged_pdf_url = merged_file.file_url
 					except Exception:
 						frappe.log_error(frappe.get_traceback(), f"Merged PDF generation failed: {filename}")
@@ -1190,6 +1237,8 @@ def _fetch_and_save(settings):
 			saved += 1
 
 		except Exception:
+			# Discard the half-saved Email Log so it isn't committed later as a partial record
+			frappe.db.rollback()
 			frappe.log_error(frappe.get_traceback(), f"Email Fetch: processing msg {msg_id}")
 			continue
 
