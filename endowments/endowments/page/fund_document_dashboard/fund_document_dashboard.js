@@ -1595,6 +1595,7 @@ page.main.html(`
     <div class="fdd-main-bulk-div"></div>
     <div class="fdd-main-bulk-div"></div>
     <button class="fdd-btn-mbulk export" id="btn-main-export-sel">⬇ Export Selected</button>
+    <button class="fdd-btn-mbulk export" id="btn-main-dl-sel">⬇ Download Files</button>
     <button class="fdd-btn-mbulk zip"    id="btn-main-zip">⬇ Download ZIP</button>
     <div class="fdd-main-bulk-div"></div>
     <button class="fdd-btn-mbulk clear"  id="btn-main-clear-sel">✕ Clear</button>
@@ -1968,6 +1969,7 @@ page.main.html(`
         <div class="fdd-preview-chips" id="fdd-preview-chips"></div>
       </div>
       <div class="fdd-preview-hdr-actions">
+        <button class="fdd-btn-sm" id="btn-preview-download" title="Download with the name shown">⬇ Download</button>
         <button class="fdd-btn-sm" id="btn-preview-newtab" title="Open in new tab">⬀ New Tab</button>
         <button class="fdd-preview-close" id="btn-preview-close" title="Close">✕</button>
       </div>
@@ -2564,7 +2566,7 @@ function openFileInTab(fileUrl, filename) {
         // Wrap in a File (not a plain Blob) so Chrome's built-in PDF/image viewer
         // uses the real filename — instead of the random blob:// id — as the
         // suggested name when the user hits its own Download/Save button.
-        const name = filename || fileUrl.split('/').pop();
+        const name = _downloadName(filename, fileUrl);
         const namedFile = new File([blob], name, { type: blob.type });
         const blobUrl = URL.createObjectURL(namedFile);
         const tab = window.open(blobUrl, '_blank');
@@ -2581,26 +2583,46 @@ function openFileInTab(fileUrl, filename) {
 }
 window.openFileInTab = openFileInTab;
 
-// Fetch as a Blob and save it using the original filename (instead of the
-// blob:// URL's random name, which is what a plain window.open download gets).
-function downloadFileWithName(fileUrl, filename) {
-    frappe.show_alert({ message: 'Downloading…', indicator: 'blue' });
-    fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
+// Name a downloaded file exactly as shown in the dashboard (original_filename).
+// Only characters no OS allows in a filename are replaced, and the extension of
+// the stored file is appended when original_filename has none.
+function _downloadName(filename, fileUrl) {
+    const stored = decodeURIComponent((fileUrl || '').split('/').pop() || '');
+    let name = (filename || '').trim() || stored || 'document';
+    name = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+    const ext = (stored.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1];
+    if (ext && !name.toLowerCase().endsWith('.' + ext.toLowerCase())) name += '.' + ext;
+    return name;
+}
+
+function _fetchFileBlob(fileUrl) {
+    return fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
         credentials: 'same-origin',
         headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
-    })
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-    .then(blob => {
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = filename || fileUrl.split('/').pop();
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
-    })
-    .catch(() => frappe.show_alert({ message: 'Could not download file', indicator: 'red' }));
+    }).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); });
+}
+
+function _saveBlob(blob, name) {
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
+}
+
+// Fetch as a Blob and save it using the original filename (instead of the
+// blob:// URL's random name, which is what a plain window.open download gets).
+function downloadFileWithName(fileUrl, filename, { quiet = false } = {}) {
+    if (!quiet) frappe.show_alert({ message: 'Downloading…', indicator: 'blue' });
+    return _fetchFileBlob(fileUrl)
+        .then(blob => _saveBlob(blob, _downloadName(filename, fileUrl)))
+        .catch(e => {
+            if (!quiet) frappe.show_alert({ message: 'Could not download file', indicator: 'red' });
+            throw e;
+        });
 }
 window.downloadFileWithName = downloadFileWithName;
 
@@ -2860,6 +2882,9 @@ const RV_PAGE_SIZE = 10;
 function _esc(s) {
     return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
+
+// A string literal safe to embed as a JS argument inside an HTML attribute.
+function _jsArg(s) { return _esc(JSON.stringify(String(s || ''))); }
 
 function rvStatus(d) {
     const ok = f => !!(f && String(f).trim());
@@ -3292,7 +3317,7 @@ async function rvRenameRows(docs) {
     fetchDocuments();
 }
 
-function rvShowProgress(title, total) {
+function rvShowProgress(title, total, okLabel = 'renamed') {
     const el = document.createElement('div');
     el.className = 'fdd-pm-overlay';
     el.innerHTML = `<div class="fdd-pm-modal">
@@ -3300,7 +3325,7 @@ function rvShowProgress(title, total) {
       <p class="fdd-pm-sub"  id="fdd-pm-sub">Starting…</p>
       <div class="fdd-pm-track"><div class="fdd-pm-fill" id="fdd-pm-fill" style="width:0%"></div></div>
       <div class="fdd-pm-stats">
-        <span class="fdd-pm-ok"   id="fdd-pm-ok"  >✓ 0 renamed</span>
+        <span class="fdd-pm-ok"   id="fdd-pm-ok"  >✓ 0 ${okLabel}</span>
         <span class="fdd-pm-err"  id="fdd-pm-err" >✗ 0 errors</span>
         <span class="fdd-pm-skip" id="fdd-pm-skip"></span>
         <span class="fdd-pm-pct"  id="fdd-pm-pct" >0%</span>
@@ -3312,7 +3337,7 @@ function rvShowProgress(title, total) {
         const pct = total > 0 ? Math.round((done / total) * 100) : 0;
         document.getElementById('fdd-pm-fill').style.width = pct + '%';
         document.getElementById('fdd-pm-sub').textContent  = `Processing ${done} of ${total}…`;
-        document.getElementById('fdd-pm-ok').textContent   = `✓ ${ok} renamed`;
+        document.getElementById('fdd-pm-ok').textContent   = `✓ ${ok} ${okLabel}`;
         document.getElementById('fdd-pm-err').textContent  = `✗ ${err} errors`;
         document.getElementById('fdd-pm-pct').textContent  = pct + '%';
         if (skip) document.getElementById('fdd-pm-skip').textContent = `⚠ ${skip} skipped`;
@@ -3495,20 +3520,34 @@ async function downloadSelectedZIP() {
     }
 
     const zip = new JSZip();
-    const pm  = rvShowProgress(`Downloading ${selRows.length} files…`, selRows.length);
+    const pm  = rvShowProgress(`Downloading ${selRows.length} files…`, selRows.length, 'downloaded');
     let done  = 0;
+
+    // Same names as the dashboard; identical names get " (2)", " (3)" … so no file
+    // silently overwrites another inside the ZIP.
+    const used = new Set();
+    const uniqueName = name => {
+        let candidate = name, n = 2;
+        const dot = name.lastIndexOf('.');
+        const base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+        while (used.has(candidate.toLowerCase())) candidate = `${base} (${n++})${ext}`;
+        used.add(candidate.toLowerCase());
+        return candidate;
+    };
+    let failed = 0;
 
     for (const r of selRows) {
         try {
-            const resp = await fetch(
-                `/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(r.file)}`,
-                { credentials: 'same-origin', headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token } }
-            );
-            const blob = await resp.blob();
-            zip.file(r.original_filename || r.name, blob);
-        } catch(e) { /* skip failed files */ }
+            const blob = await _fetchFileBlob(r.file);
+            zip.file(uniqueName(_downloadName(r.original_filename, r.file)), blob);
+        } catch(e) { failed++; }
         done++;
-        pm.update(done, done, 0, 0);
+        pm.update(done, done - failed, failed, 0);
+    }
+    if (failed === selRows.length) {
+        pm.finish(0, failed, 0);
+        frappe.show_alert({ message: 'Could not download any of the selected files', indicator: 'red' });
+        return;
     }
 
     const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -3517,7 +3556,25 @@ async function downloadSelectedZIP() {
     a.download = `fund-documents-${Date.now()}.zip`;
     a.click();
     URL.revokeObjectURL(a.href);
-    pm.finish(done, 0, 0);
+    pm.finish(done - failed, failed, 0);
+    if (failed) frappe.show_alert({ message: `${failed} file(s) could not be added to the ZIP`, indicator: 'orange' });
+}
+
+// Download each selected file separately, named as shown in the dashboard.
+// Sequential with a short gap so the browser doesn't drop downloads.
+async function downloadSelectedFiles() {
+    const selRows = filteredRows.filter(r => mainSelected.has(r.name) && r.file);
+    if (!selRows.length) { frappe.show_alert({ message: 'No files selected', indicator: 'orange' }); return; }
+    const pm = rvShowProgress(`Downloading ${selRows.length} files…`, selRows.length, 'downloaded');
+    let ok = 0, failed = 0;
+    for (const r of selRows) {
+        try { await downloadFileWithName(r.file, r.original_filename, { quiet: true }); ok++; }
+        catch(e) { failed++; }
+        pm.update(ok + failed, ok, failed, 0);
+        await new Promise(res => setTimeout(res, 400));
+    }
+    pm.finish(ok, failed, 0);
+    if (failed) frappe.show_alert({ message: `${failed} file(s) could not be downloaded`, indicator: 'orange' });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -3818,7 +3875,7 @@ function _showPreviewError(body, icon, ext, fileUrl, filename, subMessage) {
         <div class="fdd-preview-no-icon">${icon}</div>
         <div class="fdd-preview-no-title">Could not load preview</div>
         <div class="fdd-preview-no-sub">${_esc(subMessage)}</div>
-        <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName('${_esc(fileUrl)}', '${_esc(filename)}')">⬇ Download File</button>
+        <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName(${_jsArg(fileUrl)}, ${_jsArg(filename)})">⬇ Download File</button>
     </div>`;
 }
 
@@ -3851,6 +3908,7 @@ function openPreviewPanel(fileUrl, filename, meta) {
 
     // Wire "Open in new tab"
     document.getElementById('btn-preview-newtab').onclick = () => openFileInTab(fileUrl, filename);
+    document.getElementById('btn-preview-download').onclick = () => downloadFileWithName(fileUrl, filename).catch(() => {});
 
     // original_filename can be a bare descriptive name with no ".ext" suffix,
     // so filename.split('.').pop() would wrongly return the whole name.
@@ -3880,7 +3938,9 @@ function openPreviewPanel(fileUrl, filename, meta) {
                 pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg',
                 png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
             };
-            const typedBlob = blob.type === mimeByExt[ext] ? blob : new Blob([blob], { type: mimeByExt[ext] });
+            // A named File (not a plain Blob) so the PDF viewer's own Save button
+            // suggests the displayed filename instead of a random blob id.
+            const typedBlob = new File([blob], _downloadName(filename, fileUrl), { type: mimeByExt[ext] });
             _previewBlobUrl = URL.createObjectURL(typedBlob);
             if (['jpg','jpeg','png','gif','webp','svg'].includes(ext)) {
                 body.innerHTML = `<img src="${_previewBlobUrl}" alt="${_esc(filename)}">`;
@@ -3893,7 +3953,7 @@ function openPreviewPanel(fileUrl, filename, meta) {
                 <div class="fdd-preview-no-icon">⚠️</div>
                 <div class="fdd-preview-no-title">Could not load preview</div>
                 <div class="fdd-preview-no-sub">The file could not be fetched. Try opening it in a new tab.</div>
-                <button class="fdd-btn fdd-btn-primary" onclick="openFileInTab('${_esc(fileUrl)}', '${_esc(filename)}')">⬀ Open in New Tab</button>
+                <button class="fdd-btn fdd-btn-primary" onclick="openFileInTab(${_jsArg(fileUrl)}, ${_jsArg(filename)})">⬀ Open in New Tab</button>
             </div>`;
         });
     } else if (ext === 'docx') {
@@ -3973,7 +4033,7 @@ function openPreviewPanel(fileUrl, filename, meta) {
             <div class="fdd-preview-no-icon">${icon}</div>
             <div class="fdd-preview-no-title">${ext.toUpperCase()} — Preview Not Available</div>
             <div class="fdd-preview-no-sub">${ext.toUpperCase()} files cannot be previewed in the browser.</div>
-            <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName('${_esc(fileUrl)}', '${_esc(filename)}')">⬇ Download File</button>
+            <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName(${_jsArg(fileUrl)}, ${_jsArg(filename)})">⬇ Download File</button>
         </div>`;
     }
 }
@@ -4249,6 +4309,7 @@ document.getElementById('btn-export-excel').addEventListener('click', () => {
 
 // Feature 2 — Bulk ZIP
 document.getElementById('btn-main-zip').addEventListener('click', downloadSelectedZIP);
+document.getElementById('btn-main-dl-sel').addEventListener('click', downloadSelectedFiles);
 document.getElementById('btn-main-export-sel').addEventListener('click', () => {
     const sel = filteredRows.filter(r => mainSelected.has(r.name));
     exportRows(sel, `selected-documents-${new Date().toISOString().slice(0,10)}`, false);
