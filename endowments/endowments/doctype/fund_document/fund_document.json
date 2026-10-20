@@ -26,6 +26,7 @@
   "col3",
   "file_extension",
   "parseable",
+  "keep_filename",
   "notes",
   "sec_source",
   "source",
@@ -158,6 +159,13 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "keep_filename",
+   "fieldtype": "Check",
+   "label": "Keep Current File Name",
+   "default": "0",
+   "description": "Skipped in Fix File Names — the file keeps its current name."
+  },
+  {
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes"
@@ -191,7 +199,7 @@
   }
  ],
  "links": [],
- "modified": "2026-05-20 00:00:00.000000",
+ "modified": "2026-10-20 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Fund Document",
