@@ -1436,45 +1436,40 @@ if (frappe.user.has_role('System Manager')) {
     page.add_action_item('Fix File Names', () => openFixFileNames());
 }
 
-// Preview, then bulk-rename Clean documents whose filenames aren't standard
-// (old format, long sub head, or an old category code left by a category merge).
-function openFixFileNames() {
+// Lists Clean documents whose filenames aren't standard (old format, long sub head,
+// or an old category code left by a category merge); the user ticks which to rename.
+function openFixFileNames(view = 'rename') {
     const API = 'endowments.endowments.page.fund_document_upload.fund_document_api.fix_nonstandard_filenames';
+    const KEEP_API = 'endowments.endowments.page.fund_document_upload.fund_document_api.set_keep_filename';
     frappe.call({
         method: API, args: { dry_run: 1 }, freeze: true, freeze_message: 'Checking file names…',
         callback: r => {
             const plan = r.message || [];
-            const toRename = plan.filter(p => p.action === 'rename');
-            const skipped  = plan.filter(p => p.action !== 'rename');
-            const autoRef  = toRename.filter(p => p.auto_file_reference).length;
             if (!plan.length) { frappe.msgprint('All Clean documents already have standard file names.'); return; }
 
             const esc = v => frappe.utils.escape_html(v || '');
-            const rowsHtml = plan.slice(0, 200).map(p => `<tr>
-                <td style="word-break:break-all">${esc(p.current)}</td>
-                <td style="word-break:break-all">${p.action === 'rename' ? esc(p.new) : `<span style="color:var(--red-600)">${esc(p.action)}</span>`}</td>
-                <td>${esc(p.auto_file_reference)}</td></tr>`).join('');
+            const canRename = p => p.action === 'rename';
+            const isKept    = p => p.action === 'kept';
+            const canSelect = p => canRename(p) || isKept(p);
+            const selected = new Set();
+            const renameable = plan.filter(canRename).length;
+            const keptCount  = plan.filter(isKept).length;
+            const blocked    = plan.length - renameable - keptCount;
 
             const d = new frappe.ui.Dialog({
                 title: 'Fix File Names',
                 size: 'extra-large',
-                fields: [{ fieldtype: 'HTML', options: `
-                    <p><b>${toRename.length}</b> file(s) will be renamed to the standard format
-                       (${autoRef} get an automatic File Reference like <code>03 Jun'26 PU</code>).<br>
-                       <b>${skipped.length}</b> will be skipped and moved to Needs Review.</p>
-                    <div style="max-height:55vh;overflow:auto">
-                    <table class="table table-bordered" style="font-size:12px">
-                      <thead><tr><th>Current name</th><th>New name</th><th>Auto File Ref</th></tr></thead>
-                      <tbody>${rowsHtml}</tbody></table></div>
-                    ${plan.length > 200 ? `<p class="text-muted">Showing 200 of ${plan.length} — download the CSV for the full list.</p>` : ''}` }],
-                primary_action_label: `Rename ${toRename.length} files`,
-                primary_action: () => frappe.confirm(
-                    `Rename ${toRename.length} files and move ${skipped.length} to Needs Review? This runs in the background.`,
-                    () => frappe.call({ method: API, args: { dry_run: 0 }, callback: () => {
-                        d.hide();
-                        frappe.msgprint('Renaming started in the background. You will get a message when it finishes.');
-                    }})
-                ),
+                fields: [{ fieldtype: 'HTML', fieldname: 'body' }],
+                primary_action_label: 'Rename 0 selected',
+                primary_action: () => {
+                    const names = [...selected].filter(n => canRename(byName[n]));
+                    if (!names.length) { frappe.show_alert({ message: 'Tick the files to rename', indicator: 'orange' }); return; }
+                    frappe.confirm(`Rename ${names.length} selected file(s)? This runs in the background.`, () =>
+                        frappe.call({ method: API, args: { dry_run: 0, names: JSON.stringify(names) }, callback: () => {
+                            d.hide();
+                            frappe.msgprint('Renaming started in the background. You will get a message when it finishes.');
+                        }}));
+                },
                 secondary_action_label: 'Download CSV',
                 secondary_action: () => {
                     const q = v => `"${String(v || '').replace(/"/g, '""')}"`;
@@ -1487,7 +1482,93 @@ function openFixFileNames() {
                     a.click();
                 },
             });
+
+            const byName = Object.fromEntries(plan.map(p => [p.name, p]));
+            // Skip = keep the current name and hide from this list; Unskip brings it back
+            const setKeep = keep => {
+                const names = [...selected].filter(n => keep ? canRename(byName[n]) : isKept(byName[n]));
+                if (!names.length) { frappe.show_alert({ message: 'Tick the files first', indicator: 'orange' }); return; }
+                frappe.call({ method: KEEP_API, args: { names: JSON.stringify(names), keep: keep ? 1 : 0 }, callback: () => {
+                    frappe.show_alert({ message: `${names.length} file(s) ${keep ? 'skipped — they keep their current name' : 'moved back to the rename list'}`, indicator: 'green' });
+                    d.hide();
+                    openFixFileNames(keep ? 'rename' : 'kept');
+                }});
+            };
+            d.add_custom_action('Skip selected', () => setKeep(true), 'ffn-skip');
+            d.add_custom_action('Unskip selected', () => setKeep(false), 'ffn-unskip');
+            const $skipBtn   = d.custom_actions.find('.ffn-skip');
+            const $unskipBtn = d.custom_actions.find('.ffn-unskip');
+
+            const $body = d.fields_dict.body.$wrapper;
+            $body.html(`
+                <p><b>${renameable}</b> can be renamed · <b>${keptCount}</b> skipped (keep current name) ·
+                   <b>${blocked}</b> can't be renamed (reason in red — fix from Needs Review).<br>
+                   Tick files, then <b>Rename</b> them or <b>Skip</b> them to keep their current name.</p>
+                <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+                  <input type="text" class="form-control ffn-search" placeholder="Search current or new name…" style="flex:1;min-width:220px">
+                  <select class="form-control ffn-show" style="width:auto">
+                    <option value="rename">Can be renamed</option>
+                    <option value="kept">Skipped</option>
+                    <option value="blocked">Can't be renamed</option>
+                    <option value="all">All</option>
+                  </select>
+                  <span class="ffn-count text-muted"></span>
+                </div>
+                <div style="max-height:55vh;overflow:auto">
+                <table class="table table-bordered" style="font-size:12px;margin:0">
+                  <thead style="position:sticky;top:0;background:var(--card-bg, #fff);z-index:1"><tr>
+                    <th style="width:32px"><input type="checkbox" class="ffn-all" title="Select all shown"></th>
+                    <th>Current name</th><th>New name</th><th style="width:120px">Auto File Ref</th></tr></thead>
+                  <tbody class="ffn-rows"></tbody></table></div>`);
+
+            const shown = () => {
+                const q = ($body.find('.ffn-search').val() || '').toLowerCase().trim();
+                const mode = $body.find('.ffn-show').val();
+                const inView = p => mode === 'all' || (mode === 'rename' && canRename(p))
+                    || (mode === 'kept' && isKept(p)) || (mode === 'blocked' && !canSelect(p));
+                return plan.filter(p => inView(p) &&
+                    (!q || (p.current || '').toLowerCase().includes(q) || (p.new || '').toLowerCase().includes(q)));
+            };
+            const refresh = () => {
+                const rows = shown();
+                const selectable = rows.filter(canSelect);
+                const allOn = selectable.length && selectable.every(p => selected.has(p.name));
+                $body.find('.ffn-all').prop('checked', !!allOn).prop('disabled', !selectable.length);
+                const nRename = [...selected].filter(n => canRename(byName[n])).length;
+                const nKept   = [...selected].filter(n => isKept(byName[n])).length;
+                $body.find('.ffn-count').text(`${rows.length} shown · ${selected.size} selected`);
+                d.get_primary_btn().text(`Rename ${nRename} selected`).prop('disabled', !nRename);
+                $skipBtn.text(`Skip ${nRename} selected`).prop('disabled', !nRename);
+                $unskipBtn.text(`Unskip ${nKept} selected`).prop('disabled', !nKept).toggle(keptCount > 0);
+            };
+            const render = () => {
+                $body.find('.ffn-rows').html(shown().map(p => `<tr>
+                    <td><input type="checkbox" class="ffn-cb" data-name="${esc(p.name)}"
+                        ${selected.has(p.name) ? 'checked' : ''} ${canSelect(p) ? '' : 'disabled'}></td>
+                    <td style="word-break:break-all">${esc(p.current)}</td>
+                    <td style="word-break:break-all">${canRename(p) ? esc(p.new)
+                        : isKept(p) ? '<span class="text-muted">Skipped — keeps current name</span>'
+                        : `<span style="color:var(--red-600)">${esc(p.action)}</span>`}</td>
+                    <td>${esc(p.auto_file_reference)}</td></tr>`).join('')
+                    || '<tr><td colspan="4" class="text-muted text-center">No matching files</td></tr>');
+                refresh();
+            };
+
+            $body.on('input', '.ffn-search', render);
+            $body.on('change', '.ffn-show', () => { selected.clear(); render(); });
+            $body.on('change', '.ffn-cb', e => {
+                const n = e.target.dataset.name;
+                e.target.checked ? selected.add(n) : selected.delete(n);
+                refresh();
+            });
+            $body.on('change', '.ffn-all', e => {
+                shown().filter(canSelect).forEach(p => e.target.checked ? selected.add(p.name) : selected.delete(p.name));
+                render();
+            });
+
+            $body.find('.ffn-show').val(view);
             d.show();
+            render();
         }
     });
 }

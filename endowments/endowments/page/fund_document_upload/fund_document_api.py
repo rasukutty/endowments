@@ -1047,7 +1047,8 @@ def _plan_filename_fixes():
     """Clean documents with non-standard names and what each would be renamed to."""
     docs = frappe.get_all('Fund Document', filters={'parseable': 1},
         fields=['name', 'original_filename', 'file', 'file_extension', 'current_fund_status', 'asset_head',
-                'sub_head', 'fund_name', 'financial_year', 'quarter', 'month', 'category', 'file_reference'])
+                'sub_head', 'fund_name', 'financial_year', 'quarter', 'month', 'category', 'file_reference',
+                'keep_filename'])
     owners = {}
     for d in frappe.get_all('Fund Document', fields=['name', 'original_filename']):
         owners.setdefault((d.original_filename or '').lower(), set()).add(d.name)
@@ -1055,6 +1056,11 @@ def _plan_filename_fixes():
     plan, proposed = [], {}
     for d in docs:
         if not d.file or not _has_nonstandard_name(d):
+            continue
+        if d.keep_filename:
+            # User chose to keep this name — listed only so the skip can be undone
+            plan.append({'name': d.name, 'current': d.original_filename, 'new': '',
+                         'auto_file_reference': '', 'action': 'kept'})
             continue
         auto_ref = '' if (d.file_reference or '').strip() else _default_file_reference(d)
         if auto_ref:
@@ -1074,29 +1080,51 @@ def _plan_filename_fixes():
 
 
 @frappe.whitelist()
-def fix_nonstandard_filenames(dry_run=1):
-    """Bulk-fix Clean documents whose filenames aren't standard.
+def set_keep_filename(names, keep=1):
+    """Skip (keep=1) or un-skip (keep=0) documents in Fix File Names."""
+    import json
+    frappe.only_for('System Manager')
+    if isinstance(names, str):
+        names = json.loads(names)
+    for name in names or []:
+        frappe.db.set_value('Fund Document', name, 'keep_filename', 1 if cint(keep) else 0, update_modified=False)
+    frappe.db.commit()
+    return len(names or [])
+
+
+@frappe.whitelist()
+def fix_nonstandard_filenames(dry_run=1, names=None):
+    """Fix Clean documents whose filenames aren't standard.
 
     dry_run=1 (default): return the plan, change nothing.
-    dry_run=0: fill missing File References with the default style and rename in a
-    background job; skipped documents are moved to Needs Review.
+    dry_run=0 + names: for the selected documents only, fill a missing File Reference
+    with the default style and rename, in a background job. A selected document that
+    can't be renamed safely is moved to Needs Review.
     """
+    import json
     frappe.only_for('System Manager')
     global _MAPPING_CACHE
     _MAPPING_CACHE = None
-    plan = _plan_filename_fixes()
     if cint(dry_run):
-        return plan
+        return _plan_filename_fixes()
+    if isinstance(names, str):
+        names = json.loads(names)
+    names = [n for n in (names or []) if n]
+    if not names:
+        frappe.throw('Select at least one file to rename.')
     frappe.enqueue('endowments.endowments.page.fund_document_upload.fund_document_api._run_filename_fixes',
-                   queue='long', timeout=3600, user=frappe.session.user)
-    return {'queued': len(plan)}
+                   queue='long', timeout=3600, user=frappe.session.user, names=names)
+    return {'queued': len(names)}
 
 
-def _run_filename_fixes(user=None):
+def _run_filename_fixes(user=None, names=None):
     global _MAPPING_CACHE
     _MAPPING_CACHE = None
+    selected = set(names or [])
     renamed, skipped, lines = 0, 0, []
     for row in _plan_filename_fixes():
+        if row['name'] not in selected or row['action'] == 'kept':
+            continue
         if row['action'] != 'rename':
             if frappe.db.get_value('Fund Document', row['name'], 'parseable'):
                 frappe.db.set_value('Fund Document', row['name'], 'parseable', 0)
