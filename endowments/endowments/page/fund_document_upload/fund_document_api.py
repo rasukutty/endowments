@@ -801,6 +801,24 @@ def _missing_fields(doc):
     return missing
 
 
+def _standard_filename(doc):
+    """Standard filename for a Fund Document, or (None, error) if it can't be built."""
+    missing = _missing_fields(doc)
+    if missing:
+        return None, f"fill in: {', '.join(missing)}"
+    asset_short = frappe.db.get_value('Asset Head Sub Head', {'asset_head': doc.get('asset_head')}, 'shortcode') or ''
+    if not asset_short:
+        return None, f"no shortcode for Asset Class '{doc.get('asset_head')}' in Asset Head Sub Head"
+    quarter = doc.get('quarter') or MONTH_TO_QUARTER.get(doc.get('month'), '')
+    ext     = (doc.get('file_extension') or (doc.get('file') or '').rsplit('.', 1)[-1]).lower()
+    # "_" separates the parts, so it can't appear inside one; "/" can't appear in a filename
+    clean   = lambda v: re.sub(r'[_/\\]+', ' ', str(v or '')).strip()
+    parts   = [doc.get('current_fund_status'), asset_short, _sub_head_code(doc.get('sub_head'), asset_short),
+               doc.get('fund_name'), doc.get('financial_year'), quarter, doc.get('month'),
+               doc.get('category'), doc.get('file_reference')]
+    return '_'.join(clean(p) for p in parts) + f".{ext}", None
+
+
 @frappe.whitelist()
 def bulk_update_documents(records):
     import json
@@ -943,21 +961,9 @@ def rename_fund_document_file(name):
 
     if not doc.file:
         return _refuse("No file attached")
-    missing = _missing_fields(doc)
-    if missing:
-        return _refuse(f"Cannot rename — fill in: {', '.join(missing)}. Moved to Needs Review.")
-
-    asset_short = frappe.db.get_value('Asset Head Sub Head', {'asset_head': doc.asset_head}, 'shortcode') or ''
-    if not asset_short:
-        return _refuse(f"No shortcode for Asset Class '{doc.asset_head}' in Asset Head Sub Head. Moved to Needs Review.")
-
-    quarter  = doc.quarter or MONTH_TO_QUARTER.get(doc.month, '')
-    ext      = (doc.file_extension or doc.file.rsplit('.', 1)[-1]).lower()
-    # "_" separates the parts, so it can't appear inside one; "/" can't appear in a filename
-    clean    = lambda v: re.sub(r'[_/\\]+', ' ', str(v or '')).strip()
-    parts    = [doc.current_fund_status, asset_short, _sub_head_code(doc.sub_head, asset_short),
-                doc.fund_name, doc.financial_year, quarter, doc.month, doc.category, doc.file_reference]
-    new_name = '_'.join(clean(p) for p in parts) + f".{ext}"
+    new_name, err = _standard_filename(doc)
+    if err:
+        return _refuse(f"Cannot rename — {err}. Moved to Needs Review.")
 
     # Same name on another document = same details → likely duplicate; let the user decide
     dup = frappe.db.get_value("Fund Document",
@@ -1008,6 +1014,114 @@ def rename_fund_document_file(name):
             return {'renamed': new_name, 'file_url': doc.file or ''}
     except Exception as e:
         return {'error': str(e)}
+
+
+_FISCAL_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']
+
+
+def _default_file_reference(doc):
+    """Reference in the most common existing style: "{fiscal month no.} {Mon}'{YY} {Category}",
+    e.g. "03 Jun'26 PU". Empty if month / FY aren't usable."""
+    month, fy = doc.get('month') or '', doc.get('financial_year') or ''
+    if month not in _FISCAL_MONTHS or not re.match(r'^FY\d{4}$', fy):
+        return ''
+    yy = fy[4:6] if month in ('Jan', 'Feb', 'Mar') else fy[2:4]
+    return f"{_FISCAL_MONTHS.index(month) + 1:02d} {month}'{yy} {doc.get('category') or ''}".strip()
+
+
+def _has_nonstandard_name(doc):
+    """True when the filename isn't in the standard format, uses a long / unknown sub head,
+    or still carries an old category code (e.g. after FS was merged into AFS).
+    Case-only differences (Others vs OTHERS, .PDF vs .pdf) are not counted."""
+    fname = doc.get('original_filename') or ''
+    stem  = fname.rsplit('.', 1)[0] if '.' in fname else fname
+    if not NEW_PATTERN.match(stem):
+        return True
+    parsed = parse_filename(fname)
+    if parsed.get('invalid_combination'):
+        return True
+    return (parsed.get('category') or '').strip().upper() != (doc.get('category') or '').strip().upper()
+
+
+def _plan_filename_fixes():
+    """Clean documents with non-standard names and what each would be renamed to."""
+    docs = frappe.get_all('Fund Document', filters={'parseable': 1},
+        fields=['name', 'original_filename', 'file', 'file_extension', 'current_fund_status', 'asset_head',
+                'sub_head', 'fund_name', 'financial_year', 'quarter', 'month', 'category', 'file_reference'])
+    owners = {}
+    for d in frappe.get_all('Fund Document', fields=['name', 'original_filename']):
+        owners.setdefault((d.original_filename or '').lower(), set()).add(d.name)
+
+    plan, proposed = [], {}
+    for d in docs:
+        if not d.file or not _has_nonstandard_name(d):
+            continue
+        auto_ref = '' if (d.file_reference or '').strip() else _default_file_reference(d)
+        if auto_ref:
+            d.file_reference = auto_ref
+        new_name, err = _standard_filename(d)
+        row = {'name': d.name, 'current': d.original_filename, 'new': new_name or '',
+               'auto_file_reference': auto_ref, 'action': 'rename' if new_name else f'skip: {err}'}
+        if new_name:
+            proposed.setdefault(new_name.lower(), []).append(row)
+        plan.append(row)
+
+    for key, rows in proposed.items():
+        if len(rows) > 1 or (owners.get(key, set()) - {r['name'] for r in rows}):
+            for r in rows:
+                r['action'] = 'skip: possible duplicate — same details as another document'
+    return plan
+
+
+@frappe.whitelist()
+def fix_nonstandard_filenames(dry_run=1):
+    """Bulk-fix Clean documents whose filenames aren't standard.
+
+    dry_run=1 (default): return the plan, change nothing.
+    dry_run=0: fill missing File References with the default style and rename in a
+    background job; skipped documents are moved to Needs Review.
+    """
+    frappe.only_for('System Manager')
+    global _MAPPING_CACHE
+    _MAPPING_CACHE = None
+    plan = _plan_filename_fixes()
+    if cint(dry_run):
+        return plan
+    frappe.enqueue('endowments.endowments.page.fund_document_upload.fund_document_api._run_filename_fixes',
+                   queue='long', timeout=3600, user=frappe.session.user)
+    return {'queued': len(plan)}
+
+
+def _run_filename_fixes(user=None):
+    global _MAPPING_CACHE
+    _MAPPING_CACHE = None
+    renamed, skipped, lines = 0, 0, []
+    for row in _plan_filename_fixes():
+        if row['action'] != 'rename':
+            if frappe.db.get_value('Fund Document', row['name'], 'parseable'):
+                frappe.db.set_value('Fund Document', row['name'], 'parseable', 0)
+            skipped += 1
+            lines.append(f"SKIPPED → Needs Review | {row['current']} | {row['action'][6:]}")
+            continue
+        if row['auto_file_reference']:
+            frappe.db.set_value('Fund Document', row['name'], 'file_reference', row['auto_file_reference'])
+            frappe.db.commit()
+        result = rename_fund_document_file(row['name'])
+        if result.get('error'):
+            skipped += 1
+            lines.append(f"SKIPPED | {row['current']} | {result['error']}")
+        else:
+            renamed += 1
+            lines.append(f"RENAMED | {row['current']} → {result['renamed']}")
+    frappe.db.commit()
+
+    summary = f"Fund Document file names fixed: {renamed} renamed, {skipped} skipped (moved to Needs Review)."
+    frappe.log_error(title=summary[:140], message=summary + "\n\n" + "\n".join(lines))
+    if user:
+        frappe.publish_realtime('msgprint', {
+            'title': 'File names fixed',
+            'message': summary + ' Full list: Error Log → "Fund Document file names fixed".',
+        }, user=user)
 
 
 @frappe.whitelist()

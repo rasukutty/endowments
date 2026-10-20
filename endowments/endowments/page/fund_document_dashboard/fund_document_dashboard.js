@@ -1432,6 +1432,65 @@ const page = frappe.ui.make_app_page({
     single_column: true
 });
 page.add_action_item('Upload Documents', () => frappe.set_route('fund-document-upload'));
+if (frappe.user.has_role('System Manager')) {
+    page.add_action_item('Fix File Names', () => openFixFileNames());
+}
+
+// Preview, then bulk-rename Clean documents whose filenames aren't standard
+// (old format, long sub head, or an old category code left by a category merge).
+function openFixFileNames() {
+    const API = 'endowments.endowments.page.fund_document_upload.fund_document_api.fix_nonstandard_filenames';
+    frappe.call({
+        method: API, args: { dry_run: 1 }, freeze: true, freeze_message: 'Checking file names…',
+        callback: r => {
+            const plan = r.message || [];
+            const toRename = plan.filter(p => p.action === 'rename');
+            const skipped  = plan.filter(p => p.action !== 'rename');
+            const autoRef  = toRename.filter(p => p.auto_file_reference).length;
+            if (!plan.length) { frappe.msgprint('All Clean documents already have standard file names.'); return; }
+
+            const esc = v => frappe.utils.escape_html(v || '');
+            const rowsHtml = plan.slice(0, 200).map(p => `<tr>
+                <td style="word-break:break-all">${esc(p.current)}</td>
+                <td style="word-break:break-all">${p.action === 'rename' ? esc(p.new) : `<span style="color:var(--red-600)">${esc(p.action)}</span>`}</td>
+                <td>${esc(p.auto_file_reference)}</td></tr>`).join('');
+
+            const d = new frappe.ui.Dialog({
+                title: 'Fix File Names',
+                size: 'extra-large',
+                fields: [{ fieldtype: 'HTML', options: `
+                    <p><b>${toRename.length}</b> file(s) will be renamed to the standard format
+                       (${autoRef} get an automatic File Reference like <code>03 Jun'26 PU</code>).<br>
+                       <b>${skipped.length}</b> will be skipped and moved to Needs Review.</p>
+                    <div style="max-height:55vh;overflow:auto">
+                    <table class="table table-bordered" style="font-size:12px">
+                      <thead><tr><th>Current name</th><th>New name</th><th>Auto File Ref</th></tr></thead>
+                      <tbody>${rowsHtml}</tbody></table></div>
+                    ${plan.length > 200 ? `<p class="text-muted">Showing 200 of ${plan.length} — download the CSV for the full list.</p>` : ''}` }],
+                primary_action_label: `Rename ${toRename.length} files`,
+                primary_action: () => frappe.confirm(
+                    `Rename ${toRename.length} files and move ${skipped.length} to Needs Review? This runs in the background.`,
+                    () => frappe.call({ method: API, args: { dry_run: 0 }, callback: () => {
+                        d.hide();
+                        frappe.msgprint('Renaming started in the background. You will get a message when it finishes.');
+                    }})
+                ),
+                secondary_action_label: 'Download CSV',
+                secondary_action: () => {
+                    const q = v => `"${String(v || '').replace(/"/g, '""')}"`;
+                    const csv = ['Fund Document,Current name,New name,Auto File Ref,Action']
+                        .concat(plan.map(p => [p.name, p.current, p.new, p.auto_file_reference, p.action].map(q).join(',')))
+                        .join('\n');
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                    a.download = 'file-name-fixes.csv';
+                    a.click();
+                },
+            });
+            d.show();
+        }
+    });
+}
 
 /* Also override after page renders */
 setTimeout(() => {
