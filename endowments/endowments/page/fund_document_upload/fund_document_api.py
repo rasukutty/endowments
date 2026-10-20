@@ -177,7 +177,12 @@ def _find_mapping_by_tokens(asset_token, sub_token):
     for m in mappings:
         if (m.get('asset_head') or '') not in matched_asset_heads:
             continue
-        if _normalize(m.get('sub_head') or '') == sub_norm:
+        m_sub = _normalize(m.get('sub_head') or '')
+        if m_sub == sub_norm:
+            return m.get('asset_head'), m.get('sub_head'), True
+        # Asset heads without real sub heads (e.g. Knowledge Management, sub head "-")
+        # are written as {shortcode}_{shortcode} in filenames.
+        if m_sub in ('', '-') and _strip_separators(sub_token) in ('', asset_norm):
             return m.get('asset_head'), m.get('sub_head'), True
 
     first_match = next((m for m in mappings if (m.get('asset_head') or '') in matched_asset_heads), {})
@@ -763,9 +768,44 @@ def save_fund_documents(records):
     return {'saved': saved, 'errors': errors}
 
 
+def _sub_head_code(sub_head, asset_short=''):
+    """Short sub head token used in filenames: 'AIF – PM (Public Market)' → 'AIF-PM'.
+
+    Same normalisation _find_mapping_by_tokens uses, so renamed files parse back.
+    Sub heads without a real value ('-') use the asset shortcode, e.g. KM_KM.
+    """
+    import unicodedata
+    code = unicodedata.normalize('NFKC', sub_head or '')
+    code = re.sub(r'\(.*?\)', ' ', code)
+    code = code.replace('–', '-').replace('—', '-').replace('‒', '-')
+    code = re.sub(r'\s*-\s*', '-', code).strip()
+    code = re.sub(r'\s+', '-', code)
+    code = re.sub(r'[^A-Za-z0-9\-]', '', code).strip('-')
+    return code or asset_short
+
+
+_RENAME_REQUIRED = [
+    ('current_fund_status', 'Status'), ('asset_head', 'Asset Class'), ('sub_head', 'Sub Asset Class'),
+    ('fund_name', 'Fund'), ('financial_year', 'FY'), ('month', 'Month'),
+    ('category', 'Category'), ('file_reference', 'File Reference'),
+]
+
+
+def _missing_fields(doc):
+    """Labels of fields that must be filled before a document is Clean / renameable."""
+    missing = [label for f, label in _RENAME_REQUIRED if not str(doc.get(f) or '').strip()]
+    if not (doc.get('quarter') or MONTH_TO_QUARTER.get(doc.get('month') or '')):
+        missing.append('Quarter')
+    if doc.get('asset_head') and doc.get('sub_head') and not _validate_asset_sub_head(doc.get('asset_head'), doc.get('sub_head')):
+        missing.append('valid Asset Class / Sub Asset Class mapping')
+    return missing
+
+
 @frappe.whitelist()
 def bulk_update_documents(records):
     import json
+    global _MAPPING_CACHE
+    _MAPPING_CACHE = None
     if isinstance(records, str):
         records = json.loads(records)
 
@@ -803,9 +843,11 @@ def bulk_update_documents(records):
             doc.quarter             = r.get('quarter', doc.quarter)
             doc.category            = r.get('category', doc.category) or None
             doc.notes               = r.get('notes', doc.notes)
-            if (doc.fund_name and doc.financial_year and doc.month and doc.category
-                    and doc.current_fund_status and doc.asset_head and doc.sub_head):
-                doc.parseable = 1
+            if not doc.quarter and doc.month:
+                doc.quarter = MONTH_TO_QUARTER.get(doc.month, '')
+            # Clean only when every field the standard filename needs is present;
+            # otherwise the document goes (back) to Needs Review.
+            doc.parseable = 0 if _missing_fields(doc) else 1
             doc.save(ignore_permissions=True)
             updated += 1
         except Exception as e:
@@ -881,48 +923,48 @@ def delete_fund_document(name):
 
 @frappe.whitelist()
 def rename_fund_document_file(name):
-    """Rename the physical file using the new format:
-    {status}_{asset_head_short}_{sub_head}_{fund_name}_{FY}_{quarter}_{month}_{category}_{file_reference}.{ext}
+    """Rename the physical file to the standard format:
+    {status}_{asset_head_short}_{sub_head_code}_{fund_name}_{FY}_{quarter}_{month}_{category}_{file_reference}.{ext}
+
+    Refuses (and moves the document to Needs Review) when a field is missing or another
+    document already has the same name — never falls back to the legacy format.
     """
+    global _MAPPING_CACHE
+    _MAPPING_CACHE = None
     frappe.db.commit()
     frappe.clear_document_cache("Fund Document", name)
     doc = frappe.get_doc("Fund Document", name)
 
-    if not doc.file or not doc.fund_name or not doc.financial_year or not doc.month:
-        return {"error": f"Missing required fields: file={doc.file} fund={doc.fund_name} fy={doc.financial_year} month={doc.month}"}
+    def _refuse(msg):
+        if doc.parseable:
+            frappe.db.set_value("Fund Document", name, "parseable", 0)
+            frappe.db.commit()
+        return {"error": msg}
 
-    quarter    = doc.quarter or ''
-    category   = doc.category or ''
-    file_ref   = doc.file_reference or ''
-    status     = doc.current_fund_status or ''
+    if not doc.file:
+        return _refuse("No file attached")
+    missing = _missing_fields(doc)
+    if missing:
+        return _refuse(f"Cannot rename — fill in: {', '.join(missing)}. Moved to Needs Review.")
 
-    # Resolve asset head shortcode from Asset Head Sub Head
-    asset_short = ''
-    if doc.asset_head:
-        sc = frappe.db.get_value('Asset Head Sub Head', {'asset_head': doc.asset_head}, 'shortcode')
-        asset_short = sc or ''
+    asset_short = frappe.db.get_value('Asset Head Sub Head', {'asset_head': doc.asset_head}, 'shortcode') or ''
+    if not asset_short:
+        return _refuse(f"No shortcode for Asset Class '{doc.asset_head}' in Asset Head Sub Head. Moved to Needs Review.")
 
-    # Sanitize sub head display name for filesystem use
-    sub_name = ''
-    if doc.sub_head:
-        import re as _re
-        sub_name = doc.sub_head.replace('–', '-').replace('—', '-')
-        sub_name = _re.sub(r'\s+', '-', sub_name)
-        sub_name = _re.sub(r'[^A-Za-z0-9\-_\(\)]', '', sub_name)
+    quarter  = doc.quarter or MONTH_TO_QUARTER.get(doc.month, '')
+    ext      = (doc.file_extension or doc.file.rsplit('.', 1)[-1]).lower()
+    # "_" separates the parts, so it can't appear inside one; "/" can't appear in a filename
+    clean    = lambda v: re.sub(r'[_/\\]+', ' ', str(v or '')).strip()
+    parts    = [doc.current_fund_status, asset_short, _sub_head_code(doc.sub_head, asset_short),
+                doc.fund_name, doc.financial_year, quarter, doc.month, doc.category, doc.file_reference]
+    new_name = '_'.join(clean(p) for p in parts) + f".{ext}"
 
-    # All 5 new-format fields must be present to use new format
-    if status and asset_short and sub_name and category and file_ref:
-        new_name = (
-            f"{status}_{asset_short}_{sub_name}_{doc.fund_name}_"
-            f"{doc.financial_year}_{quarter}_{doc.month}_{category}_{file_ref}.{doc.file_extension}"
-        )
-    else:
-        # Legacy format — consistent without trailing separators
-        cal_year = str(doc.calendar_year)[-2:] if doc.calendar_year else '00'
-        parts = [doc.fund_name, doc.financial_year, doc.month, cal_year]
-        if quarter:   parts.append(quarter)
-        if category:  parts.append(category)
-        new_name = '_'.join(parts) + f".{doc.file_extension}"
+    # Same name on another document = same details → likely duplicate; let the user decide
+    dup = frappe.db.get_value("Fund Document",
+        {"original_filename": new_name, "name": ["!=", doc.name]}, "name")
+    if dup:
+        return _refuse(f"Another document ({dup}) already has the same details / name '{new_name}' "
+                       f"— possible duplicate. Delete one or change its File Reference. Moved to Needs Review.")
 
     try:
         file_doc = frappe.get_all('File', filters={'file_url': doc.file}, limit=1)
@@ -930,25 +972,29 @@ def rename_fund_document_file(name):
             # Physical file record exists — rename on disk and update URL
             f = frappe.get_doc('File', file_doc[0].name)
             old_path = f.get_full_path()
-            new_path = os.path.join(os.path.dirname(old_path), new_name)
+            disk_name = new_name
+            new_path = os.path.join(os.path.dirname(old_path), disk_name)
 
             if os.path.exists(old_path):
                 if os.path.exists(new_path) and old_path != new_path:
-                    base, ext = new_name.rsplit('.', 1)
+                    # Orphan file on disk with this name (no document uses it): keep the
+                    # displayed/download name, only make the stored path unique.
+                    base, dot_ext = disk_name.rsplit('.', 1)
                     counter = 2
-                    while os.path.exists(os.path.join(os.path.dirname(old_path), f"{base}_{counter}.{ext}")):
+                    while os.path.exists(os.path.join(os.path.dirname(old_path), f"{base}_{counter}.{dot_ext}")):
                         counter += 1
-                    new_name = f"{base}_{counter}.{ext}"
-                    new_path = os.path.join(os.path.dirname(old_path), new_name)
+                    disk_name = f"{base}_{counter}.{dot_ext}"
+                    new_path = os.path.join(os.path.dirname(old_path), disk_name)
                 os.rename(old_path, new_path)
 
-            new_url = doc.file.rsplit('/', 1)[0] + '/' + new_name
-            f.file_name = new_name
+            new_url = doc.file.rsplit('/', 1)[0] + '/' + disk_name
+            f.file_name = disk_name
             f.file_url  = new_url
             f.save(ignore_permissions=True)
 
             doc.file              = new_url
             doc.original_filename = new_name
+            doc.parseable         = 1
             doc.save(ignore_permissions=True)
             frappe.db.commit()
             return {'renamed': new_name, 'file_url': new_url}
@@ -956,6 +1002,7 @@ def rename_fund_document_file(name):
             # No File doctype record (e.g. email attachment stored differently).
             # Update metadata and mark the document name — physical file stays as-is.
             doc.original_filename = new_name
+            doc.parseable         = 1
             doc.save(ignore_permissions=True)
             frappe.db.commit()
             return {'renamed': new_name, 'file_url': doc.file or ''}
