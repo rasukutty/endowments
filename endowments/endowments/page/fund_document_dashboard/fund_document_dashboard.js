@@ -2857,8 +2857,10 @@ function enterEditMode(tr, r) {
             frappe.show_alert({ message: `File renamed to: ${renameResp?.renamed || 'done'}`, indicator: 'green' });
             fetchDocuments();
         } catch(e) {
-            frappe.show_alert({ message: `Error: ${e}`, indicator: 'red' });
-            btn.disabled = false; btn.textContent = '↩ Save & Rename';
+            // Details are saved even when the rename is refused; the document may now be
+            // in Needs Review, so reload instead of leaving a stale row in edit mode.
+            frappe.msgprint({ title: 'Not renamed', message: _esc(String(e)), indicator: 'red' });
+            fetchDocuments();
         }
     });
 }
@@ -2922,7 +2924,7 @@ function _jsArg(s) { return _esc(JSON.stringify(String(s || ''))); }
 
 function rvStatus(d) {
     const ok = f => !!(f && String(f).trim());
-    const required = [d.current_fund_status, d.asset_head, d.sub_head, d.fund_name, d.financial_year, d.month, d.category];
+    const required = [d.current_fund_status, d.asset_head, d.sub_head, d.fund_name, d.financial_year, d.month, d.category, d.file_reference];
     if (required.every(ok)) return 'ready';
     if (required.some(ok))  return 'partial';
     return 'missing';
@@ -3290,13 +3292,14 @@ async function rvRenameRows(docs) {
         const live = rvRowData(d);
         Object.assign(d, live);
         const ok = d.current_fund_status?.trim() && d.asset_head?.trim() && d.sub_head?.trim()
-                && d.fund_name?.trim() && d.financial_year?.trim() && d.month && d.category;
+                && d.fund_name?.trim() && d.financial_year?.trim() && d.month && d.category
+                && String(d.file_reference || '').trim();
         if (ok) valid.push(d); else skipped.push(d);
     });
 
     if (!valid.length) {
         frappe.show_alert({
-            message: `${skipped.length} row${skipped.length > 1 ? 's' : ''} skipped — Status, Asset Class, Sub Asset Class, Fund, FY, Month and Category are all required.`,
+            message: `${skipped.length} row${skipped.length > 1 ? 's' : ''} skipped — Status, Asset Class, Sub Asset Class, Fund, FY, Month, Category and File Reference are all required.`,
             indicator: 'orange'
         });
         return;
@@ -3340,14 +3343,15 @@ async function rvRenameRows(docs) {
         pm.update(renamed + errors, renamed, errors, skipped.length);
     }
 
+    pm.finish(renamed, errors, skipped.length);
     if (errorDetails.length) {
-        frappe.show_alert({
-            message: errorDetails.slice(0, 3).join('<br>') + (errorDetails.length > 3 ? `<br>…+${errorDetails.length - 3} more` : ''),
-            indicator: 'red'
-        }, 10);
+        frappe.msgprint({
+            title: `${errorDetails.length} file${errorDetails.length > 1 ? 's' : ''} not renamed`,
+            message: '<ul>' + errorDetails.map(e => `<li>${_esc(e)}</li>`).join('') + '</ul>',
+            indicator: 'red', wide: true,
+        });
     }
 
-    pm.finish(renamed, errors, skipped.length);
     fetchDocuments();
 }
 
