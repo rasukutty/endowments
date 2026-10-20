@@ -2895,39 +2895,37 @@ function _confirmLargeDownload(count, what) {
 function enterEditMode(tr, r) {
     tr.classList.add('fdd-row-editing');
 
-    // Snapshot the current read-only cells (skip checkbox col and action col)
-    const cells = tr.querySelectorAll('td');
-    // cell indices: 0=cb, 1=fund, 2=fy, 3=qtr, 4=mon, 5=cat, 6=status, 7=ah, 8=sh, 9=file(icon), 10=ref, 11=action
-    const snap = {
-        fund_name:           cells[1].innerHTML,
-        financial_year:      cells[2].innerHTML,
-        quarter:             cells[3].innerHTML,
-        month:               cells[4].innerHTML,
-        category:            cells[5].innerHTML,
-        current_fund_status: cells[6].innerHTML,
-        asset_head:          cells[7].innerHTML,
-        sub_head:            cells[8].innerHTML,
-        file_reference:      cells[10].innerHTML,
+    // Look cells up by their column class (see renderPage), not by position —
+    // positions shift whenever a column is added or moved (e.g. the File column).
+    const COL = {
+        fund_name: 'fund-name', financial_year: 'c-fy', quarter: 'c-qtr', month: 'c-mon',
+        category: 'c-cat', current_fund_status: 'c-status', asset_head: 'c-ah', sub_head: 'c-sh',
+        file_reference: 'c-ref',
     };
+    const cell = k => tr.querySelector(`td.${COL[k]}`);
+    const actionCell = tr.querySelector('td.c-action-col');
+
+    // Snapshot the current read-only cells so Cancel can restore them
+    const snap = Object.fromEntries(Object.keys(COL).map(k => [k, cell(k).innerHTML]));
 
     const qtrOpts  = ['','Q1','Q2','Q3','Q4'].map(q => `<option value="${q}" ${r.quarter===q?'selected':''}>${q||'—'}</option>`).join('');
     const monOpts  = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
                      .map(m => `<option value="${m}" ${r.month===m?'selected':''}>${m||'—'}</option>`).join('');
 
-    cells[1].innerHTML = `<input name="fund_name"           value="${_esc(r.fund_name||'')}" placeholder="Fund Name" style="width:110px">`;
-    cells[2].innerHTML = `<input name="financial_year"      value="${_esc(r.financial_year||'')}" placeholder="FY2526" style="width:70px">`;
-    cells[3].innerHTML = `<select name="quarter" style="width:68px">${qtrOpts}</select>`;
-    cells[4].innerHTML = `<select name="month"   style="width:70px">${monOpts}</select>`;
-    cells[5].innerHTML = `<input name="category"            value="${_esc(r.category||'')}" placeholder="Category" style="width:70px">`;
-    cells[6].innerHTML = buildStatusSelect(r.current_fund_status||'', 'width:110px');
-    cells[7].innerHTML = `<select name="asset_head" style="min-width:100px">${buildAhSelect(r.asset_head)}</select>`;
-    cells[8].innerHTML = `<select name="sub_head"   style="min-width:100px"><option value="">Loading…</option></select>`;
-    // cells[9] = file icon — leave read-only
-    cells[10].innerHTML = `<input name="file_reference"      value="${_esc(r.file_reference||'')}" placeholder="File Ref" style="width:70px">`;
+    cell('fund_name').innerHTML = `<input name="fund_name"           value="${_esc(r.fund_name||'')}" placeholder="Fund Name" style="width:110px">`;
+    cell('financial_year').innerHTML = `<input name="financial_year"      value="${_esc(r.financial_year||'')}" placeholder="FY2526" style="width:70px">`;
+    cell('quarter').innerHTML = `<select name="quarter" style="width:68px">${qtrOpts}</select>`;
+    cell('month').innerHTML = `<select name="month"   style="width:70px">${monOpts}</select>`;
+    cell('category').innerHTML = `<input name="category"            value="${_esc(r.category||'')}" placeholder="Category" style="width:70px">`;
+    cell('current_fund_status').innerHTML = buildStatusSelect(r.current_fund_status||'', 'width:110px');
+    cell('asset_head').innerHTML = `<select name="asset_head" style="min-width:100px">${buildAhSelect(r.asset_head)}</select>`;
+    cell('sub_head').innerHTML = `<select name="sub_head"   style="min-width:100px"><option value="">Loading…</option></select>`;
+    // File column (icon / link) stays read-only
+    cell('file_reference').innerHTML = `<input name="file_reference"      value="${_esc(r.file_reference||'')}" placeholder="File Ref" style="width:70px">`;
 
     // Load valid sub heads for current asset head, then wire change handler
-    const ahSel = cells[7].querySelector('select[name="asset_head"]');
-    const shSel = cells[8].querySelector('select[name="sub_head"]');
+    const ahSel = cell('asset_head').querySelector('select[name="asset_head"]');
+    const shSel = cell('sub_head').querySelector('select[name="sub_head"]');
 
     function reloadSubHeads(ahId, keepCurrentSh) {
         shSel.innerHTML = '<option value="">Loading…</option>';
@@ -2947,24 +2945,23 @@ function enterEditMode(tr, r) {
         // When asset_head changes, reload sub_heads without keeping the old sub_head
         reloadSubHeads(ahSel.value, '');
     });
-    cells[11].innerHTML = `
+    actionCell.innerHTML = `
         <button class="fdd-main-row-save"   title="Save changes and rename file">↩ Save & Rename</button>
         <button class="fdd-main-row-cancel" title="Cancel editing">✕</button>`;
 
     // Cancel
-    cells[11].querySelector('.fdd-main-row-cancel').addEventListener('click', () => {
+    actionCell.querySelector('.fdd-main-row-cancel').addEventListener('click', () => {
         Object.entries(snap).forEach(([k, v]) => {
-            const cellIdx = {fund_name:1,financial_year:2,quarter:3,month:4,category:5,current_fund_status:6,asset_head:7,sub_head:8,file_reference:10}[k];
-            if (cellIdx !== undefined) cells[cellIdx].innerHTML = v;
+            cell(k).innerHTML = v;
         });
-        cells[11].innerHTML = `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename">✏ Edit</button>`;
-        cells[11].querySelector('.fdd-main-row-edit').addEventListener('click', () => enterEditMode(tr, r));
+        actionCell.innerHTML = `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename">✏ Edit</button>`;
+        actionCell.querySelector('.fdd-main-row-edit').addEventListener('click', () => enterEditMode(tr, r));
         tr.classList.remove('fdd-row-editing');
     });
 
     // Save & Rename
-    cells[11].querySelector('.fdd-main-row-save').addEventListener('click', async () => {
-        const btn = cells[11].querySelector('.fdd-main-row-save');
+    actionCell.querySelector('.fdd-main-row-save').addEventListener('click', async () => {
+        const btn = actionCell.querySelector('.fdd-main-row-save');
         btn.disabled = true; btn.textContent = '…';
 
         // Read live values
@@ -4406,7 +4403,8 @@ document.getElementById('fdd-results-panel').addEventListener('click', e => {
         });
         return;
     }
-    // Fund name → fund detail modal
+    // Fund name → fund detail modal (not while the row is being edited — the cell holds an input then)
+    if (e.target.closest('.fdd-row-editing')) return;
     const fundCell = e.target.closest('.fdd-fund-link');
     if (fundCell && fundCell.dataset.fund) {
         openFundModal(fundCell.dataset.fund);
