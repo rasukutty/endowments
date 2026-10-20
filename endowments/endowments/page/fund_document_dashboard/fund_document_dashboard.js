@@ -824,6 +824,10 @@ $('<style id="fdd-styles">').text(`
     animation: rvBulkIn .18s ease-out;
   }
   .fdd-main-bulk-count { font-size: 13px; font-weight: 700; color: #fff; }
+  .fdd-main-sel-all {
+    background: none; border: none; padding: 0; cursor: pointer;
+    font-size: 12px; font-weight: 700; color: #fff; text-decoration: underline;
+  }
   .fdd-main-bulk-div   { width: 1px; height: 18px; background: rgba(255,255,255,.3); flex-shrink: 0; }
   .fdd-btn-mbulk {
     padding: 6px 14px; border-radius: var(--r-sm);
@@ -1592,6 +1596,7 @@ page.main.html(`
   <!-- MAIN TABLE BULK BAR (row selection) -->
   <div class="fdd-main-bulk" id="fdd-main-bulk" style="display:none">
     <span class="fdd-main-bulk-count" id="fdd-main-bulk-count">0 selected</span>
+    <button class="fdd-main-sel-all" id="btn-main-sel-all" style="display:none"></button>
     <div class="fdd-main-bulk-div"></div>
     <div class="fdd-main-bulk-div"></div>
     <button class="fdd-btn-mbulk export" id="btn-main-export-sel">⬇ Export Selected</button>
@@ -2715,6 +2720,35 @@ function updateMainBulk() {
     bulk.style.display = (n > 0 && isDataTab) ? 'flex' : 'none';
     const cnt = document.getElementById('fdd-main-bulk-count');
     if (cnt) cnt.textContent = `${n} row${n !== 1 ? 's' : ''} selected`;
+
+    // Offer to extend the selection to every filtered row, across all pages
+    const selAll = document.getElementById('btn-main-sel-all');
+    if (selAll) {
+        const total = filteredRows.length;
+        const allSelected = total > 0 && filteredRows.every(r => mainSelected.has(r.name));
+        selAll.style.display = (n > 0 && total > n && !allSelected) ? '' : 'none';
+        selAll.textContent = `Select all ${total.toLocaleString('en-IN')} matching documents`;
+    }
+}
+
+function selectAllFilteredRows() {
+    filteredRows.forEach(r => mainSelected.add(r.name));
+    document.querySelectorAll('#fdd-tbody tr[data-name]').forEach(tr => {
+        const cb = tr.querySelector('.fdd-main-row-cb');
+        tr.classList.add('fdd-row-sel'); if (cb) cb.checked = true;
+    });
+    syncMainHeadCb(); updateMainBulk();
+}
+
+// Large selections download one by one / build the ZIP in browser memory — confirm first.
+function _confirmLargeDownload(count, what) {
+    return new Promise(res => {
+        if (count <= 100) { res(true); return; }
+        frappe.confirm(
+            `You are about to download ${count.toLocaleString('en-IN')} files ${what}. This may take a while. Continue?`,
+            () => res(true), () => res(false)
+        );
+    });
 }
 
 // ── MAIN TABLE INLINE EDIT + RENAME ──────────────────────────────────────────
@@ -3510,6 +3544,7 @@ function loadJSZip() {
 async function downloadSelectedZIP() {
     const selRows = filteredRows.filter(r => mainSelected.has(r.name) && r.file);
     if (!selRows.length) { frappe.show_alert({ message: 'No files selected', indicator: 'orange' }); return; }
+    if (!await _confirmLargeDownload(selRows.length, 'as a ZIP')) return;
     frappe.show_alert({ message: `Preparing ZIP of ${selRows.length} files…`, indicator: 'blue' });
 
     let JSZip;
@@ -3565,6 +3600,7 @@ async function downloadSelectedZIP() {
 async function downloadSelectedFiles() {
     const selRows = filteredRows.filter(r => mainSelected.has(r.name) && r.file);
     if (!selRows.length) { frappe.show_alert({ message: 'No files selected', indicator: 'orange' }); return; }
+    if (!await _confirmLargeDownload(selRows.length, 'separately')) return;
     const pm = rvShowProgress(`Downloading ${selRows.length} files…`, selRows.length, 'downloaded');
     let ok = 0, failed = 0;
     for (const r of selRows) {
@@ -4310,6 +4346,7 @@ document.getElementById('btn-export-excel').addEventListener('click', () => {
 // Feature 2 — Bulk ZIP
 document.getElementById('btn-main-zip').addEventListener('click', downloadSelectedZIP);
 document.getElementById('btn-main-dl-sel').addEventListener('click', downloadSelectedFiles);
+document.getElementById('btn-main-sel-all').addEventListener('click', selectAllFilteredRows);
 document.getElementById('btn-main-export-sel').addEventListener('click', () => {
     const sel = filteredRows.filter(r => mainSelected.has(r.name));
     exportRows(sel, `selected-documents-${new Date().toISOString().slice(0,10)}`, false);
