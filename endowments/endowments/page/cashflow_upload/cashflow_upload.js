@@ -3,8 +3,25 @@ frappe.pages['cashflow-upload'].on_page_load = function (wrapper) {
 /* ── Load Inter font ── */
 if (!document.getElementById('cfu-inter-font')) {
 	$('<link id="cfu-inter-font" rel="stylesheet">')
-		.attr('href', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap')
+		.attr('href', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap')
 		.appendTo('head');
+}
+
+/* ── Small monochrome icon set (stroke="currentColor"), used instead of
+   emoji - matches the icon set on the other three Cashflow pages. ── */
+const ICONS = {
+	chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+	bank: '<path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M8 14v3"/><path d="M12 14v3"/><path d="M16 14v3"/>',
+	settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>',
+	folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/>',
+	eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/>',
+	upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+	x: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
+	clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+};
+function icon(name, size) {
+	size = size || 18;
+	return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
 }
 
 /* ── Full-width layout override ── */
@@ -24,18 +41,22 @@ $('<style id="cfu-layout-override">').text(`
 
 $('<style id="cfu-styles">').text(`
   :root {
-    --blue: #3b82f6; --blue-md: #2563eb; --blue-dk: #1d4ed8; --blue-lt: #eff6ff; --blue-bd: #bfdbfe;
-    --teal: #0d9488; --teal-lt: #f0fdfa; --teal-bd: #99f6e4;
-    --amber: #d97706; --amber-lt: #fffbeb; --amber-bd: #fde68a;
-    --red: #dc2626; --red-lt: #fff1f2; --red-bd: #fecaca;
-    --green: #16a34a; --green-lt: #f0fdf4; --green-bd: #bbf7d0;
-    --gray-50: #f9fafb; --gray-100: #f3f4f6; --gray-200: #e5e7eb; --gray-300: #d1d5db;
-    --gray-400: #9ca3af; --gray-500: #6b7280; --gray-600: #4b5563; --gray-700: #374151;
-    --gray-800: #1f2937; --gray-900: #111827;
-    --r-sm: 6px; --r: 10px; --r-lg: 14px;
-    --sh-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
-    --sh: 0 4px 12px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.05);
-    --gap: 22px;
+    /* Restrained, mostly-grayscale palette with a single ink accent for
+       interactive elements - matches the other three Cashflow pages.
+       Status colors (amber/green/red) are used only as small text+tint
+       accents, never as large fills. */
+    --ink: #0f172a; --ink-700: #334155; --ink-500: #64748b;
+    --accent-dk: #1e293b;
+    --line: #e2e8f0; --line-soft: #eef1f5;
+    --surface: #ffffff; --canvas: #f8fafc; --canvas-alt: #f1f5f9;
+    --amber: #b45309; --amber-tint: #fef3e2; --amber-line: #fde6bf;
+    --green: #15803d; --green-tint: #eefcf3; --green-line: #c8ecd6;
+    --red: #b91c1c; --red-tint: #fdeeee; --red-line: #f5caca;
+    --slate: #475569; --slate-tint: #f1f5f9; --slate-line: #e2e8f0;
+    --r-sm: 5px; --r: 8px; --r-lg: 10px;
+    --sh-sm: 0 1px 2px rgba(15,23,42,.05);
+    --sh: 0 4px 16px rgba(15,23,42,.08);
+    --gap: 18px;
   }
 
   body, body *,
@@ -45,125 +66,124 @@ $('<style id="cfu-styles">').text(`
     -webkit-font-smoothing: antialiased;
   }
 
-  .cfu-wrap { width: 100%; box-sizing: border-box; padding: 20px 32px 60px; color: var(--gray-900); background: var(--gray-50); min-height: calc(100vh - 60px); }
+  .cfu-wrap { width: 100%; box-sizing: border-box; padding: 24px 32px 60px; color: var(--ink-700); background: var(--canvas); min-height: calc(100vh - 60px); }
 
-  .cfu-page-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: var(--gap); flex-wrap: wrap; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--gray-200); }
-  .cfu-page-title { font-size: 23px; font-weight: 800; color: var(--gray-900); letter-spacing: -.4px; margin: 0 0 4px; }
-  .cfu-page-sub { font-size: 13px; color: var(--gray-500); margin: 0; }
+  .cfu-page-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: var(--gap); flex-wrap: wrap; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .cfu-page-title { font-size: 19px; font-weight: 700; color: var(--ink); letter-spacing: -.2px; margin: 0 0 2px; }
+  .cfu-page-sub { font-size: 12.5px; color: var(--ink-500); margin: 0; }
 
   /* Upload-type toggle */
   .cfu-toggle-row { display: flex; gap: 12px; margin-bottom: var(--gap); }
-  .cfu-toggle { flex: 1; max-width: 320px; border: 1.5px solid var(--gray-200); background: #fff; border-radius: var(--r-lg); padding: 14px 18px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all .15s; box-shadow: var(--sh-sm); }
-  .cfu-toggle:hover { border-color: var(--blue-bd); }
-  .cfu-toggle.active { border-color: var(--blue-md); background: var(--blue-lt); box-shadow: 0 0 0 3px var(--blue-lt); }
-  .cfu-toggle-icon { font-size: 22px; }
-  .cfu-toggle-label { font-size: 13.5px; font-weight: 700; color: var(--gray-800); }
-  .cfu-toggle-sub { font-size: 11.5px; color: var(--gray-500); }
+  .cfu-toggle { flex: 1; max-width: 320px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-lg); padding: 14px 18px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all .15s; box-shadow: var(--sh-sm); }
+  .cfu-toggle:hover { border-color: var(--ink-500); }
+  .cfu-toggle.active { border-color: var(--ink); background: var(--canvas-alt); box-shadow: inset 0 0 0 1px var(--ink); }
+  .cfu-toggle-icon { color: var(--ink-500); display: flex; align-items: center; }
+  .cfu-toggle-label { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .cfu-toggle-sub { font-size: 11px; color: var(--ink-500); }
 
   .cfu-option-row { display: flex; gap: 12px; flex-wrap: wrap; }
-  .cfu-option { flex: 1; min-width: 220px; display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1.5px solid var(--gray-200); border-radius: var(--r); padding: 12px 14px; transition: all .15s; }
-  .cfu-option:has(input:checked) { border-color: var(--blue-bd); background: var(--blue-lt); }
+  .cfu-option { flex: 1; min-width: 220px; display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; transition: all .15s; }
+  .cfu-option:has(input:checked) { border-color: var(--ink-500); background: var(--canvas-alt); }
   .cfu-option input[type=checkbox] { margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
-  .cfu-option-box b { display: block; font-size: 12.5px; color: var(--gray-800); margin-bottom: 2px; }
-  .cfu-option-box small { display: block; font-size: 11px; color: var(--gray-500); line-height: 1.4; }
+  .cfu-option-box b { display: block; font-size: 12.5px; color: var(--ink); margin-bottom: 2px; font-weight: 600; }
+  .cfu-option-box small { display: block; font-size: 11px; color: var(--ink-500); line-height: 1.4; }
 
-  .cfu-card { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--r-lg); box-shadow: var(--sh-sm); margin-bottom: var(--gap); overflow: hidden; }
+  .cfu-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--sh-sm); margin-bottom: var(--gap); overflow: hidden; }
   /* The Bank Statement card has a Link field (Bank) whose suggestion
      dropdown must be able to extend past the card - overflow:hidden above
      would otherwise clip it invisible. */
   #cfu-bank-statement-fields { overflow: visible; }
-  .cfu-card-header { padding: 16px 22px; border-bottom: 1.5px solid var(--gray-100); display: flex; align-items: center; gap: 14px; background: var(--gray-50); }
-  .cfu-card-header-icon { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; background: var(--blue-lt); border: 1px solid var(--blue-bd); }
-  .cfu-card-header-icon.green { background: var(--green-lt); border-color: var(--green-bd); }
-  .cfu-card-header h3 { font-size: 14.5px; font-weight: 700; color: var(--gray-900); margin: 0 0 2px; }
-  .cfu-card-header p { font-size: 11.5px; color: var(--gray-500); margin: 0; }
-  .cfu-card-body { padding: 20px 22px; }
+  .cfu-card-header { padding: 12px 18px; border-bottom: 1px solid var(--line-soft); display: flex; align-items: center; gap: 10px; background: var(--canvas-alt); }
+  .cfu-card-header-icon { color: var(--ink-500); display: flex; align-items: center; flex-shrink: 0; }
+  .cfu-card-header h3 { font-size: 12.5px; font-weight: 600; color: var(--ink); margin: 0; text-transform: uppercase; letter-spacing: .4px; }
+  .cfu-card-header p { font-size: 11.5px; color: var(--ink-500); margin: 2px 0 0; text-transform: none; letter-spacing: normal; }
+  .cfu-card-body { padding: 18px; }
 
-  .cfu-dropzone { width: 100%; box-sizing: border-box; border: 2px dashed var(--gray-300); border-radius: var(--r-lg); background: #fff; padding: 44px 30px; text-align: center; cursor: pointer; margin-bottom: var(--gap); transition: all .2s ease; }
-  .cfu-dropzone:hover { border-color: var(--blue); background: var(--blue-lt); box-shadow: var(--sh); }
-  .cfu-dropzone.dragover { border-color: var(--teal); background: var(--teal-lt); }
-  .cfu-dz-icon { font-size: 42px; display: block; margin-bottom: 12px; }
-  .cfu-dz-title { font-size: 16px; font-weight: 700; color: var(--gray-700); margin-bottom: 6px; }
-  .cfu-dz-title span { color: var(--blue-md); }
-  .cfu-dz-sub { font-size: 12.5px; color: var(--gray-400); margin-bottom: 14px; }
+  .cfu-dropzone { width: 100%; box-sizing: border-box; border: 2px dashed var(--line); border-radius: var(--r-lg); background: var(--surface); padding: 40px 30px; text-align: center; cursor: pointer; margin-bottom: var(--gap); transition: all .2s ease; }
+  .cfu-dropzone:hover { border-color: var(--ink-500); background: var(--canvas-alt); }
+  .cfu-dropzone.dragover { border-color: var(--ink); background: var(--canvas-alt); }
+  .cfu-dz-icon { color: var(--ink-500); display: flex; justify-content: center; margin-bottom: 10px; }
+  .cfu-dz-title { font-size: 14.5px; font-weight: 600; color: var(--ink-700); margin-bottom: 6px; }
+  .cfu-dz-title span { color: var(--ink); text-decoration: underline; }
+  .cfu-dz-sub { font-size: 12px; color: var(--ink-500); margin-bottom: 14px; }
   .cfu-dz-chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-  .cfu-dz-chip { padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; background: var(--gray-50); color: var(--gray-500); border: 1.5px solid var(--gray-200); }
+  .cfu-dz-chip { padding: 3px 11px; border-radius: 20px; font-size: 10.5px; font-weight: 600; background: var(--canvas); color: var(--ink-500); border: 1px solid var(--line); }
   .cfu-file-input { display: none; }
-  .cfu-file-picked { font-size: 12.5px; color: var(--gray-600); margin-top: -10px; margin-bottom: var(--gap); }
+  .cfu-file-picked { font-size: 12px; color: var(--ink-700); margin-top: -10px; margin-bottom: var(--gap); }
 
-  .cfu-stat-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-bottom: var(--gap); }
-  .cfu-stat { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--r-lg); padding: 16px 14px; text-align: center; border-top: 3px solid transparent; box-shadow: var(--sh-sm); }
-  .cfu-stat.ok { border-top-color: var(--green); }
-  .cfu-stat.warn { border-top-color: var(--amber); }
-  .cfu-stat.bad { border-top-color: var(--red); }
-  .cfu-stat.neutral { border-top-color: var(--blue); }
-  .cfu-stat-val { font-size: 24px; font-weight: 800; line-height: 1; margin-bottom: 5px; letter-spacing: -.5px; }
+  .cfu-stat-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: var(--gap); }
+  .cfu-stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 12px; text-align: center; border-left: 3px solid var(--line); box-shadow: var(--sh-sm); }
+  .cfu-stat.ok { border-left-color: var(--green); }
+  .cfu-stat.warn { border-left-color: var(--amber); }
+  .cfu-stat.bad { border-left-color: var(--red); }
+  .cfu-stat.neutral { border-left-color: var(--slate); }
+  .cfu-stat-val { font-size: 22px; font-weight: 700; line-height: 1; margin-bottom: 6px; letter-spacing: -.3px; }
   .cfu-stat.ok .cfu-stat-val { color: var(--green); }
   .cfu-stat.warn .cfu-stat-val { color: var(--amber); }
   .cfu-stat.bad .cfu-stat-val { color: var(--red); }
-  .cfu-stat.neutral .cfu-stat-val { color: var(--blue-md); }
-  .cfu-stat-lbl { font-size: 10px; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: .4px; }
+  .cfu-stat.neutral .cfu-stat-val { color: var(--ink); }
+  .cfu-stat-lbl { font-size: 10px; font-weight: 600; color: var(--ink-500); text-transform: uppercase; letter-spacing: .5px; }
 
-  .cfu-table-section { margin-bottom: 18px; width: 100%; }
-  .cfu-table-label { font-size: 13px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .cfu-table-section { margin-bottom: 16px; width: 100%; }
+  .cfu-table-label { font-size: 12.5px; font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; color: var(--ink); }
   .cfu-table-label.bad { color: var(--red); }
   .cfu-table-label.warn { color: var(--amber); }
-  .cfu-scroll { max-height: 280px; overflow-y: auto; overflow-x: auto; border: 1.5px solid var(--gray-200); border-radius: var(--r); }
-  .cfu-tbl-scroll { overflow-x: auto; border: 1px solid var(--gray-200); border-radius: var(--r); }
+  .cfu-scroll { max-height: 280px; overflow-y: auto; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
+  .cfu-tbl-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
   table.cfu-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  table.cfu-tbl thead th { background: var(--gray-700); color: #fff; padding: 9px 12px; text-align: left; position: sticky; top: 0; z-index: 5; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; white-space: nowrap; }
-  table.cfu-tbl td { padding: 8px 12px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); }
-  table.cfu-tbl tbody tr:hover { background: var(--gray-50); }
-  table.cfu-tbl tr.bad-row td { background: #fff1f2; }
-  table.cfu-tbl tr.warn-row td { background: #fffbeb; }
+  table.cfu-tbl thead th { background: var(--accent-dk); color: #fff; padding: 9px 12px; text-align: left; position: sticky; top: 0; z-index: 5; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+  table.cfu-tbl td { padding: 8px 12px; border-bottom: 1px solid var(--line-soft); color: var(--ink-700); }
+  table.cfu-tbl tbody tr:hover { background: var(--canvas-alt); }
+  table.cfu-tbl tr.bad-row td { background: var(--red-tint); }
+  table.cfu-tbl tr.warn-row td { background: var(--amber-tint); }
 
-  .cfu-actions { display: flex; gap: 10px; flex-wrap: wrap; padding: 14px 22px; border-top: 1.5px solid var(--gray-100); background: var(--gray-50); }
-  .cfu-btn { padding: 9px 20px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all .15s; display: inline-flex; align-items: center; gap: 7px; }
-  .cfu-btn-primary { background: var(--blue-md); color: #fff; box-shadow: 0 2px 6px rgba(37,99,235,.25); }
-  .cfu-btn-primary:hover { background: var(--blue-dk); }
+  .cfu-actions { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--line-soft); background: var(--canvas-alt); }
+  .cfu-btn { padding: 7px 16px; border-radius: var(--r-sm); font-size: 12.5px; font-weight: 600; cursor: pointer; border: 1px solid var(--line); transition: all .15s; display: inline-flex; align-items: center; gap: 6px; background: var(--surface); color: var(--ink-700); }
+  .cfu-btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .cfu-btn-primary:hover { background: var(--accent-dk); }
   .cfu-btn-primary:disabled { opacity: .5; cursor: not-allowed; }
-  .cfu-btn-outline { background: #fff; color: var(--gray-600); border: 1.5px solid var(--gray-300); }
-  .cfu-btn-outline:hover { background: var(--gray-100); }
+  .cfu-btn-outline { background: var(--surface); color: var(--ink-500); border: 1px solid var(--line); }
+  .cfu-btn-outline:hover { background: var(--canvas-alt); }
 
-  .cfu-progress { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--r-lg); padding: 20px 24px; margin-bottom: var(--gap); box-shadow: var(--sh-sm); }
+  .cfu-progress { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 22px; margin-bottom: var(--gap); box-shadow: var(--sh-sm); }
   .cfu-progress-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-  .cfu-progress-spin { width: 20px; height: 20px; border: 2.5px solid var(--gray-200); border-top-color: var(--blue-md); border-radius: 50%; animation: cfu-spin .7s linear infinite; }
+  .cfu-progress-spin { width: 18px; height: 18px; border: 2.5px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: cfu-spin .7s linear infinite; }
   @keyframes cfu-spin { to { transform: rotate(360deg); } }
-  .cfu-progress-label { font-size: 13.5px; font-weight: 600; color: var(--gray-700); }
-  .cfu-progress-track { background: var(--gray-100); border-radius: 8px; height: 8px; overflow: hidden; }
-  .cfu-progress-fill { height: 100%; border-radius: 8px; background: linear-gradient(90deg, var(--blue-md), var(--blue)); width: 55%; animation: cfu-indeterminate 1.4s ease-in-out infinite; }
+  .cfu-progress-label { font-size: 13px; font-weight: 600; color: var(--ink-700); }
+  .cfu-progress-track { background: var(--canvas-alt); border-radius: 8px; height: 6px; overflow: hidden; }
+  .cfu-progress-fill { height: 100%; border-radius: 8px; background: var(--ink); width: 55%; animation: cfu-indeterminate 1.4s ease-in-out infinite; }
   @keyframes cfu-indeterminate { 0% { margin-left: -55%; } 100% { margin-left: 100%; } }
 
-  .cfu-history-tbl-wrap { overflow-x: auto; border: 1px solid var(--gray-200); border-radius: var(--r); margin: 0 22px 20px; }
+  .cfu-history-tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); margin: 0 18px 18px; }
   .cfu-history-tbl-wrap table.cfu-history-tbl { min-width: 760px; }
   table.cfu-history-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  table.cfu-history-tbl thead th { background: var(--gray-50); color: var(--gray-600); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; padding: 9px 12px; text-align: left; border-bottom: 1.5px solid var(--gray-200); white-space: nowrap; }
-  table.cfu-history-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); }
-  table.cfu-history-tbl tbody tr:hover { background: var(--gray-50); }
-  .cfu-badge { display: inline-block; padding: 3px 9px; border-radius: 10px; font-size: 10.5px; font-weight: 700; }
-  .cfu-badge-ok { background: var(--green-lt); color: var(--green); border: 1px solid var(--green-bd); }
-  .cfu-badge-warn { background: var(--amber-lt); color: var(--amber); border: 1px solid var(--amber-bd); }
-  .cfu-badge-bad { background: var(--red-lt); color: var(--red); border: 1px solid var(--red-bd); }
-  .cfu-badge-blue { background: var(--blue-lt); color: var(--blue-md); border: 1px solid var(--blue-bd); }
+  table.cfu-history-tbl thead th { background: var(--accent-dk); color: #fff; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; padding: 9px 12px; text-align: left; white-space: nowrap; }
+  table.cfu-history-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); color: var(--ink-700); }
+  table.cfu-history-tbl tbody tr:hover { background: var(--canvas-alt); }
+  .cfu-badge { display: inline-block; padding: 2px 8px; border-radius: var(--r-sm); font-size: 10.5px; font-weight: 600; }
+  .cfu-badge-ok { background: var(--green-tint); color: var(--green); border: 1px solid var(--green-line); }
+  .cfu-badge-warn { background: var(--amber-tint); color: var(--amber); border: 1px solid var(--amber-line); }
+  .cfu-badge-bad { background: var(--red-tint); color: var(--red); border: 1px solid var(--red-line); }
+  .cfu-badge-blue { background: var(--slate-tint); color: var(--ink-500); border: 1px solid var(--slate-line); }
 
   /* DataTables overrides to match the design tokens above */
   .cfu-card-body .dataTables_wrapper, .cfu-table-section .dataTables_wrapper { font-family: inherit; }
   .cfu-card-body .dataTables_length, .cfu-card-body .dataTables_filter,
-  .cfu-table-section .dataTables_length, .cfu-table-section .dataTables_filter { padding: 8px 2px; font-size: 12px; color: var(--gray-600); }
+  .cfu-table-section .dataTables_length, .cfu-table-section .dataTables_filter { padding: 8px 2px; font-size: 12px; color: var(--ink-500); }
   .cfu-card-body .dataTables_filter input, .cfu-card-body .dataTables_length select,
   .cfu-table-section .dataTables_filter input, .cfu-table-section .dataTables_length select {
-    border: 1.5px solid var(--gray-200); border-radius: 6px; padding: 4px 8px; font-size: 12px; outline: none;
+    border: 1px solid var(--line); border-radius: var(--r-sm); padding: 4px 8px; font-size: 12px; outline: none;
   }
   .cfu-card-body .dataTables_info, .cfu-card-body .dataTables_paginate,
-  .cfu-table-section .dataTables_info, .cfu-table-section .dataTables_paginate { padding: 8px 2px; font-size: 11.5px; color: var(--gray-500); }
+  .cfu-table-section .dataTables_info, .cfu-table-section .dataTables_paginate { padding: 8px 2px; font-size: 11.5px; color: var(--ink-500); }
   .paginate_button {
     display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px;
-    border-radius: 6px; border: 1.5px solid var(--gray-200) !important; background: #fff !important;
-    font-size: 11.5px; color: var(--gray-600) !important; margin: 0 2px; padding: 0 6px; cursor: pointer;
+    border-radius: var(--r-sm); border: 1px solid var(--line) !important; background: var(--surface) !important;
+    font-size: 11.5px; color: var(--ink-700) !important; margin: 0 2px; padding: 0 6px; cursor: pointer;
   }
-  .paginate_button.current { background: var(--blue-md) !important; color: #fff !important; border-color: var(--blue-md) !important; }
+  .paginate_button.current { background: var(--ink) !important; color: #fff !important; border-color: var(--ink) !important; }
   .paginate_button.disabled { opacity: .35; cursor: not-allowed; }
-  table.cfu-history-tbl.dataTable thead th, table.cfu-tbl.dataTable thead th { background: var(--gray-700) !important; color: #fff !important; }
+  table.cfu-history-tbl.dataTable thead th, table.cfu-tbl.dataTable thead th { background: var(--accent-dk) !important; color: #fff !important; }
 
   @media (max-width: 1100px) { .cfu-stat-row { grid-template-columns: repeat(3, 1fr); } }
   @media (max-width: 700px) { .cfu-wrap { padding: 14px 16px 40px; } .cfu-stat-row { grid-template-columns: repeat(2, 1fr); } .cfu-toggle-row { flex-direction: column; } .cfu-toggle { max-width: 100%; } }
@@ -191,14 +211,14 @@ page.main.html(`
 
   <div class="cfu-toggle-row">
     <div class="cfu-toggle active" id="cfu-toggle-direct">
-      <div class="cfu-toggle-icon">📊</div>
+      <div class="cfu-toggle-icon">${icon('chart', 20)}</div>
       <div>
         <div class="cfu-toggle-label">Completed APT Cashflow Excel</div>
         <div class="cfu-toggle-sub">Already classified - validated &amp; imported directly</div>
       </div>
     </div>
     <div class="cfu-toggle" id="cfu-toggle-bank">
-      <div class="cfu-toggle-icon">🏦</div>
+      <div class="cfu-toggle-icon">${icon('bank', 20)}</div>
       <div>
         <div class="cfu-toggle-label">Bank Statement</div>
         <div class="cfu-toggle-sub">Raw statement - staged for classification</div>
@@ -208,7 +228,7 @@ page.main.html(`
 
   <div class="cfu-card" id="cfu-bank-statement-fields" style="display:none">
     <div class="cfu-card-header">
-      <div class="cfu-card-header-icon">🏦</div>
+      <div class="cfu-card-header-icon">${icon('bank', 15)}</div>
       <div><h3>Bank Statement Details</h3><p>Used to tag the raw transactions once staged</p></div>
     </div>
     <div class="cfu-card-body">
@@ -223,7 +243,7 @@ page.main.html(`
 
   <div class="cfu-card" id="cfu-options-card">
     <div class="cfu-card-header">
-      <div class="cfu-card-header-icon">⚙️</div>
+      <div class="cfu-card-header-icon">${icon('settings', 15)}</div>
       <div><h3>Before you upload</h3><p>Choose what to run on this file - uncheck either to import rows as-is</p></div>
     </div>
     <div class="cfu-card-body">
@@ -245,7 +265,7 @@ page.main.html(`
   </div>
 
   <div class="cfu-dropzone" id="cfu-dropzone">
-    <span class="cfu-dz-icon">📁</span>
+    <span class="cfu-dz-icon">${icon('folder', 36)}</span>
     <div class="cfu-dz-title"><span>Click to select a file</span> or drag and drop here</div>
     <div class="cfu-dz-sub" id="cfu-dz-sub">Rows are validated, checked for duplicates, and classified automatically</div>
     <div class="cfu-dz-chips">
@@ -260,7 +280,7 @@ page.main.html(`
   <div id="cfu-preview" style="display:none">
     <div class="cfu-card">
       <div class="cfu-card-header">
-        <div class="cfu-card-header-icon green">👁</div>
+        <div class="cfu-card-header-icon">${icon('eye', 15)}</div>
         <div><h3>Import Preview</h3><p>Review before committing to the database</p></div>
       </div>
       <div class="cfu-card-body">
@@ -268,8 +288,8 @@ page.main.html(`
         <div id="cfu-sample-tables"></div>
       </div>
       <div class="cfu-actions">
-        <button class="cfu-btn cfu-btn-primary" id="cfu-proceed">⬆ Proceed with Import</button>
-        <button class="cfu-btn cfu-btn-outline" id="cfu-cancel">✕ Cancel</button>
+        <button class="cfu-btn cfu-btn-primary" id="cfu-proceed">${icon('upload', 14)} Proceed with Import</button>
+        <button class="cfu-btn cfu-btn-outline" id="cfu-cancel">${icon('x', 14)} Cancel</button>
       </div>
     </div>
   </div>
@@ -284,7 +304,7 @@ page.main.html(`
 
   <div class="cfu-card">
     <div class="cfu-card-header">
-      <div class="cfu-card-header-icon">🕒</div>
+      <div class="cfu-card-header-icon">${icon('clock', 15)}</div>
       <div><h3>Recent Imports</h3><p>Every upload batch, with its final counts</p></div>
     </div>
     <div class="cfu-card-body" style="padding:0">
@@ -294,7 +314,7 @@ page.main.html(`
             <th>Import</th><th>Type</th><th>Status</th><th>When</th>
             <th>Total</th><th>Valid</th><th>Duplicate</th><th>Potential Dup.</th><th>Needs Review</th>
           </tr></thead>
-          <tbody id="cfu-history-tbody"><tr><td colspan="9" style="text-align:center;padding:24px;color:var(--gray-400)">Loading…</td></tr></tbody>
+          <tbody id="cfu-history-tbody"><tr><td colspan="9" style="text-align:center;padding:24px;color:var(--ink-500)">Loading…</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -561,7 +581,7 @@ function loadHistory() {
 			const rows = r.message || [];
 			const tbody = $(wrapper).find('#cfu-history-tbody');
 			if (!rows.length) {
-				tbody.html('<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--gray-400)">No imports yet</td></tr>');
+				tbody.html('<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--ink-500)">No imports yet</td></tr>');
 				return;
 			}
 			tbody.html(rows.map((row) => `

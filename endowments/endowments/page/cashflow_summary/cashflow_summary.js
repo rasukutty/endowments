@@ -2,8 +2,29 @@ frappe.pages['cashflow-summary'].on_page_load = function (wrapper) {
 
 if (!document.getElementById('cfs-inter-font')) {
 	$('<link id="cfs-inter-font" rel="stylesheet">')
-		.attr('href', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap')
+		.attr('href', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap')
 		.appendTo('head');
+}
+
+/* ── Small monochrome icon set (stroke="currentColor"), used instead of
+   emoji throughout this page for a flatter, more professional look -
+   matches the icon set on the Needs Review / Duplicate Review pages. ── */
+const ICONS = {
+	chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+	search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+	dollar: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+	bank: '<path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M8 14v3"/><path d="M12 14v3"/><path d="M16 14v3"/>',
+	folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/>',
+	grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+	calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+	info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+	pointer: '<path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1"/><path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10"/><path d="M8 10.5 5.1 9.1a2 2 0 0 0-2.6 3l3.9 5.2A8 8 0 0 0 13 21h1a8 8 0 0 0 8-8v-1a2 2 0 0 0-3.8-.9"/>',
+	refresh: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
+	x: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
+};
+function icon(name, size) {
+	size = size || 18;
+	return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
 }
 
 $('<style id="cfs-layout-override">').text(`
@@ -16,50 +37,41 @@ $('<style id="cfs-layout-override">').text(`
 
 $('<style id="cfs-styles">').text(`
   :root {
-    --primary: #4f46e5; --primary-dk: #4338ca; --primary-lt: #eef2ff; --primary-bd: #c7d2fe;
-    --blue: #3b82f6; --blue-md: #2563eb; --blue-dk: #1d4ed8; --blue-lt: #eff6ff; --blue-bd: #bfdbfe;
-    --teal: #0d9488; --teal-lt: #f0fdfa; --teal-bd: #99f6e4;
-    --green: #16a34a; --green-lt: #f0fdf4; --green-bd: #bbf7d0;
-    --amber: #d97706; --amber-lt: #fffbeb; --amber-bd: #fde68a;
-    --red: #dc2626; --red-lt: #fff1f2; --red-bd: #fecaca;
-    --violet: #7c3aed; --violet-lt: #f5f3ff; --violet-bd: #ddd6fe;
-    --pink: #db2777; --pink-lt: #fdf2f8; --pink-bd: #fbcfe8;
-    --gray-50: #f9fafb; --gray-100: #f3f4f6; --gray-200: #e5e7eb; --gray-300: #d1d5db;
-    --gray-400: #9ca3af; --gray-500: #6b7280; --gray-600: #4b5563; --gray-700: #374151; --gray-800: #1f2937; --gray-900: #111827;
-    --r-sm: 6px; --r: 10px; --r-lg: 14px;
-    --sh-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
-    --sh: 0 8px 20px rgba(17,24,39,.09), 0 2px 6px rgba(17,24,39,.05);
-    --gap: 22px;
+    /* Restrained, mostly-grayscale palette with a single ink accent for
+       interactive elements - matches the Needs Review / Duplicate Review
+       pages. Status colors (amber/green/red) are used only as small
+       text+tint accents, never as large fills or rainbow card borders. */
+    --ink: #0f172a; --ink-700: #334155; --ink-500: #64748b;
+    --accent-dk: #1e293b;
+    --line: #e2e8f0; --line-soft: #eef1f5;
+    --surface: #ffffff; --canvas: #f8fafc; --canvas-alt: #f1f5f9;
+    --amber: #b45309; --amber-tint: #fef3e2; --amber-line: #fde6bf;
+    --green: #15803d; --green-tint: #eefcf3; --green-line: #c8ecd6;
+    --red: #b91c1c; --red-tint: #fdeeee; --red-line: #f5caca;
+    --slate: #475569; --slate-tint: #f1f5f9; --slate-line: #e2e8f0;
+    --r-sm: 5px; --r: 8px; --r-lg: 10px;
+    --sh-sm: 0 1px 2px rgba(15,23,42,.05);
+    --sh: 0 4px 16px rgba(15,23,42,.08);
+    --gap: 18px;
   }
   body, body *, .frappe-app .page-head, .frappe-app .page-head * {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
     -webkit-font-smoothing: antialiased;
   }
-  .cfs-wrap { width: 100%; box-sizing: border-box; padding: 20px 32px 60px; background: var(--gray-50); min-height: calc(100vh - 60px); }
-  .cfs-page-header { padding-bottom: 18px; border-bottom: 1px solid var(--gray-200); margin-bottom: var(--gap); display: flex; align-items: center; gap: 14px; }
-  .cfs-page-header-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--primary-lt); border: 1px solid var(--primary-bd); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
-  .cfs-page-title { font-size: 22px; font-weight: 800; color: var(--gray-900); margin: 0 0 3px; letter-spacing: -.4px; }
-  .cfs-page-sub { font-size: 13px; color: var(--gray-500); margin: 0; }
+  .cfs-wrap { width: 100%; box-sizing: border-box; padding: 24px 32px 60px; background: var(--canvas); min-height: calc(100vh - 60px); color: var(--ink-700); }
+  .cfs-page-header { padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: var(--gap); display: flex; align-items: center; gap: 14px; }
+  .cfs-page-header-icon { width: 38px; height: 38px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--ink-700); flex-shrink: 0; }
+  .cfs-page-title { font-size: 19px; font-weight: 700; color: var(--ink); margin: 0 0 2px; letter-spacing: -.2px; }
+  .cfs-page-sub { font-size: 12.5px; color: var(--ink-500); margin: 0; }
 
-  .cfs-card { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--r-lg); box-shadow: var(--sh-sm); margin-bottom: var(--gap); overflow: hidden; border-top: 3px solid var(--gray-200); }
-  .cfs-card.filters { overflow: visible; border-top-color: var(--primary); }
-  .cfs-card.overall { border-top-color: var(--green); }
-  .cfs-card.bank { border-top-color: var(--blue-md); }
-  .cfs-card.asset { border-top-color: var(--amber); }
-  .cfs-card.mis { border-top-color: var(--violet); }
-  .cfs-card.monthly { border-top-color: var(--teal); }
-  .cfs-card-header { padding: 14px 20px; border-bottom: 1.5px solid var(--gray-100); background: var(--gray-50); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .cfs-card-header-icon { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
-  .cfs-card.filters .cfs-card-header-icon { background: var(--primary-lt); border: 1px solid var(--primary-bd); }
-  .cfs-card.overall .cfs-card-header-icon { background: var(--green-lt); border: 1px solid var(--green-bd); }
-  .cfs-card.bank .cfs-card-header-icon { background: var(--blue-lt); border: 1px solid var(--blue-bd); }
-  .cfs-card.asset .cfs-card-header-icon { background: var(--amber-lt); border: 1px solid var(--amber-bd); }
-  .cfs-card.mis .cfs-card-header-icon { background: var(--violet-lt); border: 1px solid var(--violet-bd); }
-  .cfs-card.monthly .cfs-card-header-icon { background: var(--teal-lt); border: 1px solid var(--teal-bd); }
+  .cfs-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--sh-sm); margin-bottom: var(--gap); overflow: hidden; }
+  .cfs-card.filters { overflow: visible; }
+  .cfs-card-header { padding: 12px 18px; border-bottom: 1px solid var(--line-soft); background: var(--canvas-alt); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cfs-card-header-icon { color: var(--ink-500); display: flex; align-items: center; flex-shrink: 0; }
   .cfs-card-header-text { flex: 1; min-width: 140px; }
-  .cfs-card-header h3 { font-size: 13.5px; font-weight: 700; color: var(--gray-900); margin: 0; }
-  .cfs-card-header .cfs-hint { font-size: 11.5px; color: var(--gray-500); font-weight: 500; margin-top: 1px; }
-  .cfs-card-body { padding: 20px; }
+  .cfs-card-header h3 { font-size: 12.5px; font-weight: 600; color: var(--ink); margin: 0; text-transform: uppercase; letter-spacing: .4px; }
+  .cfs-card-header .cfs-hint { font-size: 11.5px; color: var(--ink-500); font-weight: 500; margin-top: 2px; text-transform: none; letter-spacing: normal; }
+  .cfs-card-body { padding: 18px; }
 
   /* align-items: start (not end) - Frappe's own control widgets (Bank,
      From Date, etc) reserve invisible space below the input for a
@@ -69,57 +81,56 @@ $('<style id="cfs-styles">').text(`
      this was fixed from. */
   .cfs-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; align-items: start; }
   .cfs-filter-grid > div { padding-top: 0; }
-  .cfs-filter-actions { margin-top: 18px; padding-top: 16px; border-top: 1.5px dashed var(--gray-200); display: flex; gap: 10px; }
+  .cfs-filter-actions { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); display: flex; gap: 10px; }
 
   .cfs-yearselect { position: relative; display: flex; flex-direction: column; }
-  .cfs-yearselect label { font-size: 12px; color: var(--gray-700); margin-bottom: 4px; font-weight: 500; }
+  .cfs-yearselect label { font-size: 12px; color: var(--ink-700); margin-bottom: 4px; font-weight: 500; }
   .cfs-yearselect-btn {
-    height: 30px; padding: 0 10px; border: 1px solid var(--gray-300); border-radius: 6px; background: #fff;
-    text-align: left; font-size: 13px; color: var(--gray-700); cursor: pointer; white-space: nowrap;
+    height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface);
+    text-align: left; font-size: 13px; color: var(--ink-700); cursor: pointer; white-space: nowrap;
   }
-  .cfs-yearselect-btn:hover { border-color: var(--primary); }
+  .cfs-yearselect-btn:hover { border-color: var(--ink-500); }
   .cfs-yearselect-panel {
     display: none; position: absolute; top: 100%; left: 0; margin-top: 6px; z-index: 500;
-    background: #fff; border: 1px solid var(--gray-200); border-radius: var(--r-sm); box-shadow: var(--sh);
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--sh);
     width: 240px; max-height: 260px; overflow-y: auto; padding: 10px;
   }
-  .cfs-yearselect-actions { display: flex; gap: 6px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--gray-100); }
+  .cfs-yearselect-actions { display: flex; gap: 6px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
   .cfs-yearselect-action {
-    flex: 1; border: 1px solid var(--gray-300); background: var(--gray-50); border-radius: 4px;
-    font-size: 11.5px; padding: 5px 6px; cursor: pointer; color: var(--gray-700);
+    flex: 1; border: 1px solid var(--line); background: var(--canvas); border-radius: 4px;
+    font-size: 11.5px; padding: 5px 6px; cursor: pointer; color: var(--ink-700);
   }
-  .cfs-yearselect-action:hover { background: var(--gray-100); }
-  .cfs-yearselect-item { display: flex; align-items: center; gap: 8px; padding: 6px 4px; font-size: 13px; color: var(--gray-700); cursor: pointer; border-radius: 4px; }
-  .cfs-yearselect-item:hover { background: var(--gray-50); }
+  .cfs-yearselect-action:hover { background: var(--canvas-alt); }
+  .cfs-yearselect-item { display: flex; align-items: center; gap: 8px; padding: 6px 4px; font-size: 13px; color: var(--ink-700); cursor: pointer; border-radius: 4px; }
+  .cfs-yearselect-item:hover { background: var(--canvas); }
   .cfs-yearselect-item input { cursor: pointer; }
-  .cfs-btn { padding: 8px 18px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; cursor: pointer; border: none; background: var(--primary); color: #fff; height: 34px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(79,70,229,.3); }
-  .cfs-btn:hover { background: var(--primary-dk); }
-  .cfs-btn-outline { background: #fff; color: var(--gray-600); border: 1.5px solid var(--gray-300); box-shadow: none; }
-  .cfs-btn-outline:hover { background: var(--gray-100); }
+  .cfs-btn { padding: 7px 16px; border-radius: var(--r-sm); font-size: 12.5px; font-weight: 600; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--ink-700); height: 32px; display: inline-flex; align-items: center; gap: 6px; }
+  .cfs-btn:hover { background: var(--canvas-alt); border-color: var(--ink-500); }
+  .cfs-btn-outline { background: var(--surface); color: var(--ink-500); border: 1px solid var(--line); box-shadow: none; }
+  .cfs-btn-outline:hover { background: var(--canvas-alt); }
 
-  .cfs-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-  .cfs-stat { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--r); padding: 16px 18px; border-top: 3px solid var(--primary); box-shadow: var(--sh-sm); transition: box-shadow .15s, transform .15s; }
-  .cfs-stat:hover { box-shadow: var(--sh); transform: translateY(-1px); }
-  .cfs-stat.red { border-top-color: var(--red); } .cfs-stat.red .cfs-stat-val { color: var(--red); }
-  .cfs-stat.green { border-top-color: var(--green); } .cfs-stat.green .cfs-stat-val { color: var(--green); }
-  .cfs-stat.blue { border-top-color: var(--primary); } .cfs-stat.blue .cfs-stat-val { color: var(--primary); }
-  .cfs-stat.grey { border-top-color: var(--gray-400); } .cfs-stat.grey .cfs-stat-val { color: var(--gray-800); }
-  .cfs-stat-lbl { font-size: 10.5px; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 7px; }
-  .cfs-stat-val { font-size: 22px; font-weight: 800; color: var(--gray-900); letter-spacing: -.3px; }
+  .cfs-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .cfs-stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; border-left: 3px solid var(--line); box-shadow: var(--sh-sm); transition: box-shadow .12s; }
+  .cfs-stat:hover { box-shadow: var(--sh); }
+  .cfs-stat.red { border-left-color: var(--red); } .cfs-stat.red .cfs-stat-val { color: var(--red); }
+  .cfs-stat.green { border-left-color: var(--green); } .cfs-stat.green .cfs-stat-val { color: var(--green); }
+  .cfs-stat.blue { border-left-color: var(--ink); } .cfs-stat.blue .cfs-stat-val { color: var(--ink); }
+  .cfs-stat.grey { border-left-color: var(--slate); } .cfs-stat.grey .cfs-stat-val { color: var(--ink); }
+  .cfs-stat-lbl { font-size: 10.5px; font-weight: 600; color: var(--ink-500); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+  .cfs-stat-val { font-size: 22px; font-weight: 700; color: var(--ink); letter-spacing: -.3px; }
 
-  .cfs-tbl-scroll { overflow-x: auto; border: 1px solid var(--gray-200); border-radius: var(--r); }
+  .cfs-tbl-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
   table.cfs-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  table.cfs-tbl thead th { background: var(--gray-800); color: #fff; padding: 11px 14px; text-align: left; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .35px; white-space: nowrap; }
+  table.cfs-tbl thead th { background: var(--accent-dk); color: #fff; padding: 10px 14px; text-align: left; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
   table.cfs-tbl thead th:first-child { border-top-left-radius: var(--r-sm); }
-  table.cfs-tbl td { padding: 11px 14px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); white-space: nowrap; }
-  table.cfs-tbl tbody tr:nth-child(even) td { background: var(--gray-50); }
-  table.cfs-tbl tbody tr:hover td { background: var(--primary-lt) !important; }
-  table.cfs-tbl tr.cfs-parent-row td { background: var(--violet-lt) !important; font-weight: 600; }
+  table.cfs-tbl td { padding: 10px 14px; border-bottom: 1px solid var(--line-soft); color: var(--ink-700); white-space: nowrap; }
+  table.cfs-tbl tbody tr:hover td { background: var(--canvas-alt) !important; }
+  table.cfs-tbl tr.cfs-parent-row td { background: var(--canvas-alt) !important; font-weight: 600; color: var(--ink); }
   table.cfs-tbl tr.cfs-drill-row { cursor: pointer; }
   table.cfs-tbl td.cfs-drill-cell { cursor: pointer; }
-  table.cfs-tbl td.cfs-drill-cell:hover { text-decoration: underline; color: var(--primary-dk); }
+  table.cfs-tbl td.cfs-drill-cell:hover { text-decoration: underline; color: var(--ink); }
 
-  .cfs-drill-hint { font-size: 11.5px; color: var(--gray-600); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; background: var(--primary-lt); border: 1px solid var(--primary-bd); border-radius: var(--r-sm); padding: 8px 12px; }
+  .cfs-drill-hint { font-size: 11.5px; color: var(--ink-500); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; background: var(--canvas-alt); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 12px; }
 
   /* Drill-down dialog table: cap the Particulars column so one long bank
      narration can't stretch the whole table (and the modal) past its box. */
@@ -129,32 +140,32 @@ $('<style id="cfs-styles">').text(`
   .modal-content { background: #fff !important; }
 
   .cfs-drill-totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
-  .cfs-drill-totals > div { background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: var(--r-sm); padding: 10px 14px; }
-  .cfs-drill-totals-lbl { display: block; font-size: 10.5px; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 4px; }
-  .cfs-drill-totals-val { display: block; font-size: 16px; font-weight: 800; color: var(--gray-900); }
+  .cfs-drill-totals > div { background: var(--canvas); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 14px; }
+  .cfs-drill-totals-lbl { display: block; font-size: 10.5px; font-weight: 600; color: var(--ink-500); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 4px; }
+  .cfs-drill-totals-val { display: block; font-size: 16px; font-weight: 700; color: var(--ink); }
   .cfs-drill-totals-val.red { color: var(--red); }
   .cfs-drill-totals-val.green { color: var(--green); }
-  .cfs-drill-totals-val.blue { color: var(--blue-md); }
+  .cfs-drill-totals-val.blue { color: var(--ink); }
 
   /* DataTables overrides */
   .cfs-card .dataTables_wrapper { font-family: inherit; }
-  .cfs-card .dataTables_length, .cfs-card .dataTables_filter { padding: 8px 2px; font-size: 12.5px; color: var(--gray-600); }
+  .cfs-card .dataTables_length, .cfs-card .dataTables_filter { padding: 8px 2px; font-size: 12px; color: var(--ink-500); }
   .cfs-card .dataTables_filter input, .cfs-card .dataTables_length select {
-    border: 1.5px solid var(--gray-200); border-radius: var(--r-sm); padding: 5px 10px; font-size: 12.5px; outline: none; background: var(--gray-50);
+    border: 1px solid var(--line); border-radius: var(--r-sm); padding: 5px 10px; font-size: 12px; outline: none; background: var(--canvas);
   }
-  .cfs-card .dataTables_filter input:focus { border-color: var(--blue); background: #fff; }
-  .cfs-card .dataTables_info, .cfs-card .dataTables_paginate { padding: 10px 2px; font-size: 12px; color: var(--gray-500); }
-  .cfs-card table.dataTable { border: 1px solid var(--gray-200); border-radius: var(--r); overflow: hidden; }
+  .cfs-card .dataTables_filter input:focus { border-color: var(--ink-500); background: var(--surface); }
+  .cfs-card .dataTables_info, .cfs-card .dataTables_paginate { padding: 10px 2px; font-size: 11.5px; color: var(--ink-500); }
+  .cfs-card table.dataTable { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
   .cfs-card .paginate_button {
-    display: inline-flex !important; align-items: center; justify-content: center; min-width: 28px; height: 28px;
-    border-radius: var(--r-sm); border: 1.5px solid var(--gray-200) !important; background: #fff !important;
-    font-size: 12px; color: var(--gray-600) !important; margin: 0 2px; padding: 0 8px !important; cursor: pointer; box-shadow: none !important;
+    display: inline-flex !important; align-items: center; justify-content: center; min-width: 26px; height: 26px;
+    border-radius: var(--r-sm); border: 1px solid var(--line) !important; background: var(--surface) !important;
+    font-size: 11.5px; color: var(--ink-700) !important; margin: 0 2px; padding: 0 7px !important; cursor: pointer; box-shadow: none !important;
   }
-  .cfs-card .paginate_button:hover { background: var(--gray-100) !important; color: var(--gray-800) !important; }
+  .cfs-card .paginate_button:hover { background: var(--canvas-alt) !important; color: var(--ink) !important; }
   .cfs-card .paginate_button.current, .cfs-card .paginate_button.current:hover {
-    background: var(--primary) !important; color: #fff !important; border-color: var(--primary) !important;
+    background: var(--ink) !important; color: #fff !important; border-color: var(--ink) !important;
   }
-  .cfs-card .paginate_button.disabled, .cfs-card .paginate_button.disabled:hover { opacity: .35; cursor: not-allowed; background: #fff !important; color: var(--gray-600) !important; }
+  .cfs-card .paginate_button.disabled, .cfs-card .paginate_button.disabled:hover { opacity: .35; cursor: not-allowed; background: var(--surface) !important; color: var(--ink-500) !important; }
 
   @media (max-width: 1100px) { .cfs-filter-grid { grid-template-columns: repeat(3, 1fr); } .cfs-stat-row { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 600px) { .cfs-wrap { padding: 14px 16px 40px; } .cfs-filter-grid { grid-template-columns: 1fr; } .cfs-stat-row { grid-template-columns: 1fr; } }
@@ -192,7 +203,7 @@ const DATE_FIELDS = [
 page.main.html(`
 <div class="cfs-wrap">
   <div class="cfs-page-header">
-    <div class="cfs-page-header-icon">📊</div>
+    <div class="cfs-page-header-icon">${icon('chart', 19)}</div>
     <div>
       <h1 class="cfs-page-title">Cashflow Summary</h1>
       <p class="cfs-page-sub">Calculated live from Cashflow records - confirmed duplicates are always excluded.</p>
@@ -201,21 +212,21 @@ page.main.html(`
 
   <div class="cfs-card filters">
     <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">🔍</div>
+      <div class="cfs-card-header-icon">${icon('search', 15)}</div>
       <div class="cfs-card-header-text"><h3>Filters</h3></div>
     </div>
     <div class="cfs-card-body">
       <div class="cfs-filter-grid" id="cf-summary-filters"></div>
       <div class="cfs-filter-actions">
-        <button class="cfs-btn" id="cf-apply-filters">⟳ ${__('Apply Filters')}</button>
-        <button class="cfs-btn cfs-btn-outline" id="cf-clear-filters">✕ ${__('Clear Filters')}</button>
+        <button class="cfs-btn" id="cf-apply-filters">${icon('refresh', 14)} ${__('Apply Filters')}</button>
+        <button class="cfs-btn cfs-btn-outline" id="cf-clear-filters">${icon('x', 14)} ${__('Clear Filters')}</button>
       </div>
     </div>
   </div>
 
   <div class="cfs-card overall">
     <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">💵</div>
+      <div class="cfs-card-header-icon">${icon('dollar', 15)}</div>
       <div class="cfs-card-header-text"><h3>Overall Summary</h3></div>
     </div>
     <div class="cfs-card-body"><div class="cfs-stat-row" id="cf-overall"></div></div>
@@ -223,7 +234,7 @@ page.main.html(`
 
   <div class="cfs-card bank">
     <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">🏦</div>
+      <div class="cfs-card-header-icon">${icon('bank', 15)}</div>
       <div class="cfs-card-header-text"><h3>Bank Summary</h3><div class="cfs-hint">How much cashflow moved through each bank</div></div>
     </div>
     <div class="cfs-card-body" id="cf-bank-summary"></div>
@@ -231,7 +242,7 @@ page.main.html(`
 
   <div class="cfs-card asset">
     <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">📁</div>
+      <div class="cfs-card-header-icon">${icon('folder', 15)}</div>
       <div class="cfs-card-header-text"><h3>Asset Summary</h3><div class="cfs-hint">Asset Nature → Category</div></div>
     </div>
     <div class="cfs-card-body" id="cf-asset-summary"></div>
@@ -239,7 +250,7 @@ page.main.html(`
 
   <div class="cfs-card mis">
     <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">🗂️</div>
+      <div class="cfs-card-header-icon">${icon('grid', 15)}</div>
       <div class="cfs-card-header-text"><h3>MIS Summary</h3><div class="cfs-hint">New MIS → Type</div></div>
     </div>
     <div class="cfs-card-body" id="cf-mis-summary"></div>
@@ -247,7 +258,7 @@ page.main.html(`
 
   <div class="cfs-card monthly">
     <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">📅</div>
+      <div class="cfs-card-header-icon">${icon('calendar', 15)}</div>
       <div class="cfs-card-header-text"><h3>Monthly Summary</h3><div class="cfs-hint">New MIS → Type, matching the original APT Summary pivot</div></div>
     </div>
     <div class="cfs-card-body" id="cf-monthly-summary"></div>
@@ -413,7 +424,7 @@ async function applyDataTable(id, opts) {
 		// in case the site theme's own CSS out-specifies our stylesheet.
 		drawCallback: function () {
 			$(this).closest('.dataTables_wrapper').find('.paginate_button.current').css({
-				background: '#4f46e5', color: '#fff', 'border-color': '#4f46e5',
+				background: '#0f172a', color: '#fff', 'border-color': '#0f172a',
 			});
 		},
 	}, opts));
@@ -505,7 +516,7 @@ function showDrillDownDialog(rows, listFilters) {
 
 	const tableId = 'cfs-drill-dialog-tbl';
 	const note = rows.length >= 500
-		? `<div class="cfs-drill-hint">ℹ️ ${__('Showing the most recent 500 matching rows - totals below are for these 500 rows only. Use "Open Full List View" for the complete set.')}</div>` : '';
+		? `<div class="cfs-drill-hint">${icon('info', 14)} ${__('Showing the most recent 500 matching rows - totals below are for these 500 rows only. Use "Open Full List View" for the complete set.')}</div>` : '';
 	// Fixed layout + a capped Particulars column keep the table from
 	// stretching past the dialog's width (raw bank narrations can be 150+
 	// characters long) - the horizontal scrollbar on the wrapper below
@@ -542,7 +553,7 @@ function renderSummary(data) {
 function nonZero1(r) { return (r.total || 0) !== 0; }
 
 function drillHint() {
-	return `<div class="cfs-drill-hint">👆 ${__('Click a row to see the underlying Cashflow transactions here - it will not leave this page')}</div>`;
+	return `<div class="cfs-drill-hint">${icon('pointer', 14)} ${__('Click a row to see the underlying Cashflow transactions here - it will not leave this page')}</div>`;
 }
 
 function renderBankSummary(rows) {
