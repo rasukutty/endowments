@@ -1,0 +1,170 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-09-21 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "import_reference",
+  "bank",
+  "account",
+  "column_break_1",
+  "transaction_date",
+  "value_date",
+  "section_break_1",
+  "particulars",
+  "reference_no",
+  "column_break_2",
+  "debit_amount",
+  "credit_amount",
+  "balance",
+  "section_break_2",
+  "duplicate_status",
+  "review_status",
+  "column_break_3",
+  "cashflow",
+  "raw_transaction_data"
+ ],
+ "fields": [
+  {
+   "fieldname": "import_reference",
+   "fieldtype": "Link",
+   "label": "Import Reference",
+   "options": "Cashflow Import",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "bank",
+   "fieldtype": "Link",
+   "label": "Bank",
+   "options": "Cashflow Bank",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "account",
+   "fieldtype": "Data",
+   "label": "Account"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "transaction_date",
+   "fieldtype": "Date",
+   "label": "Transaction Date",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "value_date",
+   "fieldtype": "Date",
+   "label": "Value Date"
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "particulars",
+   "fieldtype": "Small Text",
+   "label": "Particulars / Narration",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reference_no",
+   "fieldtype": "Data",
+   "label": "Reference No. / Transaction ID"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "debit_amount",
+   "fieldtype": "Currency",
+   "label": "Debit Amount"
+  },
+  {
+   "fieldname": "credit_amount",
+   "fieldtype": "Currency",
+   "label": "Credit Amount"
+  },
+  {
+   "fieldname": "balance",
+   "fieldtype": "Currency",
+   "label": "Balance"
+  },
+  {
+   "fieldname": "section_break_2",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "duplicate_status",
+   "fieldtype": "Select",
+   "label": "Duplicate Status",
+   "options": "Not Checked\nNot a Duplicate\nPotential Duplicate\nConfirmed Duplicate",
+   "default": "Not Checked",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "review_status",
+   "fieldtype": "Select",
+   "label": "Review Status",
+   "options": "Not Required\nPending\nApproved\nRejected\nNot an Issue",
+   "default": "Pending",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cashflow",
+   "fieldtype": "Link",
+   "label": "Cashflow",
+   "options": "Cashflow",
+   "read_only": 1,
+   "description": "Set once this raw transaction has been classified into a Cashflow record"
+  },
+  {
+   "fieldname": "raw_transaction_data",
+   "fieldtype": "Code",
+   "label": "Raw Transaction Data",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-09-21 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "Cashflow Bank Statement Transaction",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1, "delete": 1, "email": 1, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1
+  },
+  {
+   "create": 1, "delete": 0, "email": 1, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "Cashflow Manager", "share": 1, "write": 1
+  },
+  {
+   "create": 0, "delete": 0, "email": 0, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "Cashflow Reviewer", "share": 0, "write": 1
+  },
+  {
+   "create": 0, "delete": 0, "email": 0, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "Cashflow Viewer", "share": 0, "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -237,4 +237,6 @@ fixtures = [
     "Asset Head Sub Head",
     "Current Fund Status",
     "Fund Document Category",
+    {"doctype": "Role", "filters": [["name", "in", ["Cashflow Manager", "Cashflow Reviewer", "Cashflow Viewer"]]]},
+    {"doctype": "Number Card", "filters": [["module", "=", "endowments"], ["document_type", "=", "Cashflow"]]},
 ]

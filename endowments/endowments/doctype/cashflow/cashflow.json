@@ -1,0 +1,332 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "format:CF-{#####}",
+ "creation": "2026-09-21 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "bank",
+  "period",
+  "date",
+  "column_break_1",
+  "particulars",
+  "section_break_amounts",
+  "debit_amt",
+  "credit_amt",
+  "total",
+  "column_break_amounts",
+  "amount",
+  "amount_with_sign",
+  "section_break_classification",
+  "asset_nature",
+  "category",
+  "isin",
+  "column_break_classification",
+  "new_mis",
+  "type",
+  "sub_cat",
+  "transaction_category",
+  "section_break_audit",
+  "source",
+  "import_reference",
+  "bank_statement_transaction",
+  "reference_no",
+  "row_hash",
+  "column_break_audit",
+  "classification_status",
+  "duplicate_status",
+  "duplicate_group",
+  "section_break_review",
+  "review_status",
+  "review_reason",
+  "column_break_review",
+  "reviewed_by",
+  "reviewed_on",
+  "section_break_approval",
+  "approved_by",
+  "approved_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "bank",
+   "fieldtype": "Link",
+   "label": "Bank",
+   "options": "Cashflow Bank",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "period",
+   "fieldtype": "Date",
+   "label": "Period",
+   "description": "Calendar-month bucket, auto-set from Date",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "particulars",
+   "fieldtype": "Small Text",
+   "label": "Particulars"
+  },
+  {
+   "fieldname": "section_break_amounts",
+   "fieldtype": "Section Break",
+   "label": "Amounts"
+  },
+  {
+   "fieldname": "debit_amt",
+   "fieldtype": "Currency",
+   "label": "Debit Amt",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "credit_amt",
+   "fieldtype": "Currency",
+   "label": "Credit Amt",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "label": "Total",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_amounts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount_with_sign",
+   "fieldtype": "Currency",
+   "label": "Amount with Sign",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_classification",
+   "fieldtype": "Section Break",
+   "label": "Classification"
+  },
+  {
+   "fieldname": "asset_nature",
+   "fieldtype": "Data",
+   "label": "Asset Nature",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Data",
+   "label": "Category",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "isin",
+   "fieldtype": "Data",
+   "label": "ISIN",
+   "description": "Security/fund identifier as supplied in the source data - not always a formal ISIN code"
+  },
+  {
+   "fieldname": "column_break_classification",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "new_mis",
+   "fieldtype": "Data",
+   "label": "New MIS",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "type",
+   "fieldtype": "Data",
+   "label": "Type",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sub_cat",
+   "fieldtype": "Data",
+   "label": "Sub-Cat"
+  },
+  {
+   "fieldname": "transaction_category",
+   "fieldtype": "Data",
+   "label": "Transaction Category",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "section_break_audit",
+   "fieldtype": "Section Break",
+   "label": "Source & Audit"
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Source",
+   "options": "Bank Statement Import\nDirect APT Cashflow Import\nManual Entry",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "import_reference",
+   "fieldtype": "Link",
+   "label": "Import Reference",
+   "options": "Cashflow Import",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bank_statement_transaction",
+   "fieldtype": "Link",
+   "label": "Bank Statement Transaction",
+   "options": "Cashflow Bank Statement Transaction",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_no",
+   "fieldtype": "Data",
+   "label": "Reference No.",
+   "read_only": 1,
+   "description": "Auto-extracted UTR / TRN REF NO from Particulars where available"
+  },
+  {
+   "fieldname": "row_hash",
+   "fieldtype": "Data",
+   "label": "Row Hash",
+   "hidden": 1,
+   "read_only": 1,
+   "description": "Internal: hash of Bank+Date+Particulars+Debit+Credit, used for Level 2 exact-match duplicate detection"
+  },
+  {
+   "fieldname": "column_break_audit",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "classification_status",
+   "fieldtype": "Select",
+   "label": "Classification Status",
+   "options": "Classified\nUnclassified",
+   "default": "Classified",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "duplicate_status",
+   "fieldtype": "Select",
+   "label": "Duplicate Status",
+   "options": "Not Checked\nNot a Duplicate\nPotential Duplicate\nConfirmed Duplicate",
+   "default": "Not Checked",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "duplicate_group",
+   "fieldtype": "Link",
+   "label": "Duplicate Group",
+   "options": "Cashflow Duplicate Group",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_review",
+   "fieldtype": "Section Break",
+   "label": "Review"
+  },
+  {
+   "fieldname": "review_status",
+   "fieldtype": "Select",
+   "label": "Review Status",
+   "options": "Not Required\nPending\nApproved\nRejected\nNot an Issue",
+   "default": "Not Required",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "review_reason",
+   "fieldtype": "Small Text",
+   "label": "Review Reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_review",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_on",
+   "fieldtype": "Datetime",
+   "label": "Reviewed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_approval",
+   "fieldtype": "Section Break",
+   "label": "Approval"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved On",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-09-21 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "Cashflow",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1, "delete": 1, "email": 1, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1
+  },
+  {
+   "create": 1, "delete": 1, "email": 1, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "Cashflow Manager", "share": 1, "write": 1
+  },
+  {
+   "create": 0, "delete": 0, "email": 0, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "Cashflow Reviewer", "share": 0, "write": 1
+  },
+  {
+   "create": 0, "delete": 0, "email": 0, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "Cashflow Viewer", "share": 0, "write": 0
+  }
+ ],
+ "sort_field": "date",
+ "sort_order": "DESC",
+ "states": []
+}
