@@ -386,7 +386,11 @@ def _classify_batch(rows, check_duplicates=True, flag_needs_review=True):
 		summary["total_credit"] += credit_amt
 
 		if check_duplicates:
-			reference_no = core.extract_reference_no(row.get("particulars"))
+			# A Bank Statement row may already carry a real bank reference
+			# number (parsed straight from the file); a Direct Excel row never
+			# does, so this falls back to pulling one out of the Particulars
+			# text (see core.extract_reference_no) exactly as before.
+			reference_no = row.get("reference_no") or core.extract_reference_no(row.get("particulars"))
 			row_hash = core.compute_row_hash(
 				row.get("bank"), row.get("date"), row.get("particulars"), debit_amt, credit_amt)
 
@@ -583,6 +587,326 @@ def _get_or_create_bank(bank_code):
 			"bank_name": bank_code,
 			"active": 1,
 		}).insert(ignore_permissions=True)
+
+
+# ---------------------------------------------------------------------------
+# Bank Statement raw import. Unlike the Direct APT Cashflow Excel path above
+# (a file that already has Bank/Asset Nature/Category/... filled in), a raw
+# bank statement only has the bank's own export columns (Value Date,
+# Narration, Debit/Credit or a single signed Amount, ...) - there is no Bank
+# column (the user picks the Bank on the Upload page) and no classification
+# columns (filled in here by matching Cashflow Classification Rule against
+# the Particulars text - the rules engine that doctype was built for but had
+# no code consuming it until now).
+# ---------------------------------------------------------------------------
+
+# Maps a lower-cased raw-statement column header to one of our internal
+# staging keys. Different banks name these differently, so this list is
+# intentionally broader/fuzzier than HEADER_MAP above - add more aliases here
+# as new bank export formats are seen.
+RAW_HEADER_MAP = {
+	"value date": "date",
+	"transaction date": "date",
+	"date": "date",
+	"transaction description": "particulars",
+	"narration": "particulars",
+	"particulars": "particulars",
+	"description": "particulars",
+	"narrative": "narrative",
+	"transaction amount": "amount_with_sign",
+	"amount": "amount_with_sign",
+	"debit": "debit_amt",
+	"debit amount": "debit_amt",
+	"debit amt": "debit_amt",
+	"withdrawal amt": "debit_amt",
+	"credit": "credit_amt",
+	"credit amount": "credit_amt",
+	"credit amt": "credit_amt",
+	"deposit amt": "credit_amt",
+	"customer reference number": "reference_no",
+	"reference no": "reference_no",
+	"reference number": "reference_no",
+	"cheque no": "reference_no",
+	"bank reference number": "bank_reference_no",
+}
+
+
+def _parse_raw_amount(value):
+	"""Raw bank exports often format amounts as text with a leading "'"
+	(Excel's "force text" marker), thousand separators and a leading '-' for
+	debits, e.g. "'-12,400,000.00" or "31,53,00,000.00" - this strips all of
+	that down to a plain float."""
+	if value is None or value == "":
+		return 0.0
+	text = str(value).strip().lstrip("'").replace(",", "")
+	try:
+		return float(text)
+	except ValueError:
+		return 0.0
+
+
+def _rows_from_raw_header_and_iter(header, rows_iter):
+	"""Raw-statement counterpart of _rows_from_header_and_iter() above. Only
+	a Date column is structurally required - there's no Bank column in a raw
+	statement (the bank is fixed for the whole file, chosen on the Upload
+	page) - plus an amount column, either a single signed Amount or separate
+	Debit/Credit, under any of the header spellings in RAW_HEADER_MAP."""
+	col_index = {}
+	for i, cell in enumerate(header):
+		if not cell:
+			continue
+		key = str(cell).strip().lower()
+		if key in RAW_HEADER_MAP:
+			# First match wins per internal key, so e.g. a later, less
+			# specific "Description" column can't override an earlier
+			# "Transaction Description" match for the same key.
+			col_index.setdefault(RAW_HEADER_MAP[key], i)
+
+	if "date" not in col_index:
+		frappe.throw(_("The uploaded file is missing a transaction date column"))
+	if not ({"amount_with_sign", "debit_amt", "credit_amt"} & col_index.keys()):
+		frappe.throw(_("The uploaded file is missing a transaction amount column"))
+
+	rows = []
+	for raw in rows_iter:
+		if raw is None or all(v is None or v == "" for v in raw):
+			continue  # skip fully blank rows
+		row = {}
+		for field, idx in col_index.items():
+			row[field] = raw[idx] if idx < len(raw) else None
+		# Narrative (if present as its own column) is appended to Particulars
+		# rather than kept separate - Cashflow has no dedicated field for it.
+		narrative = row.pop("narrative", None)
+		if narrative:
+			row["particulars"] = f"{row.get('particulars') or ''} {narrative}".strip()
+		rows.append(row)
+	return rows
+
+
+def _read_raw_statement_rows(file_url):
+	"""Opens an uploaded raw bank statement (.csv/.xlsx) and returns rows
+	keyed by our internal staging fields (date, particulars, reference_no,
+	and either amount_with_sign or debit_amt/credit_amt - NOT yet normalised
+	to signed-split debit/credit, which preview_bank_statement_import() does
+	after classification)."""
+	file_doc = frappe.get_doc("File", {"file_url": file_url})
+	path = file_doc.get_full_path()
+
+	if (file_doc.file_name or "").lower().endswith(".csv"):
+		import csv
+
+		with open(path, newline="", encoding="utf-8-sig") as f:
+			reader = csv.reader(f)
+			try:
+				header = next(reader)
+			except StopIteration:
+				frappe.throw(_("The uploaded file is empty"))
+			return _rows_from_raw_header_and_iter(header, reader)
+
+	import openpyxl
+
+	wb = openpyxl.load_workbook(path, data_only=True, read_only=True)
+	ws = wb.worksheets[0]
+	rows_iter = ws.iter_rows(values_only=True)
+	header = next(rows_iter)
+	return _rows_from_raw_header_and_iter(header, rows_iter)
+
+
+def _apply_classification_rules(rows, bank):
+	"""Fills in the classification columns (Asset Nature, Category, ISIN, New
+	MIS, Type, Sub-Cat, Transaction Category) on raw bank-statement rows by
+	matching each active Cashflow Classification Rule's matching_text as a
+	case-insensitive substring against the row's Particulars. Bank-specific
+	rules are tried before bank-agnostic ones (rules with no Bank set), each
+	group ordered by priority; first match wins. A row that matches nothing
+	is left unclassified - classify_needs_review() then flags it for the
+	user, which is the intended fallback rather than a hard failure."""
+	rules = frappe.get_all(
+		"Cashflow Classification Rule",
+		filters={"active": 1},
+		fields=["bank", "matching_text", "priority", "asset_nature", "category",
+				"isin", "new_mis", "type", "sub_cat", "transaction_category"],
+		order_by="priority asc",
+	)
+	bank_rules = [r for r in rules if r.bank == bank]
+	general_rules = [r for r in rules if not r.bank]
+	ordered_rules = bank_rules + general_rules
+
+	for row in rows:
+		particulars = core.normalize_text(row.get("particulars"))
+		if not particulars:
+			continue
+		for rule in ordered_rules:
+			if rule.matching_text and rule.matching_text.strip().upper() in particulars:
+				row["asset_nature"] = rule.asset_nature
+				row["category"] = rule.category
+				row["isin"] = rule.isin
+				row["new_mis"] = rule.new_mis
+				row["type"] = rule.type
+				row["sub_cat"] = rule.sub_cat
+				row["transaction_category"] = rule.transaction_category
+				break
+
+
+@frappe.whitelist()
+def preview_bank_statement_import(file_url, bank, statement_from=None, statement_to=None,
+								   check_duplicates=1, flag_needs_review=1):
+	"""Bank Statement counterpart of preview_direct_excel_import() above -
+	parses a raw bank export, splits its amount column(s) into debit_amt/
+	credit_amt, applies Classification Rules (there is no classification
+	already present in a raw statement), then runs the same in-memory
+	preview pass used by the Direct Excel path."""
+	if not frappe.has_permission("Cashflow Import", "create"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if not bank:
+		frappe.throw(_("Bank is required for a Bank Statement import"))
+
+	check_duplicates = int(check_duplicates or 0)
+	flag_needs_review = int(flag_needs_review or 0)
+
+	raw_rows = _read_raw_statement_rows(file_url)
+
+	rows = []
+	for raw in raw_rows:
+		if "debit_amt" in raw or "credit_amt" in raw:
+			debit_amt = _parse_raw_amount(raw.get("debit_amt"))
+			credit_amt = _parse_raw_amount(raw.get("credit_amt"))
+		else:
+			# A single signed Amount column: negative = debit, positive = credit.
+			signed = _parse_raw_amount(raw.get("amount_with_sign"))
+			debit_amt = -signed if signed < 0 else 0.0
+			credit_amt = signed if signed > 0 else 0.0
+		rows.append({
+			"bank": bank,
+			"date": raw.get("date"),
+			"particulars": raw.get("particulars"),
+			"reference_no": raw.get("reference_no") or raw.get("bank_reference_no"),
+			"debit_amt": debit_amt,
+			"credit_amt": credit_amt,
+		})
+
+	_apply_classification_rules(rows, bank)
+	summary, samples = _classify_batch(rows, bool(check_duplicates), bool(flag_needs_review))
+
+	# A Cashflow Import record is created even at preview time (status=Draft),
+	# same as the Direct Excel path, so the chosen options/parsed data have
+	# somewhere to live until the user decides whether to proceed.
+	import_doc = frappe.get_doc({
+		"doctype": "Cashflow Import",
+		"upload_type": "Bank Statement",
+		"bank": bank,
+		"statement_from_date": statement_from or None,
+		"statement_to_date": statement_to or None,
+		"file": file_url,
+		"status": "Draft",
+		"check_duplicates": check_duplicates,
+		"flag_needs_review": flag_needs_review,
+		"total_transactions": summary["total_rows"],
+		"valid_count": summary["valid_rows"],
+		"duplicate_count": summary["duplicate_rows"],
+		"needs_review_count": summary["needs_review_rows"],
+		"invalid_count": summary["invalid_rows"],
+		"total_debit": f"{summary['total_debit']:.2f}",
+		"total_credit": f"{summary['total_credit']:.2f}",
+	}).insert(ignore_permissions=True)
+
+	parsed_file = frappe.get_doc({
+		"doctype": "File",
+		"file_name": f"{import_doc.name}-parsed.json",
+		"content": json.dumps(rows, default=str),
+		"attached_to_doctype": "Cashflow Import",
+		"attached_to_name": import_doc.name,
+		"is_private": 1,
+	}).insert(ignore_permissions=True)
+	import_doc.db_set("parsed_data_file", parsed_file.file_url)
+
+	return {"import_name": import_doc.name, "summary": summary, "samples": samples}
+
+
+@frappe.whitelist()
+def start_bank_statement_import(import_name):
+	"""Step 2 for a Bank Statement import - identical hand-off pattern to
+	start_direct_excel_import() above, just pointed at the Bank Statement
+	commit function below (rows are already fully normalised by the time
+	they're cached, so the two commit functions differ only in which Source
+	value they stamp and that the Bank is fixed from the import record
+	rather than read per-row)."""
+	if not frappe.has_permission("Cashflow Import", "write"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+	frappe.db.set_value("Cashflow Import", import_name, "status", "Processing")
+	frappe.enqueue(
+		"endowments.endowments.cashflow_utils.api._commit_bank_statement_import",
+		queue="long",
+		timeout=3600,
+		import_name=import_name,
+	)
+	return {"queued": True}
+
+
+def _commit_bank_statement_import(import_name):
+	"""Background commit for a Bank Statement import - same shape as
+	_commit_direct_excel_import() above but source="Bank Statement Import"
+	and bank/reference_no come from the parsed row / import record instead
+	of a Bank column in the file."""
+	import_doc = frappe.get_doc("Cashflow Import", import_name)
+	file_doc = frappe.get_doc("File", {"file_url": import_doc.parsed_data_file})
+	rows = json.loads(file_doc.get_content())
+
+	skip_duplicate_check = not import_doc.check_duplicates
+	skip_needs_review_check = not import_doc.flag_needs_review
+
+	_get_or_create_bank(import_doc.bank)
+
+	created = 0
+	for row in rows:
+		if not row.get("date"):
+			continue
+		try:
+			doc = frappe.get_doc({
+				"doctype": "Cashflow",
+				"bank": import_doc.bank,
+				"date": row.get("date"),
+				"particulars": row.get("particulars"),
+				"reference_no": row.get("reference_no"),
+				"debit_amt": row.get("debit_amt") or 0,
+				"credit_amt": row.get("credit_amt") or 0,
+				"asset_nature": row.get("asset_nature"),
+				"category": row.get("category"),
+				"isin": row.get("isin"),
+				"new_mis": row.get("new_mis"),
+				"type": row.get("type"),
+				"sub_cat": row.get("sub_cat"),
+				"transaction_category": row.get("transaction_category"),
+				"source": "Bank Statement Import",
+				"import_reference": import_name,
+			})
+			doc.flags.skip_duplicate_check = skip_duplicate_check
+			doc.flags.skip_needs_review_check = skip_needs_review_check
+			doc.insert(ignore_permissions=True)
+			created += 1
+		except Exception:
+			frappe.log_error(title=f"Cashflow import row failed ({import_name})")
+		if created % 200 == 0:
+			frappe.db.commit()
+
+	counts = frappe.db.get_all(
+		"Cashflow", filters={"import_reference": import_name},
+		fields=["duplicate_status", "review_status", "debit_amt", "credit_amt"],
+	)
+	needs_review = sum(1 for c in counts if c.review_status == "Pending")
+	duplicates = sum(1 for c in counts if c.duplicate_status == "Confirmed Duplicate")
+	potential = sum(1 for c in counts if c.duplicate_status == "Potential Duplicate")
+
+	import_doc.db_set({
+		"status": "Review Required" if (needs_review or duplicates or potential) else "Completed",
+		"total_transactions": len(counts),
+		"valid_count": len(counts) - needs_review - duplicates - potential,
+		"duplicate_count": duplicates,
+		"potential_duplicate_count": potential,
+		"needs_review_count": needs_review,
+	})
+	frappe.db.commit()
 
 
 @frappe.whitelist()

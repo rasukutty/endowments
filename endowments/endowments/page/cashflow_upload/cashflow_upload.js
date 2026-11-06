@@ -325,6 +325,8 @@ page.main.html(`
 
 let uploadType = 'direct';
 let currentImportName = null;
+let currentImportType = 'direct';
+let bankField, fromField, toField;
 
 $(wrapper).find('#cfu-toggle-direct').on('click', function () {
 	uploadType = 'direct';
@@ -340,9 +342,9 @@ $(wrapper).find('#cfu-toggle-bank').on('click', function () {
 });
 
 if (!$(wrapper).find('#cf-bank-field').children().length) {
-	frappe.ui.form.make_control({ df: { fieldtype: 'Link', options: 'Cashflow Bank', label: 'Bank' }, parent: $(wrapper).find('#cf-bank-field'), render_input: true });
-	frappe.ui.form.make_control({ df: { fieldtype: 'Date', label: 'Statement From' }, parent: $(wrapper).find('#cf-from-field'), render_input: true });
-	frappe.ui.form.make_control({ df: { fieldtype: 'Date', label: 'Statement To' }, parent: $(wrapper).find('#cf-to-field'), render_input: true });
+	bankField = frappe.ui.form.make_control({ df: { fieldtype: 'Link', options: 'Cashflow Bank', label: 'Bank', reqd: 1 }, parent: $(wrapper).find('#cf-bank-field'), render_input: true });
+	fromField = frappe.ui.form.make_control({ df: { fieldtype: 'Date', label: 'Statement From' }, parent: $(wrapper).find('#cf-from-field'), render_input: true });
+	toField = frappe.ui.form.make_control({ df: { fieldtype: 'Date', label: 'Statement To' }, parent: $(wrapper).find('#cf-to-field'), render_input: true });
 }
 
 /* ── Validation options: "Just Upload As-Is" is mutually exclusive with the
@@ -386,11 +388,11 @@ dz.addEventListener('drop', (e) => {
 });
 
 async function handleFile(file) {
-	$(wrapper).find('#cfu-file-picked').text(`Selected: ${file.name} (${(file.size / 1024).toFixed(0)} KB)`);
-	if (uploadType !== 'direct') {
-		frappe.msgprint(__('Bank Statement staging import is scaffolded on the backend but not wired to this uploader yet - use the Direct APT Cashflow Excel option for now.'));
+	if (uploadType === 'bank_statement' && !bankField.get_value()) {
+		frappe.msgprint(__('Please select a Bank before uploading a Bank Statement.'));
 		return;
 	}
+	$(wrapper).find('#cfu-file-picked').text(`Selected: ${file.name} (${(file.size / 1024).toFixed(0)} KB)`);
 	frappe.dom.freeze(__('Uploading...'));
 	const fd = new FormData();
 	fd.append('file', file, file.name);
@@ -414,18 +416,36 @@ async function handleFile(file) {
 
 function runPreview(file_url) {
 	frappe.dom.freeze(__('Parsing and validating...'));
+	currentImportType = uploadType;
+	const args = {
+		file_url,
+		check_duplicates: $optDup.prop('checked') ? 1 : 0,
+		flag_needs_review: $optReview.prop('checked') ? 1 : 0,
+	};
+	let method = 'endowments.endowments.cashflow_utils.api.preview_direct_excel_import';
+	if (uploadType === 'bank_statement') {
+		method = 'endowments.endowments.cashflow_utils.api.preview_bank_statement_import';
+		args.bank = bankField.get_value();
+		args.statement_from = fromField.get_value();
+		args.statement_to = toField.get_value();
+	}
 	frappe.call({
-		method: 'endowments.endowments.cashflow_utils.api.preview_direct_excel_import',
-		args: {
-			file_url,
-			check_duplicates: $optDup.prop('checked') ? 1 : 0,
-			flag_needs_review: $optReview.prop('checked') ? 1 : 0,
-		},
+		method,
+		args,
 		callback: (r) => {
 			frappe.dom.unfreeze();
 			if (!r.message) return;
-			currentImportName = r.message.import_name;
-			renderPreview(r.message.summary, r.message.samples);
+			try {
+				currentImportName = r.message.import_name;
+				renderPreview(r.message.summary, r.message.samples);
+			} catch (e) {
+				console.error('renderPreview failed', e);
+				frappe.msgprint({
+					title: __('Preview failed to render'),
+					indicator: 'red',
+					message: `${__('The import was processed (see Recent Imports below), but the preview screen hit an error')}: ${e.message}`,
+				});
+			}
 		},
 		error: () => frappe.dom.unfreeze(),
 	});
@@ -527,8 +547,11 @@ $(wrapper).find('#cfu-proceed').on('click', () => {
 	if (!currentImportName) return;
 	$(wrapper).find('#cfu-preview').hide();
 	$(wrapper).find('#cfu-progress').show();
+	const method = currentImportType === 'bank_statement'
+		? 'endowments.endowments.cashflow_utils.api.start_bank_statement_import'
+		: 'endowments.endowments.cashflow_utils.api.start_direct_excel_import';
 	frappe.call({
-		method: 'endowments.endowments.cashflow_utils.api.start_direct_excel_import',
+		method,
 		args: { import_name: currentImportName },
 		callback: () => pollImportStatus(),
 	});
