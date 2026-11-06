@@ -1,0 +1,110 @@
+{
+ "app": "endowments",
+ "charts": [],
+ "content": "[{\"id\": \"cf-header\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">\\ud83d\\udcb0 Cashflow Management</span>\", \"col\": 12}}, {\"id\": \"cf-header-sub\", \"type\": \"paragraph\", \"data\": {\"text\": \"Upload, validate, review and report on cashflow transactions - Cashflow is the single source of truth for every summary below.\", \"col\": 12}}, {\"id\": \"cf-cards\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Cashflow Total Debit\", \"col\": 3}}, {\"id\": \"cf-cards2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Cashflow Total Credit\", \"col\": 3}}, {\"id\": \"cf-cards3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Cashflow Transactions\", \"col\": 3}}, {\"id\": \"cf-cards4\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Cashflow Needs Review\", \"col\": 3}}, {\"id\": \"cf-cards5\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Cashflow Duplicates\", \"col\": 3}}, {\"id\": \"cf-spacer\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cf-quick\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Import</span>\", \"col\": 12}}, {\"id\": \"cf-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashflow Upload\", \"col\": 4}}, {\"id\": \"cf-sc6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashflow Bank\", \"col\": 4}}, {\"id\": \"cf-sc7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Classification Rules\", \"col\": 4}}, {\"id\": \"cf-spacer2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cf-review-header\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Review</span>\", \"col\": 12}}, {\"id\": \"cf-sc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashflow\", \"col\": 4}}, {\"id\": \"cf-sc3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Needs Review\", \"col\": 4}}, {\"id\": \"cf-sc4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Duplicate Review\", \"col\": 4}}, {\"id\": \"cf-spacer3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cf-report-header\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Reports</span>\", \"col\": 12}}, {\"id\": \"cf-sc5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashflow Summary\", \"col\": 4}}]",
+ "creation": "2026-09-21 15:11:42.335837",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "dollar",
+ "idx": 0,
+ "indicator_color": "green",
+ "is_hidden": 0,
+ "label": "Cashflow Management",
+ "link_type": "DocType",
+ "links": [],
+ "modified": "2026-09-21 21:50:56.474998",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "Cashflow Management",
+ "number_cards": [
+  {
+   "number_card_name": "Cashflow Total Debit"
+  },
+  {
+   "number_card_name": "Cashflow Total Credit"
+  },
+  {
+   "number_card_name": "Cashflow Transactions"
+  },
+  {
+   "number_card_name": "Cashflow Needs Review"
+  },
+  {
+   "number_card_name": "Cashflow Duplicates"
+  }
+ ],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 0.0,
+ "shortcuts": [
+  {
+   "color": "#2563eb",
+   "doc_view": "",
+   "icon": "upload",
+   "label": "Cashflow Upload",
+   "link_to": "cashflow-upload",
+   "stats_filter": "[]",
+   "type": "Page"
+  },
+  {
+   "color": "#6b7280",
+   "doc_view": "List",
+   "icon": "bank",
+   "label": "Cashflow Bank",
+   "link_to": "Cashflow Bank",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "#6b7280",
+   "doc_view": "List",
+   "icon": "filter",
+   "label": "Classification Rules",
+   "link_to": "Cashflow Classification Rule",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "#16a34a",
+   "doc_view": "List",
+   "icon": "list",
+   "label": "Cashflow",
+   "link_to": "Cashflow",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "#d97706",
+   "doc_view": "",
+   "icon": "warning",
+   "label": "Needs Review",
+   "link_to": "cashflow-needs-review",
+   "stats_filter": "[]",
+   "type": "Page"
+  },
+  {
+   "color": "#dc2626",
+   "doc_view": "",
+   "icon": "redo",
+   "label": "Duplicate Review",
+   "link_to": "cashflow-duplicate-review",
+   "stats_filter": "[]",
+   "type": "Page"
+  },
+  {
+   "color": "#0d9488",
+   "doc_view": "",
+   "icon": "dashboard",
+   "label": "Cashflow Summary",
+   "link_to": "cashflow-summary",
+   "stats_filter": "[]",
+   "type": "Page"
+  }
+ ],
+ "title": "Cashflow Management",
+ "type": "Workspace"
+}
