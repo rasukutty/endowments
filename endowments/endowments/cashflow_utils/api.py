@@ -246,16 +246,69 @@ def get_duplicate_group_members(duplicate_group, exclude=None):
 #      web request.
 # ---------------------------------------------------------------------------
 
+def _rows_from_header_and_iter(header, rows_iter):
+	"""Shared by both the .xlsx and .csv code paths below: given a header row
+	and an iterator of raw data rows (each a plain sequence of cell values),
+	builds the {fieldname: column index} map and returns the list of row
+	dicts. Kept separate so Excel and CSV only differ in how they produce
+	`header`/`rows_iter`, not in how rows are turned into dicts."""
+	col_index = {}
+	for i, cell in enumerate(header):
+		if not cell:
+			continue
+		key = str(cell).strip().lower()
+		if key in HEADER_MAP:
+			col_index[HEADER_MAP[key]] = i
+
+	# Bank and Date are the only two columns a row cannot be reasoned about
+	# without (see core.REQUIRED_COLUMNS) - if the FILE itself is missing
+	# either column entirely, fail loudly up front rather than silently
+	# treating every single row as invalid.
+	missing = [c for c in ("bank", "date") if c not in col_index]
+	if missing:
+		frappe.throw(_("The uploaded file is missing required column(s): {0}").format(
+			", ".join(missing)))
+
+	rows = []
+	for raw in rows_iter:
+		if raw is None or all(v is None or v == "" for v in raw):
+			continue  # skip fully blank rows
+		row = {}
+		for field, idx in col_index.items():
+			row[field] = raw[idx] if idx < len(raw) else None
+		rows.append(row)
+	return rows
+
+
+def _read_csv_rows(path):
+	"""CSV counterpart of the .xlsx path below - a plain CSV has no sheets,
+	so there's nothing to pick between, just a header row followed by data
+	rows."""
+	import csv
+
+	with open(path, newline="", encoding="utf-8-sig") as f:
+		reader = csv.reader(f)
+		try:
+			header = next(reader)
+		except StopIteration:
+			frappe.throw(_("The uploaded file is empty"))
+		return _rows_from_header_and_iter(header, reader)
+
+
 def _read_excel_rows(file_url):
 	"""Opens the uploaded file and returns a list of plain dicts (one per
 	data row), keyed by Cashflow fieldname. Everything else in this module
-	works with these dicts, not with openpyxl objects, which is why the
-	import is kept local to this function rather than at the top of the
+	works with these dicts, not with openpyxl/csv objects, which is why the
+	imports are kept local to this function rather than at the top of the
 	file."""
-	import openpyxl
-
 	file_doc = frappe.get_doc("File", {"file_url": file_url})
 	path = file_doc.get_full_path()
+
+	if (file_doc.file_name or "").lower().endswith(".csv"):
+		return _read_csv_rows(path)
+
+	import openpyxl
+
 	wb = openpyxl.load_workbook(path, data_only=True, read_only=True)
 
 	# The uploaded file may be a full multi-sheet consolidation workbook (the
@@ -282,32 +335,7 @@ def _read_excel_rows(file_url):
 	# columns the HEADER_MAP doesn't know about (they're just ignored).
 	rows_iter = ws.iter_rows(values_only=True)
 	header = next(rows_iter)
-	col_index = {}
-	for i, cell in enumerate(header):
-		if not cell:
-			continue
-		key = str(cell).strip().lower()
-		if key in HEADER_MAP:
-			col_index[HEADER_MAP[key]] = i
-
-	# Bank and Date are the only two columns a row cannot be reasoned about
-	# without (see core.REQUIRED_COLUMNS) - if the FILE itself is missing
-	# either column entirely, fail loudly up front rather than silently
-	# treating every single row as invalid.
-	missing = [c for c in ("bank", "date") if c not in col_index]
-	if missing:
-		frappe.throw(_("The uploaded file is missing required column(s): {0}").format(
-			", ".join(missing)))
-
-	rows = []
-	for raw in rows_iter:
-		if raw is None or all(v is None for v in raw):
-			continue  # skip fully blank spreadsheet rows
-		row = {}
-		for field, idx in col_index.items():
-			row[field] = raw[idx] if idx < len(raw) else None
-		rows.append(row)
-	return rows
+	return _rows_from_header_and_iter(header, rows_iter)
 
 
 def _classify_batch(rows, check_duplicates=True, flag_needs_review=True):
