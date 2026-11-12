@@ -8,11 +8,12 @@ endpoint; every function without it (the ones starting with `_`) is a private
 helper only ever called from inside this file, never directly from the
 browser.
 """
+import datetime
 import json
 
 import frappe
 from frappe import _
-from frappe.utils import get_datetime, now_datetime
+from frappe.utils import get_datetime, getdate, now_datetime
 
 from endowments.endowments.cashflow_utils import core
 
@@ -514,9 +515,12 @@ def _commit_direct_excel_import(import_name):
 	skip_needs_review_check = not import_doc.flag_needs_review
 
 	created = 0
+	attempted = 0
+	failed_examples = []  # up to 5 "<row date/particulars>: <error>" strings, for error_summary
 	for row in rows:
 		if not row.get("bank") or not row.get("date"):
 			continue
+		attempted += 1
 		# Auto-creates a Cashflow Bank master record the first time a new
 		# bank code is seen, so the import never fails just because a bank
 		# wasn't pre-registered.
@@ -543,11 +547,16 @@ def _commit_direct_excel_import(import_name):
 			doc.flags.skip_needs_review_check = skip_needs_review_check
 			doc.insert(ignore_permissions=True)
 			created += 1
-		except Exception:
+		except Exception as e:
 			# One bad row (e.g. an unexpected data type) must not abort the
 			# whole import - log it and keep going with the rest of the file.
+			# The short message is also surfaced on the Cashflow Import record
+			# itself (error_summary) - frappe.log_error alone is invisible
+			# unless someone thinks to go looking in the Error Log.
 			frappe.log_error(title=f"Cashflow import row failed ({import_name})")
-		if created % 200 == 0:
+			if len(failed_examples) < 5:
+				failed_examples.append(f"{row.get('date')} / {str(row.get('particulars'))[:40]}: {e}")
+		if created and created % 200 == 0:
 			# Commit periodically rather than once at the very end, so a
 			# multi-thousand-row import doesn't hold one giant open
 			# transaction (and so progress survives if the job is killed
@@ -564,8 +573,25 @@ def _commit_direct_excel_import(import_name):
 	duplicates = sum(1 for c in counts if c.duplicate_status == "Confirmed Duplicate")
 	potential = sum(1 for c in counts if c.duplicate_status == "Potential Duplicate")
 
+	failed = attempted - created
+	error_summary = (
+		f"{failed} of {attempted} row(s) failed to import. Examples:\n" + "\n".join(failed_examples)
+		if failed else ""
+	)
+
+	# attempted > 0 but nothing landed in the database means every single row
+	# raised on insert (see the Error Log entries logged above) - that must
+	# never be reported as "Completed", which would hide a total failure.
+	if attempted and not counts:
+		status = "Cancelled"
+	elif needs_review or duplicates or potential:
+		status = "Review Required"
+	else:
+		status = "Completed"
+
 	import_doc.db_set({
-		"status": "Review Required" if (needs_review or duplicates or potential) else "Completed",
+		"status": status,
+		"error_summary": error_summary,
 		"total_transactions": len(counts),
 		"valid_count": len(counts) - needs_review - duplicates - potential,
 		"duplicate_count": duplicates,
@@ -645,6 +671,28 @@ def _parse_raw_amount(value):
 		return 0.0
 
 
+def _normalize_raw_date(value):
+	"""Raw bank statement dates arrive as a plain string (CSV) in whatever
+	format the bank exports - commonly MM/DD/YYYY or DD/MM/YYYY, never ISO -
+	or as a native date/datetime object (Excel, via openpyxl). MariaDB's Date
+	column rejects a non-ISO string outright ("Incorrect date value"), so
+	every raw-statement date is normalised to ISO (YYYY-MM-DD) here, before
+	it's cached or inserted. The Direct APT Excel path never needed this
+	because openpyxl already hands back genuine Python date objects for an
+	Excel Date-formatted column. Returns None (rather than raising) on
+	anything unparseable, so that row falls through to the existing
+	"missing bank/date = invalid row" handling instead of crashing the
+	whole import."""
+	if value is None or value == "":
+		return None
+	if isinstance(value, (datetime.date, datetime.datetime)):
+		return value.strftime("%Y-%m-%d")
+	try:
+		return getdate(str(value).strip()).strftime("%Y-%m-%d")
+	except Exception:
+		return None
+
+
 def _rows_from_raw_header_and_iter(header, rows_iter):
 	"""Raw-statement counterpart of _rows_from_header_and_iter() above. Only
 	a Date column is structurally required - there's no Bank column in a raw
@@ -679,6 +727,8 @@ def _rows_from_raw_header_and_iter(header, rows_iter):
 		narrative = row.pop("narrative", None)
 		if narrative:
 			row["particulars"] = f"{row.get('particulars') or ''} {narrative}".strip()
+		if "date" in row:
+			row["date"] = _normalize_raw_date(row["date"])
 		rows.append(row)
 	return rows
 
@@ -859,9 +909,12 @@ def _commit_bank_statement_import(import_name):
 	_get_or_create_bank(import_doc.bank)
 
 	created = 0
+	attempted = 0
+	failed_examples = []
 	for row in rows:
 		if not row.get("date"):
 			continue
+		attempted += 1
 		try:
 			doc = frappe.get_doc({
 				"doctype": "Cashflow",
@@ -885,9 +938,11 @@ def _commit_bank_statement_import(import_name):
 			doc.flags.skip_needs_review_check = skip_needs_review_check
 			doc.insert(ignore_permissions=True)
 			created += 1
-		except Exception:
+		except Exception as e:
 			frappe.log_error(title=f"Cashflow import row failed ({import_name})")
-		if created % 200 == 0:
+			if len(failed_examples) < 5:
+				failed_examples.append(f"{row.get('date')} / {str(row.get('particulars'))[:40]}: {e}")
+		if created and created % 200 == 0:
 			frappe.db.commit()
 
 	counts = frappe.db.get_all(
@@ -898,8 +953,25 @@ def _commit_bank_statement_import(import_name):
 	duplicates = sum(1 for c in counts if c.duplicate_status == "Confirmed Duplicate")
 	potential = sum(1 for c in counts if c.duplicate_status == "Potential Duplicate")
 
+	failed = attempted - created
+	error_summary = (
+		f"{failed} of {attempted} row(s) failed to import. Examples:\n" + "\n".join(failed_examples)
+		if failed else ""
+	)
+
+	# attempted > 0 but nothing landed in the database means every single row
+	# raised on insert (see the Error Log entries logged above) - that must
+	# never be reported as "Completed", which would hide a total failure.
+	if attempted and not counts:
+		status = "Cancelled"
+	elif needs_review or duplicates or potential:
+		status = "Review Required"
+	else:
+		status = "Completed"
+
 	import_doc.db_set({
-		"status": "Review Required" if (needs_review or duplicates or potential) else "Completed",
+		"status": status,
+		"error_summary": error_summary,
 		"total_transactions": len(counts),
 		"valid_count": len(counts) - needs_review - duplicates - potential,
 		"duplicate_count": duplicates,
@@ -917,7 +989,8 @@ def get_import_status(import_name):
 	return frappe.db.get_value(
 		"Cashflow Import", import_name,
 		["status", "total_transactions", "valid_count", "duplicate_count",
-		 "potential_duplicate_count", "needs_review_count", "total_debit", "total_credit"],
+		 "potential_duplicate_count", "needs_review_count", "total_debit", "total_credit",
+		 "error_summary"],
 		as_dict=True,
 	)
 

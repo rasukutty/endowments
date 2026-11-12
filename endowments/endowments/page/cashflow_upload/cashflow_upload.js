@@ -18,6 +18,7 @@ const ICONS = {
 	upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
 	x: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
 	clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+	alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
 };
 function icon(name, size) {
 	size = size || 18;
@@ -573,13 +574,15 @@ function pollImportStatus() {
 				setTimeout(pollImportStatus, 4000);
 			} else {
 				$(wrapper).find('#cfu-progress').hide();
+				const hasErrors = !!s.error_summary;
 				frappe.msgprint({
-					title: __('Import Complete'),
-					indicator: 'green',
-					message: `${__('Status')}: ${s.status}<br>${__('Total')}: ${s.total_transactions}, ${__('Valid')}: ${s.valid_count}, ${__('Duplicates')}: ${s.duplicate_count}, ${__('Potential Duplicates')}: ${s.potential_duplicate_count}, ${__('Needs Review')}: ${s.needs_review_count}`,
+					title: hasErrors ? __('Import Finished With Errors') : __('Import Complete'),
+					indicator: hasErrors ? 'red' : 'green',
+					message: `${__('Status')}: ${s.status}<br>${__('Total')}: ${s.total_transactions}, ${__('Valid')}: ${s.valid_count}, ${__('Duplicates')}: ${s.duplicate_count}, ${__('Potential Duplicates')}: ${s.potential_duplicate_count}, ${__('Needs Review')}: ${s.needs_review_count}`
+						+ (hasErrors ? `<pre style="white-space:pre-wrap;margin-top:10px;color:#b91c1c">${frappe.utils.escape_html(s.error_summary)}</pre>` : ''),
 				});
 				loadHistory();
-				frappe.set_route('List', 'Cashflow', { import_reference: currentImportName });
+				if (!hasErrors) frappe.set_route('List', 'Cashflow', { import_reference: currentImportName });
 			}
 		},
 	});
@@ -596,7 +599,7 @@ function loadHistory() {
 		method: 'frappe.client.get_list',
 		args: {
 			doctype: 'Cashflow Import',
-			fields: ['name', 'upload_type', 'status', 'creation', 'total_transactions', 'valid_count', 'duplicate_count', 'potential_duplicate_count', 'needs_review_count'],
+			fields: ['name', 'upload_type', 'status', 'creation', 'total_transactions', 'valid_count', 'duplicate_count', 'potential_duplicate_count', 'needs_review_count', 'error_summary'],
 			order_by: 'creation desc',
 			limit_page_length: 20,
 		},
@@ -611,7 +614,7 @@ function loadHistory() {
 				<tr>
 					<td><a href="/app/cashflow-import/${row.name}">${row.name}</a></td>
 					<td>${row.upload_type}</td>
-					<td>${statusBadge(row.status)}</td>
+					<td>${statusBadge(row.status)}${row.error_summary ? ` <span title="${frappe.utils.escape_html(row.error_summary)}" style="color:#b91c1c;cursor:help">${icon('alert', 13)}</span>` : ''}</td>
 					<td data-order="${row.creation}">${comment_when(row.creation)}</td>
 					<td>${row.total_transactions || 0}</td>
 					<td>${row.valid_count || 0}</td>
