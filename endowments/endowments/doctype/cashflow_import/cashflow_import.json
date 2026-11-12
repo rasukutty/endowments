@@ -30,7 +30,8 @@
   "invalid_count",
   "column_break_3",
   "total_debit",
-  "total_credit"
+  "total_credit",
+  "error_summary"
  ],
  "fields": [
   {
@@ -181,6 +182,13 @@
    "fieldtype": "Data",
    "label": "Total Credit",
    "read_only": 1
+  },
+  {
+   "fieldname": "error_summary",
+   "fieldtype": "Small Text",
+   "label": "Errors",
+   "read_only": 1,
+   "description": "Set if one or more rows failed to insert during commit - see Error Log for the full traceback of each"
   }
  ],
  "index_web_pages_for_search": 1,
