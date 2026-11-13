@@ -1,19 +1,19 @@
 {
  "content": null,
- "creation": "2026-09-21 00:00:00.000000",
+ "creation": "2026-11-12 00:00:00.000000",
  "docstatus": 0,
  "doctype": "Page",
  "idx": 1,
- "modified": "2026-09-21 00:00:00.000000",
+ "modified": "2026-11-12 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
- "name": "cashflow-upload",
+ "name": "bank-statement-upload",
  "owner": "Administrator",
- "page_name": "cashflow-upload",
+ "page_name": "bank-statement-upload",
  "roles": [{"role": "System Manager"}, {"role": "Cashflow Manager"}],
  "script": null,
  "standard": "Yes",
  "style": null,
  "system_page": 1,
- "title": "Cashflow Upload"
+ "title": "Bank Statement Upload"
 }

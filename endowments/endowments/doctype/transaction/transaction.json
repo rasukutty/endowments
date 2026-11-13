@@ -6,6 +6,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "title",
   "transaction_section",
   "entity",
   "type",
@@ -20,6 +21,9 @@
   "value_at_cost",
   "total_cost",
   "transaction_type",
+  "transaction_category",
+  "amount",
+  "amount_with_sign",
   "isin_ticker",
   "ticker",
   "security_tax_rate",
@@ -30,6 +34,13 @@
   "fund_benchmark"
  ],
  "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Title",
+   "read_only": 1
+  },
   {
    "fieldname": "transaction_section",
    "fieldtype": "Section Break",
@@ -74,6 +85,7 @@
    "fieldname": "isin",
    "fieldtype": "Data",
    "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "ISIN"
   },
   {
@@ -124,6 +136,26 @@
    "in_standard_filter": 1,
    "label": "Transaction Type",
    "precision": "9"
+  },
+  {
+   "fieldname": "transaction_category",
+   "fieldtype": "Data",
+   "label": "Transaction Category",
+   "in_standard_filter": 1,
+   "description": "Copied from the source Cashflow row's own Transaction Category (e.g. Buy/Sell/Expenses/Interbank) when pushed"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "read_only": 1,
+   "description": "The cash amount from the source Cashflow row that funded/produced this transaction"
+  },
+  {
+   "fieldname": "amount_with_sign",
+   "fieldtype": "Currency",
+   "label": "Amount with Sign",
+   "read_only": 1
   },
   {
    "fieldname": "isin_ticker",
@@ -188,6 +220,7 @@
  "module": "endowments",
  "name": "Transaction",
  "naming_rule": "Autoincrement",
+ "title_field": "title",
  "owner": "Administrator",
  "permissions": [
   {

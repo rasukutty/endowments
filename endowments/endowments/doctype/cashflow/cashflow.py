@@ -24,13 +24,14 @@ class Cashflow(Document):
 		# duplicate matchers both read those derived fields (self.total,
 		# self.row_hash, self.reference_no) off self.
 		self.set_period()
+		self.set_entity()
 		self.set_derived_amounts()
 		self.set_reference_no()
 		self.set_row_hash()
 		self.set_classification_status()
 		# Both checks are on by default; an import can opt out of either via
-		# doc.flags (set by the Cashflow Upload page's "Check for Duplicates"
-		# / "Flag Needs Review" options) to import data as-is, untouched.
+		# doc.flags (set by the Bank Statement Upload wizard's push step when
+		# a row is explicitly pushed as-is) to import data untouched.
 		# doc.flags is a plain dict Frappe gives every Document for exactly
 		# this kind of "just for this one save" signal - it's never saved to
 		# the database, so it has no effect on later edits to the same row.
@@ -47,6 +48,14 @@ class Cashflow(Document):
 		APT Summary excel pivot worked."""
 		if self.date:
 			self.period = get_first_day(self.date)
+
+	def set_entity(self):
+		"""Entity always comes from the row's Bank, never typed in directly or
+		copied from anywhere else (e.g. a Transaction-doctype ISIN match) -
+		re-derived on every save so it can't silently go stale if the Bank's
+		Entity is corrected later."""
+		if self.bank:
+			self.entity = frappe.db.get_value("Cashflow Bank", self.bank, "entity")
 
 	def set_derived_amounts(self):
 		"""Total/Amount/Amount-with-sign are never typed in by a human or

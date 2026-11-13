@@ -1,0 +1,165 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "format:BSI-{#####}",
+ "creation": "2026-11-12 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "upload_type",
+  "statement_file",
+  "default_bank",
+  "column_break_1",
+  "status",
+  "expected_rows",
+  "processed_rows",
+  "import_date",
+  "imported_by",
+  "section_break_summary",
+  "total_rows",
+  "mapped_count",
+  "unmapped_count",
+  "column_break_summary",
+  "pushed_count",
+  "total_amount"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "upload_type",
+   "fieldtype": "Select",
+   "label": "Upload Type",
+   "options": "Bank Statement\nBulk Pre-Classified Excel",
+   "default": "Bank Statement",
+   "in_list_view": 1,
+   "description": "Bank Statement: raw export, matched by ISIN/keyword rules against one Default Bank. Bulk Pre-Classified Excel: already has Bank + full classification per row (the old APT Cash Flow format) - no matching needed."
+  },
+  {
+   "fieldname": "statement_file",
+   "fieldtype": "Attach",
+   "label": "Statement File",
+   "reqd": 1
+  },
+  {
+   "fieldname": "default_bank",
+   "fieldtype": "Link",
+   "label": "Default Bank",
+   "options": "Cashflow Bank",
+   "in_list_view": 1,
+   "description": "Bank Statement uploads only - determines Entity on every row, always this Bank's Entity, never a value looked up via ISIN. Not used for Bulk Pre-Classified Excel, which reads Bank per row from the file."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nReviewing\nProcessing\nPushed\nCancelled",
+   "default": "Draft",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "expected_rows",
+   "fieldtype": "Int",
+   "label": "Expected Rows",
+   "hidden": 1,
+   "read_only": 1,
+   "description": "Rows found in the source file, known before any are inserted - lets Tab 2 show live \"X of Y\" progress while the background job runs"
+  },
+  {
+   "fieldname": "processed_rows",
+   "fieldtype": "Int",
+   "label": "Processed Rows",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "import_date",
+   "fieldtype": "Datetime",
+   "label": "Import Date",
+   "default": "now",
+   "read_only": 1
+  },
+  {
+   "fieldname": "imported_by",
+   "fieldtype": "Link",
+   "label": "Imported By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_summary",
+   "fieldtype": "Section Break",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "total_rows",
+   "fieldtype": "Int",
+   "label": "Total Rows",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mapped_count",
+   "fieldtype": "Int",
+   "label": "Mapped",
+   "read_only": 1
+  },
+  {
+   "fieldname": "unmapped_count",
+   "fieldtype": "Int",
+   "label": "Unmapped",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_summary",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pushed_count",
+   "fieldtype": "Int",
+   "label": "Pushed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "label": "Total Amount",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-12 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "endowments",
+ "name": "Bank Statement Import",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1, "delete": 1, "email": 1, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1
+  },
+  {
+   "create": 1, "delete": 0, "email": 1, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "Cashflow Manager", "share": 1, "write": 1
+  },
+  {
+   "create": 0, "delete": 0, "email": 0, "export": 1, "print": 1,
+   "read": 1, "report": 1, "role": "Cashflow Viewer", "share": 0, "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title"
+}
