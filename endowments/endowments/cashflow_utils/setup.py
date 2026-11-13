@@ -74,20 +74,21 @@ def create_workspace():
 		{"id": "cf-cards5", "type": "number_card", "data": {"number_card_name": "Cashflow Duplicates", "col": 3}},
 		{"id": "cf-spacer", "type": "spacer", "data": {"col": 12}},
 		{"id": "cf-quick", "type": "header",
-		 "data": {"text": "<span class=\"h4\">Import</span>", "col": 12}},
-		{"id": "cf-sc1", "type": "shortcut", "data": {"shortcut_name": "Cashflow Upload", "col": 4}},
-		{"id": "cf-sc6", "type": "shortcut", "data": {"shortcut_name": "Cashflow Bank", "col": 4}},
-		{"id": "cf-sc7", "type": "shortcut", "data": {"shortcut_name": "Classification Rules", "col": 4}},
-		{"id": "cf-spacer2", "type": "spacer", "data": {"col": 12}},
-		{"id": "cf-review-header", "type": "header",
-		 "data": {"text": "<span class=\"h4\">Review</span>", "col": 12}},
-		{"id": "cf-sc2", "type": "shortcut", "data": {"shortcut_name": "Cashflow", "col": 4}},
+		 "data": {"text": "<span class=\"h4\">Workflow - step by step</span>", "col": 12}},
+		{"id": "cf-sc1", "type": "shortcut", "data": {"shortcut_name": "Bank Statement Upload", "col": 4}},
 		{"id": "cf-sc3", "type": "shortcut", "data": {"shortcut_name": "Needs Review", "col": 4}},
 		{"id": "cf-sc4", "type": "shortcut", "data": {"shortcut_name": "Duplicate Review", "col": 4}},
-		{"id": "cf-spacer3", "type": "spacer", "data": {"col": 12}},
-		{"id": "cf-report-header", "type": "header",
-		 "data": {"text": "<span class=\"h4\">Reports</span>", "col": 12}},
+		{"id": "cf-sc10", "type": "shortcut", "data": {"shortcut_name": "Sync to Transactions", "col": 4}},
 		{"id": "cf-sc5", "type": "shortcut", "data": {"shortcut_name": "Cashflow Summary", "col": 4}},
+		{"id": "cf-spacer2", "type": "spacer", "data": {"col": 12}},
+		{"id": "cf-review-header", "type": "header",
+		 "data": {"text": "<span class=\"h4\">Records & masters</span>", "col": 12}},
+		{"id": "cf-sc2", "type": "shortcut", "data": {"shortcut_name": "Cashflow", "col": 4}},
+		{"id": "cf-sc9", "type": "shortcut", "data": {"shortcut_name": "Transactions", "col": 4}},
+		{"id": "cf-sc6", "type": "shortcut", "data": {"shortcut_name": "Cashflow Bank", "col": 4}},
+		{"id": "cf-sc7", "type": "shortcut", "data": {"shortcut_name": "Classification Rules", "col": 4}},
+		{"id": "cf-sc14", "type": "shortcut", "data": {"shortcut_name": "New MIS Map", "col": 4}},
+		{"id": "cf-sc13", "type": "shortcut", "data": {"shortcut_name": "Fund Name", "col": 4}},
 	]
 
 	if frappe.db.exists("Workspace", "Cashflow Management"):
@@ -113,13 +114,21 @@ def create_workspace():
 			"color": color, "icon": icon,
 		})
 
-	shortcut("Cashflow Upload", "Page", "cashflow-upload", color="#2563eb", icon="upload")
+	# Step-by-step workflow first (the order you'd actually use this in),
+	# then reference records/masters - each with its own distinct icon
+	# (no two shortcuts share an icon, so the sidebar reads at a glance).
+	shortcut("Bank Statement Upload", "Page", "bank-statement-upload", color="#2563eb", icon="upload")
+	shortcut("Needs Review", "Page", "cashflow-needs-review", color="#d97706", icon="warning")
+	shortcut("Duplicate Review", "Page", "cashflow-duplicate-review", color="#dc2626", icon="copy")
+	shortcut("Sync to Transactions", "Page", "sync-to-transactions", color="#2563eb", icon="repeat")
+	shortcut("Cashflow Summary", "Page", "cashflow-summary", color="#0d9488", icon="dashboard")
+
+	shortcut("Cashflow", "DocType", "Cashflow", doc_view="List", color="#16a34a", icon="table")
+	shortcut("Transactions", "DocType", "Transaction", doc_view="List", color="#6b7280", icon="database")
 	shortcut("Cashflow Bank", "DocType", "Cashflow Bank", doc_view="List", color="#6b7280", icon="bank")
 	shortcut("Classification Rules", "DocType", "Cashflow Classification Rule", doc_view="List", color="#6b7280", icon="filter")
-	shortcut("Cashflow", "DocType", "Cashflow", doc_view="List", color="#16a34a", icon="list")
-	shortcut("Needs Review", "Page", "cashflow-needs-review", color="#d97706", icon="warning")
-	shortcut("Duplicate Review", "Page", "cashflow-duplicate-review", color="#dc2626", icon="redo")
-	shortcut("Cashflow Summary", "Page", "cashflow-summary", color="#0d9488", icon="dashboard")
+	shortcut("New MIS Map", "Page", "new-mis-map", color="#2563eb", icon="grid")
+	shortcut("Fund Name", "DocType", "fund name", doc_view="List", color="#6b7280", icon="tag")
 
 	for card in NUMBER_CARDS:
 		doc.append("number_cards", {"number_card_name": card["label"]})
@@ -128,3 +137,32 @@ def create_workspace():
 		doc.insert(ignore_permissions=True)
 	else:
 		doc.save(ignore_permissions=True)
+
+	sync_sidebar_item_icons(doc.name)
+
+
+def sync_sidebar_item_icons(workspace_name):
+	"""The left-nav sidebar's own generator (create_workspace_sidebar_for_
+	workspaces) copies label/link_to/link_type into Workspace Sidebar Item
+	but never icon, so every compact-sidebar row silently falls back to a
+	generic "list" icon (see sidebar_item.js). Workspace Shortcut.icon is the
+	source of truth; mirror it onto the matching sidebar item by label so the
+	per-item icons actually show up in the thin left-nav list, not just on
+	the workspace's own landing-page cards.
+	"""
+	icon_by_label = frappe.get_all(
+		"Workspace Shortcut",
+		filters={"parent": workspace_name, "parenttype": "Workspace"},
+		fields=["label", "icon"],
+	)
+	icon_by_label = {row.label: row.icon for row in icon_by_label if row.icon}
+
+	sidebar_items = frappe.get_all(
+		"Workspace Sidebar Item",
+		filters={"parent": workspace_name, "parenttype": "Workspace Sidebar"},
+		fields=["name", "label"],
+	)
+	for item in sidebar_items:
+		icon = icon_by_label.get(item.label)
+		if icon:
+			frappe.db.set_value("Workspace Sidebar Item", item.name, "icon", icon)

@@ -3,7 +3,7 @@ Shared, framework-independent business logic for the Cashflow module.
 
 Kept free of Frappe Document objects so the same functions can run both
 inside a Document.validate() and inside a pure-python preview (no DB writes)
-during the "preview before import" step of the Cashflow Upload page.
+during the Review step of the Bank Statement Upload wizard.
 """
 import hashlib
 import re

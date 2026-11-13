@@ -1,8 +1,8 @@
 frappe.pages['cashflow-duplicate-review'].on_page_load = function (wrapper) {
 
-if (!document.getElementById('cfd-inter-font')) {
-	$('<link id="cfd-inter-font" rel="stylesheet">')
-		.attr('href', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap')
+if (!document.getElementById('cfd-poppins-font')) {
+	$('<link id="cfd-poppins-font" rel="stylesheet">')
+		.attr('href', 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap')
 		.appendTo('head');
 }
 
@@ -16,6 +16,8 @@ const ICONS = {
 	trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
 	refresh: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
 	eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/>',
+	filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3Z"/>',
+	chevron: '<polyline points="6 9 12 15 18 9"/>',
 };
 function icon(name, size) {
 	size = size || 18;
@@ -32,46 +34,47 @@ $('<style id="cfd-layout-override">').text(`
 
 $('<style id="cfd-styles">').text(`
   :root {
-    --ink: #0f172a; --ink-700: #334155; --ink-500: #64748b;
-    --accent-dk: #1e293b;
-    --line: #e2e8f0; --line-soft: #eef1f5;
-    --surface: #ffffff; --canvas: #f8fafc; --canvas-alt: #f1f5f9;
-    --amber: #b45309; --amber-tint: #fef3e2; --amber-line: #fde6bf;
-    --green: #15803d; --green-tint: #eefcf3; --green-line: #c8ecd6;
-    --red: #b91c1c; --red-tint: #fdeeee; --red-line: #f5caca;
-    --slate: #475569; --slate-tint: #f1f5f9; --slate-line: #e2e8f0;
-    --r-sm: 5px; --r: 8px; --r-lg: 10px;
-    --sh-sm: 0 1px 2px rgba(15,23,42,.05);
-    --sh: 0 4px 16px rgba(15,23,42,.08);
+    --ink: #1e293b; --ink-700: #475569; --ink-500: #7b8ba1;
+    --line: #eceff3; --line-soft: #f4f6f9;
+    --surface: #ffffff; --canvas: #fafbfc; --canvas-alt: #f6f8fa;
+    --primary: #4f46e5; --primary-dk: #4338ca; --primary-tint: #eef2ff; --primary-line: #e0e7ff;
+    --amber: #b45309; --amber-tint: #fef8ed; --amber-line: #fbe8c6;
+    --green: #15803d; --green-tint: #f1faf4; --green-line: #d3eedd;
+    --red: #b91c1c; --red-tint: #fdf2f2; --red-line: #f6d6d6;
+    --slate: #475569; --slate-tint: #f6f8fa; --slate-line: #e9edf2;
+    --r-sm: 6px; --r: 10px; --r-lg: 12px;
+    --sh-sm: 0 1px 2px rgba(30,41,59,.04);
+    --sh: 0 6px 20px rgba(30,41,59,.07);
     --gap: 18px;
   }
   body, body *, .frappe-app .page-head, .frappe-app .page-head * {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
     -webkit-font-smoothing: antialiased;
   }
   .cfd-wrap { width: 100%; box-sizing: border-box; padding: 24px 32px 60px; background: var(--canvas); min-height: calc(100vh - 60px); color: var(--ink-700); }
-  .cfd-page-header { padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: var(--gap); display: flex; align-items: center; gap: 14px; }
-  .cfd-page-header-icon { width: 38px; height: 38px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--red); flex-shrink: 0; }
-  .cfd-page-title { font-size: 19px; font-weight: 700; color: var(--ink); margin: 0 0 2px; letter-spacing: -.2px; }
+  .cfd-page-header { padding-bottom: 18px; margin-bottom: var(--gap); display: flex; align-items: center; gap: 14px; }
+  .cfd-page-header-icon { width: 42px; height: 42px; border-radius: 50%; background: var(--red-tint); display: flex; align-items: center; justify-content: center; color: var(--red); flex-shrink: 0; }
+  .cfd-page-title { font-size: 20px; font-weight: 700; color: var(--ink); margin: 0 0 2px; letter-spacing: -.3px; }
   .cfd-page-sub { font-size: 12.5px; color: var(--ink-500); margin: 0; }
 
   .cfd-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: var(--gap); }
-  .cfd-stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; border-left: 3px solid var(--line); box-shadow: var(--sh-sm); cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+  .cfd-stat { display: flex; align-items: center; gap: 12px; background: var(--surface); border: none; border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--sh-sm); cursor: pointer; transition: box-shadow .12s; }
   .cfd-stat:hover { box-shadow: var(--sh); }
-  .cfd-stat.active { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-  .cfd-stat.amber { border-left-color: var(--amber); } .cfd-stat.amber .cfd-stat-val { color: var(--amber); }
-  .cfd-stat.red { border-left-color: var(--red); } .cfd-stat.red .cfd-stat-val { color: var(--red); }
-  .cfd-stat.green { border-left-color: var(--green); } .cfd-stat.green .cfd-stat-val { color: var(--green); }
-  .cfd-stat.grey { border-left-color: var(--slate); } .cfd-stat.grey .cfd-stat-val { color: var(--ink); }
-  .cfd-stat-lbl { font-size: 10.5px; font-weight: 600; color: var(--ink-500); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
-  .cfd-stat-val { font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+  .cfd-stat.active { box-shadow: inset 0 0 0 1.5px var(--primary), var(--sh); }
+  .cfd-stat-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .cfd-stat.amber .cfd-stat-icon { background: var(--amber-tint); color: var(--amber); }
+  .cfd-stat.green .cfd-stat-icon { background: var(--green-tint); color: var(--green); }
+  .cfd-stat.red .cfd-stat-icon { background: var(--red-tint); color: var(--red); }
+  .cfd-stat.grey .cfd-stat-icon { background: var(--slate-tint); color: var(--ink-500); }
+  .cfd-stat-lbl { font-size: 10.5px; font-weight: 600; color: var(--ink-500); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 3px; }
+  .cfd-stat-val { font-size: 21px; font-weight: 700; letter-spacing: -.3px; color: var(--ink); }
 
   .cfd-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--sh-sm); margin-bottom: var(--gap); overflow: hidden; }
   /* Filters card must allow a Link field's suggestion dropdown (Bank) and
      the Select's native popup to actually extend past the card's edge -
      overflow:hidden above would otherwise clip them invisible. */
   .cfd-card.filters { overflow: visible; }
-  .cfd-card-header { padding: 12px 18px; border-bottom: 1px solid var(--line-soft); background: var(--canvas-alt); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cfd-card-header { padding: 13px 18px; border-bottom: 1px solid var(--line); background: var(--surface); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .cfd-card-header-icon { color: var(--ink-500); display: flex; align-items: center; }
   .cfd-card-header h3 { font-size: 12.5px; font-weight: 600; color: var(--ink); margin: 0; text-transform: uppercase; letter-spacing: .4px; }
   .cfd-card-body { padding: 16px 18px; }
@@ -79,25 +82,37 @@ $('<style id="cfd-styles">').text(`
   .cfd-filter-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: end; }
   .cfd-btn { padding: 7px 16px; border-radius: var(--r-sm); font-size: 12.5px; font-weight: 600; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--ink-700); height: 32px; display: inline-flex; align-items: center; gap: 6px; }
   .cfd-btn:hover { background: var(--canvas-alt); border-color: var(--ink-500); }
+  .cfd-btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .cfd-btn-primary:hover { background: var(--primary-dk); border-color: var(--primary-dk); }
 
-  .cfd-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 18px; background: var(--canvas-alt); border-bottom: 1px solid var(--line); }
+  .cfd-card-header { cursor: default; }
+  .cfd-card-header.collapsible { cursor: pointer; justify-content: space-between; }
+  .cfd-card-header-left { display: flex; align-items: center; gap: 10px; }
+  .cfd-chevron { color: var(--ink-500); display: flex; align-items: center; transition: transform .15s; }
+  .cfd-card.collapsed .cfd-chevron { transform: rotate(-90deg); }
+  .cfd-card.collapsed .cfd-card-body { display: none; }
+  .cfd-filter-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+  .cfd-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 18px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .cfd-toolbar .cfd-selected-count { font-size: 12px; font-weight: 600; color: var(--ink-700); margin-right: 6px; }
   .cfd-toolbar-btn { padding: 6px 12px; border-radius: var(--r-sm); font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--ink-700); display: inline-flex; align-items: center; gap: 5px; }
   .cfd-toolbar-btn:hover:not(:disabled) { background: var(--canvas-alt); }
-  .cfd-toolbar-btn.confirm { color: #fff; background: var(--red); border-color: var(--red); }
-  .cfd-toolbar-btn.confirm:hover:not(:disabled) { background: #991b1b; }
-  .cfd-toolbar-btn.not-dup { color: var(--green); border-color: var(--green-line); }
-  .cfd-toolbar-btn.not-dup:hover:not(:disabled) { background: var(--green-tint); }
-  .cfd-toolbar-btn.delete { color: #fff; background: var(--ink); border-color: var(--ink); }
-  .cfd-toolbar-btn.delete:hover:not(:disabled) { background: var(--accent-dk); }
+  .cfd-toolbar-btn.confirm { color: var(--red); border-color: var(--red-line); background: var(--red-tint); }
+  .cfd-toolbar-btn.confirm:hover:not(:disabled) { background: var(--red-tint); filter: brightness(.97); }
+  .cfd-toolbar-btn.not-dup { color: var(--green); border-color: var(--green-line); background: var(--green-tint); }
+  .cfd-toolbar-btn.not-dup:hover:not(:disabled) { background: var(--green-tint); filter: brightness(.97); }
+  .cfd-toolbar-btn.delete { color: var(--red); background: var(--surface); border-color: var(--red-line); }
+  .cfd-toolbar-btn.delete:hover:not(:disabled) { background: var(--red-tint); }
   .cfd-toolbar-btn:disabled { opacity: .4; cursor: not-allowed; }
 
   .cfd-tbl-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
   table.cfd-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 900px; }
-  table.cfd-tbl thead th { background: var(--accent-dk); color: #fff; padding: 9px 12px; text-align: left; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+  table.cfd-tbl thead th { background: var(--canvas-alt); color: var(--ink-700); padding: 10px 12px; text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; border-bottom: 1px solid var(--line); }
   table.cfd-tbl td { padding: 11px 12px; border-bottom: 1px solid var(--line-soft); color: var(--ink-700); vertical-align: top; }
   table.cfd-tbl tbody tr:hover td { background: var(--canvas-alt) !important; }
-  table.cfd-tbl tr.cfd-checked td { background: #fffbeb !important; }
+  table.cfd-tbl tr.cfd-checked td { background: var(--amber-tint) !important; }
+
+  input[type="checkbox"].cfd-row-check, #cfd-check-all { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
 
   .cfd-id-link { color: var(--ink); font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
   .cfd-id-link:hover { text-decoration: underline; }
@@ -136,7 +151,7 @@ $('<style id="cfd-styles">').text(`
     font-size: 11.5px; color: var(--ink-700) !important; margin: 0 2px; padding: 0 7px !important; cursor: pointer; box-shadow: none !important;
   }
   .cfd-card .paginate_button.current, .cfd-card .paginate_button.current:hover {
-    background: var(--ink) !important; color: #fff !important; border-color: var(--ink) !important;
+    background: var(--primary) !important; color: #fff !important; border-color: var(--primary) !important;
   }
   .cfd-card .paginate_button.disabled { opacity: .35; cursor: not-allowed; }
 
@@ -175,13 +190,20 @@ page.main.html(`
 
   <div class="cfd-stat-row" id="cfd-stat-row"></div>
 
-  <div class="cfd-card filters">
-    <div class="cfd-card-header">
-      <div class="cfd-card-header-icon">${icon('search', 15)}</div>
-      <div><h3>Filters</h3></div>
+  <div class="cfd-card filters" id="cfd-filters-card">
+    <div class="cfd-card-header collapsible" id="cfd-filters-toggle">
+      <div class="cfd-card-header-left">
+        <div class="cfd-card-header-icon">${icon('search', 14)}</div>
+        <div><h3>Filters</h3></div>
+      </div>
+      <div class="cfd-chevron">${icon('chevron', 16)}</div>
     </div>
     <div class="cfd-card-body">
       <div class="cfd-filter-grid" id="cfd-filters"></div>
+      <div class="cfd-filter-actions">
+        <button class="cfd-btn" id="cfd-filters-reset">${icon('refresh', 13)} Reset</button>
+        <button class="cfd-btn cfd-btn-primary" id="cfd-filters-apply">${icon('check', 13)} Apply Filters</button>
+      </div>
     </div>
   </div>
 
@@ -223,10 +245,30 @@ filterFields.forEach(([fieldname, fieldtype, options, label]) => {
 	const div = $(`<div></div>`).appendTo($(wrapper).find('#cfd-filters'));
 	const ctrl = frappe.ui.form.make_control({ df: { fieldname, fieldtype, options, label }, parent: div, render_input: true, only_input: false });
 	filterControls[fieldname] = ctrl;
-	ctrl.$wrapper.find('input, select').on('change', function () {
-		filters[fieldname] = $(this).val();
-		loadRows();
+	// Values are only committed to `filters` (and the list reloaded) when
+	// "Apply Filters" is clicked below - changing a dropdown no longer
+	// triggers an immediate reload, so picking several filters at once
+	// doesn't refetch the list after every single one.
+});
+
+$(wrapper).find('#cfd-filters-toggle').on('click', () => {
+	$(wrapper).find('#cfd-filters-card').toggleClass('collapsed');
+});
+
+$(wrapper).find('#cfd-filters-apply').on('click', () => {
+	Object.keys(filterControls).forEach((fieldname) => {
+		const v = filterControls[fieldname].get_value();
+		if (v) filters[fieldname] = v; else delete filters[fieldname];
 	});
+	loadStats();
+	loadRows();
+});
+
+$(wrapper).find('#cfd-filters-reset').on('click', () => {
+	Object.keys(filterControls).forEach((fieldname) => filterControls[fieldname].set_value(''));
+	Object.keys(filters).forEach((k) => delete filters[k]);
+	loadStats();
+	loadRows();
 });
 
 function fmt(v) {
@@ -279,8 +321,13 @@ function loadStats() {
 	});
 }
 
+const STAT_ICONS = { potential: 'copy', confirmed: 'check', not_duplicate: 'x', not_checked: 'search' };
+
 function statCard(key, label, value, cls) {
-	return `<div class="cfd-stat ${cls}" data-key="${key}"><div class="cfd-stat-lbl">${label}</div><div class="cfd-stat-val">${value || 0}</div></div>`;
+	return `<div class="cfd-stat ${cls}" data-key="${key}">
+		<div class="cfd-stat-icon">${icon(STAT_ICONS[key] || 'copy', 17)}</div>
+		<div><div class="cfd-stat-lbl">${label}</div><div class="cfd-stat-val">${value || 0}</div></div>
+	</div>`;
 }
 
 $(wrapper).on('click', '.cfd-stat', function () {
@@ -340,7 +387,7 @@ async function renderRows(rows) {
 			columnDefs: [{ orderable: false, targets: [0, 3, 7, 8] }],
 			language: { search: '', searchPlaceholder: __('Search...'), paginate: { first: '«', last: '»', next: '›', previous: '‹' } },
 			drawCallback: function () {
-				$(this).closest('.dataTables_wrapper').find('.paginate_button.current').css({ background: '#0f172a', color: '#fff', 'border-color': '#0f172a' });
+				$(this).closest('.dataTables_wrapper').find('.paginate_button.current').css({ background: '#4f46e5', color: '#fff', 'border-color': '#4f46e5' });
 			},
 		});
 	}

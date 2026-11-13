@@ -10,6 +10,7 @@
   "bank_name",
   "account_name",
   "account_number",
+  "entity",
   "column_break_1",
   "currency",
   "statement_import_format",
@@ -41,6 +42,12 @@
    "fieldname": "account_number",
    "fieldtype": "Data",
    "label": "Account Number (Masked)"
+  },
+  {
+   "fieldname": "entity",
+   "fieldtype": "Data",
+   "label": "Entity",
+   "description": "Stamped onto every Bank Statement Import row for this bank - never derived from the Transaction-doctype ISIN lookup, always from here"
   },
   {
    "fieldname": "column_break_1",

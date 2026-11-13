@@ -7,6 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "bank",
+  "entity",
   "period",
   "date",
   "column_break_1",
@@ -27,12 +28,27 @@
   "type",
   "sub_cat",
   "transaction_category",
+  "section_break_fund",
+  "fund_name",
+  "ticker",
+  "quantity",
+  "column_break_fund",
+  "security_tax_rate",
+  "entity_rate",
+  "income_tax_rate",
+  "gain_tax_rate",
+  "entity_max_tax_rate",
   "section_break_audit",
   "source",
   "import_reference",
   "bank_statement_transaction",
   "reference_no",
   "row_hash",
+  "mapping_status",
+  "map_method",
+  "matched_via",
+  "confidence",
+  "pushed_to_transaction",
   "column_break_audit",
   "classification_status",
   "duplicate_status",
@@ -56,6 +72,14 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "entity",
+   "fieldtype": "Data",
+   "label": "Entity",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Always copied from the Bank's Entity at insert time"
   },
   {
    "fieldname": "period",
@@ -174,6 +198,64 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "section_break_fund",
+   "fieldtype": "Section Break",
+   "label": "Fund Details",
+   "description": "Auto-filled from the matched Transaction record when this row's ISIN resolves to one"
+  },
+  {
+   "fieldname": "fund_name",
+   "fieldtype": "Data",
+   "label": "Fund Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ticker",
+   "fieldtype": "Data",
+   "label": "Ticker",
+   "read_only": 1
+  },
+  {
+   "fieldname": "quantity",
+   "fieldtype": "Float",
+   "label": "Quantity",
+   "description": "Manually entered - not auto-filled, unlike the rest of this section"
+  },
+  {
+   "fieldname": "column_break_fund",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "security_tax_rate",
+   "fieldtype": "Data",
+   "label": "Security Tax Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "entity_rate",
+   "fieldtype": "Data",
+   "label": "Entity Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "income_tax_rate",
+   "fieldtype": "Data",
+   "label": "Income Tax Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gain_tax_rate",
+   "fieldtype": "Data",
+   "label": "Gain Tax Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "entity_max_tax_rate",
+   "fieldtype": "Data",
+   "label": "Entity Max Tax Rate",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_audit",
    "fieldtype": "Section Break",
    "label": "Source & Audit"
@@ -191,7 +273,7 @@
    "fieldname": "import_reference",
    "fieldtype": "Link",
    "label": "Import Reference",
-   "options": "Cashflow Import",
+   "options": "Bank Statement Import",
    "read_only": 1
   },
   {
@@ -215,6 +297,48 @@
    "hidden": 1,
    "read_only": 1,
    "description": "Internal: hash of Bank+Date+Particulars+Debit+Credit, used for Level 2 exact-match duplicate detection"
+  },
+  {
+   "fieldname": "mapping_status",
+   "fieldtype": "Select",
+   "label": "Mapping Status",
+   "options": "\nMapped\nUnmapped",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Set by the Bank Statement Upload wizard's matching engine (or Manual, if a reviewer fixed it on the Review step) when this row was inserted",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "map_method",
+   "fieldtype": "Select",
+   "label": "Map Method",
+   "options": "\nAuto\nManual",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "matched_via",
+   "fieldtype": "Select",
+   "label": "Matched Via",
+   "options": "\nISIN Match\nFund Name Match\nKeyword Rule\nManual\nPre-classified",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "confidence",
+   "fieldtype": "Select",
+   "label": "Confidence",
+   "options": "\nHigh\nMedium\nLow",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pushed_to_transaction",
+   "fieldtype": "Check",
+   "label": "Pushed to Transaction",
+   "default": "0",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Whether a matching record has been created in the Transaction master from this row - set automatically by the Bank Statement Upload wizard's push step, or manually via the Sync to Transactions page"
   },
   {
    "fieldname": "column_break_audit",
@@ -310,20 +434,52 @@
  "owner": "Administrator",
  "permissions": [
   {
-   "create": 1, "delete": 1, "email": 1, "export": 1, "print": 1,
-   "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
   },
   {
-   "create": 1, "delete": 1, "email": 1, "export": 1, "print": 1,
-   "read": 1, "report": 1, "role": "Cashflow Manager", "share": 1, "write": 1
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Cashflow Manager",
+   "share": 1,
+   "write": 1
   },
   {
-   "create": 0, "delete": 0, "email": 0, "export": 1, "print": 1,
-   "read": 1, "report": 1, "role": "Cashflow Reviewer", "share": 0, "write": 1
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Cashflow Reviewer",
+   "share": 0,
+   "write": 1
   },
   {
-   "create": 0, "delete": 0, "email": 0, "export": 1, "print": 1,
-   "read": 1, "report": 1, "role": "Cashflow Viewer", "share": 0, "write": 0
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Cashflow Viewer",
+   "share": 0,
+   "write": 0
   }
  ],
  "sort_field": "date",

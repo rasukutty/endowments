@@ -1,27 +1,41 @@
 {
  "actions": [],
- "allow_rename": 1,
- "autoname": "prompt",
+ "allow_rename": 0,
+ "autoname": "hash",
  "creation": "2025-10-14 22:38:23.111733",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "section_break_2fwa"
+  "label",
+  "new_mis"
  ],
  "fields": [
   {
-   "fieldname": "section_break_2fwa",
-   "fieldtype": "Section Break"
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Label",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The sub-category value shown to users, e.g. \"Buy\", \"Closing Balance - CITI\". Not unique on its own - the same label can appear under several different New MIS categories (e.g. \"Buy\"/\"Sell\"/\"Interest\" repeat under Equity, Commercial Paper, ICD, etc.), which is why this is name-autoname:hash rather than the label itself."
+  },
+  {
+   "fieldname": "new_mis",
+   "fieldtype": "Link",
+   "label": "New MIS",
+   "options": "new mis",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The parent New MIS category this sub-category belongs to"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-10-14 22:38:37.462034",
+ "modified": "2026-11-12 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "sub category",
- "naming_rule": "Set by user",
+ "naming_rule": "Random",
  "owner": "Administrator",
  "permissions": [
   {
@@ -35,10 +49,35 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Cashflow Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Cashflow Viewer",
+   "share": 0,
+   "write": 0
   }
  ],
  "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "title_field": "label"
 }

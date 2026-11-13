@@ -12,6 +12,7 @@
   "priority",
   "active",
   "section_break_1",
+  "source_transaction",
   "asset_nature",
   "category",
   "isin",
@@ -67,6 +68,13 @@
    "label": "Classification to apply"
   },
   {
+   "fieldname": "source_transaction",
+   "fieldtype": "Link",
+   "label": "Source Transaction",
+   "options": "Transaction",
+   "description": "Pick a historical Transaction record - ISIN/Type/New MIS/Sub-Cat below are fetched from it automatically. Asset Nature/Category/Transaction Category have no equivalent field on Transaction, so they're still set manually."
+  },
+  {
    "fieldname": "asset_nature",
    "fieldtype": "Data",
    "label": "Asset Nature"
@@ -79,7 +87,9 @@
   {
    "fieldname": "isin",
    "fieldtype": "Data",
-   "label": "ISIN"
+   "label": "ISIN",
+   "fetch_from": "source_transaction.isin",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_1",
@@ -88,17 +98,23 @@
   {
    "fieldname": "new_mis",
    "fieldtype": "Data",
-   "label": "New MIS"
+   "label": "New MIS",
+   "fetch_from": "source_transaction.new_mis",
+   "read_only": 1
   },
   {
    "fieldname": "type",
    "fieldtype": "Data",
-   "label": "Type"
+   "label": "Type",
+   "fetch_from": "source_transaction.type",
+   "read_only": 1
   },
   {
    "fieldname": "sub_cat",
    "fieldtype": "Data",
-   "label": "Sub-Cat"
+   "label": "Sub-Cat",
+   "fetch_from": "source_transaction.sub_cat",
+   "read_only": 1
   },
   {
    "fieldname": "transaction_category",

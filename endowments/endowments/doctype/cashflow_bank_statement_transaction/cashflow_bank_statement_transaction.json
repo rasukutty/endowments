@@ -31,7 +31,7 @@
    "fieldname": "import_reference",
    "fieldtype": "Link",
    "label": "Import Reference",
-   "options": "Cashflow Import",
+   "options": "Bank Statement Import",
    "in_list_view": 1,
    "reqd": 1
   },
