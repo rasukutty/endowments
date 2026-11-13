@@ -118,14 +118,14 @@ def create_workspace():
 	# then reference records/masters - each with its own distinct icon
 	# (no two shortcuts share an icon, so the sidebar reads at a glance).
 	shortcut("Bank Statement Upload", "Page", "bank-statement-upload", color="#2563eb", icon="upload")
-	shortcut("Needs Review", "Page", "cashflow-needs-review", color="#d97706", icon="warning")
+	shortcut("Needs Review", "Page", "cashflow-needs-review", color="#d97706", icon="triangle-alert")
 	shortcut("Duplicate Review", "Page", "cashflow-duplicate-review", color="#dc2626", icon="copy")
 	shortcut("Sync to Transactions", "Page", "sync-to-transactions", color="#2563eb", icon="repeat")
 	shortcut("Cashflow Summary", "Page", "cashflow-summary", color="#0d9488", icon="dashboard")
 
 	shortcut("Cashflow", "DocType", "Cashflow", doc_view="List", color="#16a34a", icon="table")
 	shortcut("Transactions", "DocType", "Transaction", doc_view="List", color="#6b7280", icon="database")
-	shortcut("Cashflow Bank", "DocType", "Cashflow Bank", doc_view="List", color="#6b7280", icon="bank")
+	shortcut("Cashflow Bank", "DocType", "Cashflow Bank", doc_view="List", color="#6b7280", icon="landmark")
 	shortcut("Classification Rules", "DocType", "Cashflow Classification Rule", doc_view="List", color="#6b7280", icon="filter")
 	shortcut("New MIS Map", "Page", "new-mis-map", color="#2563eb", icon="grid")
 	shortcut("Fund Name", "DocType", "fund name", doc_view="List", color="#6b7280", icon="tag")
@@ -166,3 +166,47 @@ def sync_sidebar_item_icons(workspace_name):
 		icon = icon_by_label.get(item.label)
 		if icon:
 			frappe.db.set_value("Workspace Sidebar Item", item.name, "icon", icon)
+
+
+def merge_cashflow_shortcuts_into_sidebar(target_sidebar="Endowments"):
+	"""Adds every Cashflow Management shortcut into an EXISTING sidebar
+	(default: "Endowments") as new items, rather than relying on a second,
+	separate "Cashflow Management" sidebar - whichever sidebar Frappe's
+	left-nav resolver happens to pick for a given module (by exact name
+	match - see sidebar.js's show_sidebar_for_module) needs to actually
+	carry the Cashflow links itself, or they never show up no matter how
+	complete the other sidebar is. Purely additive: never deletes the
+	target sidebar or any of its existing items, and skips any shortcut
+	whose label is already present so re-running this is always safe."""
+	if not frappe.db.exists("Workspace", "Cashflow Management"):
+		return
+	if not frappe.db.exists("Workspace Sidebar", target_sidebar):
+		frappe.get_doc({
+			"doctype": "Workspace Sidebar", "name": target_sidebar, "title": target_sidebar,
+		}).insert(ignore_permissions=True)
+
+	sidebar = frappe.get_doc("Workspace Sidebar", target_sidebar)
+	existing_labels = {item.label for item in sidebar.items}
+
+	shortcuts = frappe.get_all(
+		"Workspace Shortcut",
+		filters={"parent": "Cashflow Management", "parenttype": "Workspace"},
+		fields=["label", "link_to", "type", "icon"],
+		order_by="idx asc",
+	)
+	next_idx = (max((item.idx or 0 for item in sidebar.items), default=0)) + 1
+	added = 0
+	for s in shortcuts:
+		if s.label in existing_labels:
+			continue
+		sidebar.append("items", {
+			"label": s.label, "link_to": s.link_to, "link_type": s.type,
+			"type": "Link", "icon": s.icon, "idx": next_idx,
+		})
+		existing_labels.add(s.label)
+		next_idx += 1
+		added += 1
+
+	if added:
+		sidebar.save(ignore_permissions=True)
+	return added

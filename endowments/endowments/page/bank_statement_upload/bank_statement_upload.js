@@ -87,6 +87,11 @@ $('<style id="bsu-styles">').text(`
   .bsu-card-header-icon { color: var(--ink-500); display: flex; align-items: center; }
   .bsu-card-header h3 { font-size: 12.5px; font-weight: 600; color: var(--ink); margin: 0; text-transform: uppercase; letter-spacing: .4px; }
   .bsu-card-header p { font-size: 11.5px; color: var(--ink-500); margin: 2px 0 0; }
+  .bsu-card-header.collapsible { cursor: pointer; justify-content: space-between; }
+  .bsu-card-header-left { display: flex; align-items: center; gap: 10px; }
+  .bsu-chevron { color: var(--ink-500); display: flex; align-items: center; transition: transform .15s; }
+  .bsu-card.collapsed .bsu-chevron { transform: rotate(-90deg); }
+  .bsu-card.collapsed .bsu-card-body { display: none; }
   .bsu-card-body { padding: 18px; }
 
   .bsu-type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
@@ -167,9 +172,10 @@ $('<style id="bsu-styles">').text(`
     background: var(--canvas-alt); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 14px; margin-bottom: var(--gap);
   }
 
-  .bsu-history-modal .modal-dialog { max-width: 98vw; width: 98vw; }
-  .bsu-history-modal .modal-content { max-height: 88vh; }
-  .bsu-history-modal .modal-body { max-height: calc(88vh - 130px); overflow-y: auto; }
+  .bsu-history-modal .modal-dialog { max-width: 98vw !important; width: 98vw !important; margin-left: auto !important; margin-right: auto !important; }
+  .bsu-guide-modal .modal-dialog { max-width: 82vw !important; width: 82vw !important; margin-left: auto !important; margin-right: auto !important; }
+  .bsu-history-modal .modal-content, .bsu-guide-modal .modal-content { max-height: 88vh; }
+  .bsu-history-modal .modal-body, .bsu-guide-modal .modal-body { max-height: calc(88vh - 130px); overflow-y: auto; }
 
   .bsu-view-btn {
     border: 1px solid var(--line); background: var(--surface); color: var(--ink-500); border-radius: var(--r-sm);
@@ -239,6 +245,7 @@ $('<style id="bsu-styles">').text(`
 `).appendTo('head');
 
 const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Bank Statement Upload', single_column: true });
+page.add_inner_button('Column Guide', () => showColumnGuideDialog());
 page.add_inner_button('Import History', () => showHistoryDialog());
 page.add_action_item('Sync to Transactions', () => frappe.set_route('sync-to-transactions'));
 page.add_action_item('Cashflow Summary', () => frappe.set_route('cashflow-summary'));
@@ -294,6 +301,7 @@ page.main.html(`
         <div class="bsu-file-picked" id="bsu-file-picked"></div>
       </div>
     </div>
+
     <div class="bsu-nav-row">
       <span></span>
       <button class="bsu-btn bsu-btn-primary" id="bsu-tab1-next" disabled>${__('Next')} ${icon('arrowRight', 14)}</button>
@@ -382,7 +390,6 @@ page.main.html(`
         <button class="bsu-btn" id="bsu-qty-download-template">${icon('download', 14)} Download Template</button>
         <button class="bsu-btn" id="bsu-qty-upload-template">${icon('upload', 14)} Upload Filled Template</button>
         <button class="bsu-btn" id="bsu-qty-refresh">${icon('refresh', 14)} Refresh</button>
-        <span style="font-size:10px;color:var(--ink-500);align-self:center;margin-left:6px" id="bsu-build-marker">build:QTYFIX-20261113-2-DTFIX</span>
       </div>
       <div class="bsu-card-body" style="padding-top:14px">
         <div class="bsu-tbl-scroll">
@@ -423,6 +430,21 @@ page.main.html(`
       </div>
       <div class="bsu-card-body">
         <button class="bsu-btn bsu-btn-primary" id="bsu-push-batch">${icon('upload', 14)} Push This Batch to Transactions</button>
+      </div>
+    </div>
+    <div class="bsu-card" id="bsu-push-dup-card" style="display:none">
+      <div class="bsu-card-header">
+        <div class="bsu-card-header-icon">${icon('alert', 15)}</div>
+        <div><h3>${__('Duplicate Rows Found')}</h3><p>${__('These rows have the same Bank + Date + Debit + Credit as a Cashflow row already pushed earlier, so they were skipped.')}</p></div>
+      </div>
+      <div class="bsu-card-body">
+        <div class="bsu-tbl-scroll">
+          <table class="bsu-tbl" id="bsu-push-dup-tbl" style="width:100%">
+            <thead><tr><th>ID</th><th>Bank</th><th>Date</th><th>Particulars</th><th>Debit</th><th>Credit</th><th>Status</th></tr></thead>
+            <tbody id="bsu-push-dup-tbody"></tbody>
+          </table>
+        </div>
+        <button class="bsu-btn" id="bsu-push-dup-review-btn" style="margin-top:12px">${icon('arrowRight', 14)} ${__('Review in Duplicate Review')}</button>
       </div>
     </div>
     <div class="bsu-nav-row">
@@ -1273,7 +1295,43 @@ function loadPushStats() {
 			$(wrapper).find('#bsu-push-batch').prop('disabled', pushInProgress || !(p.pending > 0));
 		},
 	});
+	loadPushDuplicateRows();
 }
+
+// Shows exactly which pending rows were flagged as duplicates of an
+// already-pushed Cashflow row (same Bank+Date+Debit+Credit), with a link
+// into Duplicate Review (the page that already owns confirm/clear/delete
+// for Cashflow-level duplicates), instead of leaving the reviewer with
+// just a count and no way to see which rows those were.
+function loadPushDuplicateRows() {
+	frappe.call({
+		method: 'endowments.endowments.cashflow_utils.bank_statement_matching.get_import_batch_duplicate_rows',
+		args: { import_name: currentImportName },
+		callback: (r) => {
+			const rows = r.message || [];
+			if (!rows.length) {
+				$(wrapper).find('#bsu-push-dup-card').hide();
+				return;
+			}
+			$(wrapper).find('#bsu-push-dup-tbody').html(rows.map((row) => `
+				<tr>
+					<td>${frappe.utils.escape_html(row.name)}</td>
+					<td>${frappe.utils.escape_html(row.bank || '')}</td>
+					<td>${frappe.datetime.str_to_user(row.date) || ''}</td>
+					<td>${frappe.utils.escape_html(row.particulars || '')}</td>
+					<td>${format_currency(row.debit_amt || 0)}</td>
+					<td>${format_currency(row.credit_amt || 0)}</td>
+					<td>${frappe.utils.escape_html(row.duplicate_status || '')}</td>
+				</tr>
+			`).join(''));
+			$(wrapper).find('#bsu-push-dup-card').show();
+		},
+	});
+}
+
+$(wrapper).find('#bsu-push-dup-review-btn').on('click', () => {
+	frappe.set_route('cashflow-duplicate-review');
+});
 
 $(wrapper).find('#bsu-push-batch').on('click', () => {
 	if (pushInProgress) return;
@@ -1354,7 +1412,14 @@ function runBatchPush(mappedOnly, excludeDuplicates) {
 			if (!r.message || !r.message.queued) {
 				pushInProgress = false;
 				$(wrapper).find('#bsu-push-progress').hide();
-				frappe.msgprint(__('Nothing to push - no eligible rows pending for that option.'));
+				const res = r.message || {};
+				let msg;
+				if (res.reason === 'all_duplicates') {
+					msg = __('Nothing pushed - all {0} row(s) in that scope look like duplicates of transactions already pushed earlier (same Bank + Date + Debit + Credit), and "Skip likely duplicates" was checked. Uncheck it and push again if you want to push them anyway.', [res.duplicate_count || 0]);
+				} else {
+					msg = __('Nothing to push - no eligible rows pending for that option (ISIN/New MIS/Type must be set, and not already pushed).');
+				}
+				frappe.msgprint(msg);
 				loadPushStats();
 				return;
 			}
@@ -1419,6 +1484,34 @@ function statusBadgeBsu(status) {
 function commentWhen(dt) {
 	try { return frappe.datetime.comment_when(dt); } catch (e) { return dt; }
 }
+function showColumnGuideDialog() {
+	const d = new frappe.ui.Dialog({ title: __('Column Guide'), size: 'extra-large', fields: [{ fieldname: 'bsu_guide_area', fieldtype: 'HTML' }] });
+	d.$wrapper.addClass('bsu-guide-modal');
+	d.fields_dict.bsu_guide_area.$wrapper.html(`
+		<div class="bsu-tbl-scroll" style="margin-bottom:4px">
+			<table class="bsu-tbl" id="bsu-guide-breakdown" style="width:100%">
+				<thead><tr><th>${__('Transaction Field')}</th><th>${__('Bulk Cash Sheet')}</th><th>${__('Bank Transaction Sheet')}</th></tr></thead>
+				<tbody>
+					<tr><td>Date</td><td>DATE column</td><td>Value Date column</td></tr>
+					<tr><td>ISIN</td><td>ISIN column</td><td>not in file - extracted from Narrative text</td></tr>
+					<tr><td>Fund Name</td><td>not a direct column</td><td>not in file - pulled from matched Transaction history</td></tr>
+					<tr><td>Type</td><td>Type column</td><td>not in file - auto-matched via ISIN lookup</td></tr>
+					<tr><td>New MIS</td><td>New MIS column</td><td>not in file - auto-matched via ISIN lookup</td></tr>
+					<tr><td>Sub-Cat</td><td>Sub-Cat column</td><td>not in file - auto-matched via ISIN lookup</td></tr>
+					<tr><td>Transaction Category</td><td>Transaction Category column</td><td>not in file - auto-matched via ISIN lookup / keyword rule</td></tr>
+					<tr><td>Ticker, Security/Entity/Income/Gain Tax Rate</td><td>not in sheet - pulled from matched Transaction history</td><td>same - pulled from matched Transaction history</td></tr>
+					<tr><td>Quantity</td><td>not in file - entered manually (Quantity step)</td><td>not in file - entered manually (Quantity step)</td></tr>
+					<tr><td><b>Unit Cost</b></td><td>not in file - <b>left empty</b></td><td>not in file - <b>left empty</b></td></tr>
+					<tr><td><b>Value at Cost</b></td><td>= sheet's own Amount with sign column</td><td>computed from Debit+Credit - no such column in file</td></tr>
+					<tr><td><b>Total Cost</b></td><td>= sheet's own Amount column</td><td>computed from Debit+Credit - no such column in file</td></tr>
+					<tr><td>Amount</td><td>computed, matches sheet's own Amount column</td><td>= abs() of the file's own Transaction Amount column</td></tr>
+				</tbody>
+			</table>
+		</div>
+	`);
+	d.show();
+}
+
 let _dtHistory = null;
 
 function showHistoryDialog() {
@@ -1505,6 +1598,18 @@ function resumeImportBatch(importName, readOnly) {
 	// defaults checked, which would show 0 rows for a fully-pushed/fully-
 	// mapped batch and look like the view is broken).
 	$(wrapper).find('#bsu-only-unmapped').prop('checked', false);
+
+	// Jumping straight to Tab 3 never touches Tab 2 at all - its "Parsing
+	// and inserting into Cashflow..." spinner is only ever meant to show
+	// transiently during a LIVE upload, but since nothing hides it for a
+	// resumed batch, clicking Back from Tab 3 landed on that same spinner
+	// frozen forever, looking like an import had gotten stuck. Populate
+	// Tab 2 with this batch's actual rows too, so Back shows real data
+	// instead.
+	$(wrapper).find('#bsu-insert-progress').hide();
+	$(wrapper).find('#bsu-tab2-next').prop('disabled', false);
+	loadInsertRows('all');
+
 	goToTab(3);
 	loadReviewRows();
 }
