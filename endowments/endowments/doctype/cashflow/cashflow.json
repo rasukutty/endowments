@@ -32,6 +32,7 @@
   "fund_name",
   "ticker",
   "quantity",
+  "unit_cost",
   "column_break_fund",
   "security_tax_rate",
   "entity_rate",
@@ -219,6 +220,13 @@
    "fieldname": "quantity",
    "fieldtype": "Float",
    "label": "Quantity",
+   "description": "Manually entered - not auto-filled, unlike the rest of this section"
+  },
+  {
+   "fieldname": "unit_cost",
+   "fieldtype": "Float",
+   "label": "Unit Cost",
+   "precision": "9",
    "description": "Manually entered - not auto-filled, unlike the rest of this section"
   },
   {

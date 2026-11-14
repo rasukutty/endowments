@@ -22,8 +22,6 @@
   "total_cost",
   "transaction_type",
   "transaction_category",
-  "amount",
-  "amount_with_sign",
   "isin_ticker",
   "ticker",
   "security_tax_rate",
@@ -120,14 +118,16 @@
    "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Value at cost",
-   "precision": "9"
+   "precision": "2",
+   "description": "The source Cashflow row's Amount with Sign (signed cash amount) when pushed"
   },
   {
    "fieldname": "total_cost",
    "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Total Cost",
-   "precision": "9"
+   "precision": "2",
+   "description": "The source Cashflow row's Amount (unsigned cash amount) when pushed"
   },
   {
    "fieldname": "transaction_type",
@@ -143,19 +143,6 @@
    "label": "Transaction Category",
    "in_standard_filter": 1,
    "description": "Copied from the source Cashflow row's own Transaction Category (e.g. Buy/Sell/Expenses/Interbank) when pushed"
-  },
-  {
-   "fieldname": "amount",
-   "fieldtype": "Currency",
-   "label": "Amount",
-   "read_only": 1,
-   "description": "The cash amount from the source Cashflow row that funded/produced this transaction"
-  },
-  {
-   "fieldname": "amount_with_sign",
-   "fieldtype": "Currency",
-   "label": "Amount with Sign",
-   "read_only": 1
   },
   {
    "fieldname": "isin_ticker",

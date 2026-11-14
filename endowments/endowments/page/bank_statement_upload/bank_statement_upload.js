@@ -161,11 +161,11 @@ $('<style id="bsu-styles">').text(`
 
   input[type="checkbox"].bsu-row-check, #bsu-check-all { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
   input[type="checkbox"].bsu-qty-row-check, #bsu-qty-check-all { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
-  .bsu-qty-input {
+  .bsu-qty-input, .bsu-unit-cost-input {
     width: 110px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px;
     font-size: 12.5px; color: var(--ink); background: var(--surface); outline: none; font-family: inherit;
   }
-  .bsu-qty-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-tint); }
+  .bsu-qty-input:focus, .bsu-unit-cost-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-tint); }
 
   .bsu-readonly-banner {
     display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: var(--ink-700);
@@ -210,6 +210,10 @@ $('<style id="bsu-styles">').text(`
   .bsu-card .paginate_button.current, .bsu-card .paginate_button.current:hover,
   .bsu-history-modal .paginate_button.current, .bsu-history-modal .paginate_button.current:hover {
     background: var(--primary) !important; color: #fff !important; border-color: var(--primary) !important;
+  }
+  .bsu-card .paginate_button:hover:not(.current), .bsu-card .paginate_button:not(.disabled):hover:not(.current),
+  .bsu-history-modal .paginate_button:hover:not(.current), .bsu-history-modal .paginate_button:not(.disabled):hover:not(.current) {
+    background: var(--canvas-alt) !important; color: var(--ink-700) !important; border-color: var(--line) !important;
   }
 
   .bsu-progress { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 22px; margin-bottom: var(--gap); box-shadow: var(--sh-sm); }
@@ -385,7 +389,7 @@ page.main.html(`
     <div class="bsu-card">
       <div class="bsu-toolbar">
         <span class="bsu-selected-count" id="bsu-qty-selected-count">0 selected</span>
-        <button class="bsu-btn" id="bsu-qty-bulk-edit" disabled>${icon('edit', 14)} Bulk Edit Quantity</button>
+        <button class="bsu-btn" id="bsu-qty-bulk-edit" disabled>${icon('edit', 14)} Bulk Edit Quantity / Unit Cost</button>
         <span style="flex:1"></span>
         <button class="bsu-btn" id="bsu-qty-download-template">${icon('download', 14)} Download Template</button>
         <button class="bsu-btn" id="bsu-qty-upload-template">${icon('upload', 14)} Upload Filled Template</button>
@@ -397,7 +401,7 @@ page.main.html(`
             <thead><tr>
               <th><input type="checkbox" id="bsu-qty-check-all" autocomplete="off"></th>
               <th>Bank</th><th>Date</th><th>Particulars</th>
-              <th>Debit</th><th>Credit</th><th>ISIN</th><th>Quantity</th>
+              <th>Debit</th><th>Credit</th><th>ISIN</th><th>Quantity</th><th>Unit Cost</th>
             </tr></thead>
             <tbody id="bsu-qty-tbody"></tbody>
           </table>
@@ -1130,6 +1134,7 @@ async function renderQuantityRows(rows) {
 			<td>${fmt(row.credit_amt)}</td>
 			<td>${row.isin || '—'}</td>
 			<td><input type="number" step="any" class="bsu-qty-input" data-name="${row.name}" value="${row.quantity ? row.quantity : ''}" placeholder="${__('(none)')}" autocomplete="off"></td>
+			<td><input type="number" step="any" class="bsu-unit-cost-input" data-name="${row.name}" value="${row.unit_cost ? row.unit_cost : ''}" placeholder="${__('(none)')}" autocomplete="off"></td>
 		</tr>
 	`).join(''));
 	// Belt-and-suspenders against the browser's own form-data restoration
@@ -1143,6 +1148,10 @@ async function renderQuantityRows(rows) {
 		const row = qtyRowsByName[$(this).data('name')];
 		this.value = row && row.quantity ? row.quantity : '';
 	});
+	tbody.find('.bsu-unit-cost-input').each(function () {
+		const row = qtyRowsByName[$(this).data('name')];
+		this.value = row && row.unit_cost ? row.unit_cost : '';
+	});
 
 	if ($.fn && $.fn.DataTable) {
 		_dtQty = $(wrapper).find('#bsu-qty-tbl').DataTable({
@@ -1150,7 +1159,7 @@ async function renderQuantityRows(rows) {
 			lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
 			autoWidth: false,
 			order: [],
-			columnDefs: [{ orderable: false, targets: [0, 3, 7] }],
+			columnDefs: [{ orderable: false, targets: [0, 3, 7, 8] }],
 			language: { search: '', searchPlaceholder: __('Search...'), paginate: { first: '«', last: '»', next: '›', previous: '‹' } },
 			drawCallback: function () {
 				$(this).closest('.dataTables_wrapper').find('.paginate_button.current').css({ background: '#4f46e5', color: '#fff', 'border-color': '#4f46e5' });
@@ -1198,25 +1207,58 @@ $(wrapper).on('change', '.bsu-qty-input', function () {
 	});
 });
 
+$(wrapper).on('change', '.bsu-unit-cost-input', function () {
+	const $input = $(this);
+	const name = $input.data('name');
+	const value = $input.val();
+	frappe.call({
+		method: 'endowments.endowments.cashflow_utils.bank_statement_matching.update_import_row_unit_cost',
+		args: { name, unit_cost: value },
+		callback: () => {
+			frappe.show_alert({ message: __('Saved'), indicator: 'green' });
+			loadQuantityRows();
+		},
+	});
+});
+
 $(wrapper).find('#bsu-qty-bulk-edit').on('click', () => {
 	const names = Array.from(qtySelected);
 	if (!names.length) return;
 	const d = new frappe.ui.Dialog({
-		title: __('Bulk Edit Quantity ({0} selected)', [names.length]),
-		fields: [{ fieldname: 'quantity', fieldtype: 'Float', label: __('Quantity'), reqd: 1 }],
+		title: __('Bulk Edit ({0} selected)', [names.length]),
+		fields: [
+			{ fieldname: 'quantity', fieldtype: 'Float', label: __('Quantity') },
+			{ fieldname: 'unit_cost', fieldtype: 'Float', label: __('Unit Cost') },
+		],
 		primary_action_label: __('Apply'),
 		primary_action: (values) => {
+			const hasQty = values.quantity !== null && values.quantity !== undefined && values.quantity !== '';
+			const hasUnitCost = values.unit_cost !== null && values.unit_cost !== undefined && values.unit_cost !== '';
+			if (!hasQty && !hasUnitCost) {
+				frappe.msgprint(__('Set Quantity and/or Unit Cost before applying.'));
+				return;
+			}
 			d.disable_primary_action();
-			frappe.call({
-				method: 'endowments.endowments.cashflow_utils.bank_statement_matching.bulk_update_import_rows_quantity',
-				args: { names: JSON.stringify(names), quantity: values.quantity },
-				callback: (r) => {
-					frappe.show_alert({ message: __('{0} row(s) updated', [(r.message || {}).updated || 0]), indicator: 'green' });
-					d.hide();
-					loadQuantityRows();
-				},
-				error: () => d.enable_primary_action(),
-			});
+			const calls = [];
+			if (hasQty) {
+				calls.push(new Promise((resolve) => frappe.call({
+					method: 'endowments.endowments.cashflow_utils.bank_statement_matching.bulk_update_import_rows_quantity',
+					args: { names: JSON.stringify(names), quantity: values.quantity },
+					callback: resolve,
+				})));
+			}
+			if (hasUnitCost) {
+				calls.push(new Promise((resolve) => frappe.call({
+					method: 'endowments.endowments.cashflow_utils.bank_statement_matching.bulk_update_import_rows_unit_cost',
+					args: { names: JSON.stringify(names), unit_cost: values.unit_cost },
+					callback: resolve,
+				})));
+			}
+			Promise.all(calls).then(() => {
+				frappe.show_alert({ message: __('{0} row(s) updated', [names.length]), indicator: 'green' });
+				d.hide();
+				loadQuantityRows();
+			}).catch(() => d.enable_primary_action());
 		},
 	});
 	d.show();
@@ -1229,8 +1271,8 @@ $(wrapper).find('#bsu-qty-refresh').on('click', loadQuantityRows);
 $(wrapper).find('#bsu-qty-download-template').on('click', () => {
 	const rows = Object.values(qtyRowsByName);
 	if (!rows.length) { frappe.msgprint(__('Nothing to export.')); return; }
-	const header = ['ID', 'Bank', 'Date', 'Particulars', 'ISIN', 'Debit', 'Credit', 'Quantity'];
-	const csvRows = rows.map((r) => [r.name, r.bank || '', r.date || '', r.particulars || '', r.isin || '', r.debit_amt || 0, r.credit_amt || 0, r.quantity != null ? r.quantity : '']);
+	const header = ['ID', 'Bank', 'Date', 'Particulars', 'ISIN', 'Debit', 'Credit', 'Quantity', 'Unit Cost'];
+	const csvRows = rows.map((r) => [r.name, r.bank || '', r.date || '', r.particulars || '', r.isin || '', r.debit_amt || 0, r.credit_amt || 0, r.quantity != null ? r.quantity : '', r.unit_cost != null ? r.unit_cost : '']);
 	const csv = [header, ...csvRows].map((row) => row.map((v) => {
 		const s = v == null ? '' : String(v);
 		return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

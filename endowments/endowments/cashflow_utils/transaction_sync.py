@@ -145,6 +145,7 @@ def push_cashflow_rows_to_transaction(names):
 				"gain_tax_rate": cf.gain_tax_rate,
 				"entity_max_tax_rate": cf.entity_max_tax_rate,
 				"quantity": cf.quantity,
+				"unit_cost": cf.unit_cost,
 				"transaction_date": cf.date,
 				# The cash side of this same event - the amount that actually
 				# moved and what kind of movement it was (Buy/Sell/Expenses/
@@ -152,10 +153,14 @@ def push_cashflow_rows_to_transaction(names):
 				# "Transaction Category" column). Carrying this onto the
 				# Transaction record itself means you can see the cash
 				# movement that funded/produced it without having to
-				# cross-reference the Cashflow row separately.
+				# cross-reference the Cashflow row separately. Reuses the
+				# doctype's own pre-existing Value at Cost/Total Cost fields
+				# (already read everywhere in transaction_report.py for
+				# XIRR/realised-profit calculations) rather than a separate
+				# Amount/Amount with Sign pair that nothing else reads.
 				"transaction_category": cf.transaction_category,
-				"amount": cf.amount,
-				"amount_with_sign": cf.amount_with_sign,
+				"value_at_cost": cf.amount_with_sign,
+				"total_cost": cf.amount,
 			}).insert(ignore_permissions=True)
 			cf.db_set("pushed_to_transaction", 1)
 			created += 1
