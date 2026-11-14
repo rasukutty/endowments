@@ -755,9 +755,18 @@ def _commit_bulk_excel_import(import_name, file_url):
 
 	created = 0
 	processed = 0
+	skipped_balance = 0
 	for raw in raw_rows:
 		processed += 1
 		if not raw.get("bank") or not raw.get("date"):
+			continue
+		# Opening/Closing Balance rows are a running cash total the bank
+		# itself prints at the top/bottom of a statement period, not a real
+		# transaction - explicitly excluded per the user's own instruction,
+		# never inserted into Cashflow at all (so there's nothing left to
+		# push to Transaction either).
+		if (raw.get("type") or "").strip() in ("Opening Balance", "Closing Balance"):
+			skipped_balance += 1
 			continue
 		bank_code = raw["bank"]
 		if bank_code not in bank_cache:

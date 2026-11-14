@@ -131,6 +131,7 @@ $('<style id="bsu-styles">').text(`
   .bsu-nav-row { display: flex; justify-content: space-between; margin-top: var(--gap); }
 
   .bsu-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: var(--gap); }
+  #bsu-quantity-stat-row { grid-template-columns: repeat(5, 1fr); }
   .bsu-stat { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--sh-sm); }
   .bsu-stat.clickable { cursor: pointer; transition: box-shadow .12s; }
   .bsu-stat.clickable:hover { box-shadow: var(--sh); }
@@ -244,7 +245,7 @@ $('<style id="bsu-styles">').text(`
   .bsu-field textarea { resize: vertical; min-height: 60px; }
   .bsu-panel-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); background: var(--canvas-alt); }
 
-  @media (max-width: 1100px) { .bsu-stat-row { grid-template-columns: repeat(2, 1fr); } .bsu-bank-row { grid-template-columns: 1fr; } }
+  @media (max-width: 1100px) { .bsu-stat-row { grid-template-columns: repeat(2, 1fr); } #bsu-quantity-stat-row { grid-template-columns: repeat(2, 1fr); } .bsu-bank-row { grid-template-columns: 1fr; } }
   @media (max-width: 600px) { .bsu-wrap { padding: 14px 16px 40px; } .bsu-stat-row { grid-template-columns: 1fr; } }
 `).appendTo('head');
 
@@ -272,7 +273,7 @@ page.main.html(`
     <div class="bsu-tab active" data-tab="1"><span class="bsu-tab-num">1</span><span class="bsu-tab-label">Upload</span></div>
     <div class="bsu-tab" data-tab="2"><span class="bsu-tab-num">2</span><span class="bsu-tab-label">Insert into Cashflow</span></div>
     <div class="bsu-tab" data-tab="3"><span class="bsu-tab-num">3</span><span class="bsu-tab-label">Review & fix unmapped</span></div>
-    <div class="bsu-tab" data-tab="4"><span class="bsu-tab-num">4</span><span class="bsu-tab-label">Quantity</span></div>
+    <div class="bsu-tab" data-tab="4"><span class="bsu-tab-num">4</span><span class="bsu-tab-label">Quantity / Unit Cost</span></div>
     <div class="bsu-tab" data-tab="5"><span class="bsu-tab-num">5</span><span class="bsu-tab-label">Push to Transactions</span></div>
   </div>
 
@@ -1067,6 +1068,7 @@ $(wrapper).find('#bsu-tab3-next').on('click', () => { goToTab(4); loadQuantityRo
 let qtyRowsByName = {};
 let qtySelected = new Set();
 let _dtQty = null;
+let _dtPushDup = null;
 
 // Same race guard Tab 3's loadReviewRows() already relies on - this tab can
 // get a reload triggered from more than one place in quick succession
@@ -1096,10 +1098,13 @@ function loadQuantityRows() {
 
 function renderQuantityStats(rows) {
 	const filled = rows.filter((row) => row.quantity != null && row.quantity !== 0).length;
+	const unitCostFilled = rows.filter((row) => row.unit_cost != null && row.unit_cost !== 0).length;
 	$(wrapper).find('#bsu-quantity-stat-row').html([
 		statCard('neutral', 'folder', 'Total In Batch', rows.length),
 		statCard('neutral', 'check', 'Quantity Filled', filled),
 		statCard('blue', 'alert', 'Quantity Missing', rows.length - filled),
+		statCard('neutral', 'check', 'Unit Cost Filled', unitCostFilled),
+		statCard('blue', 'alert', 'Unit Cost Missing', rows.length - unitCostFilled),
 	].join(''));
 }
 
@@ -1345,16 +1350,23 @@ function loadPushStats() {
 // into Duplicate Review (the page that already owns confirm/clear/delete
 // for Cashflow-level duplicates), instead of leaving the reviewer with
 // just a count and no way to see which rows those were.
-function loadPushDuplicateRows() {
+async function loadPushDuplicateRows() {
 	frappe.call({
 		method: 'endowments.endowments.cashflow_utils.bank_statement_matching.get_import_batch_duplicate_rows',
 		args: { import_name: currentImportName },
-		callback: (r) => {
+		callback: async (r) => {
 			const rows = r.message || [];
 			if (!rows.length) {
 				$(wrapper).find('#bsu-push-dup-card').hide();
 				return;
 			}
+			// Destroy before writing new HTML, not after - see the big comment
+			// on renderQuantityRows for why the order matters (DataTables'
+			// own .destroy() otherwise reverts to whatever HTML existed at
+			// the very first .DataTable() call on this element).
+			await loadDataTablesCDN();
+			if (_dtPushDup) { _dtPushDup.destroy(); _dtPushDup = null; }
+
 			$(wrapper).find('#bsu-push-dup-tbody').html(rows.map((row) => `
 				<tr>
 					<td>${frappe.utils.escape_html(row.name)}</td>
@@ -1367,6 +1379,19 @@ function loadPushDuplicateRows() {
 				</tr>
 			`).join(''));
 			$(wrapper).find('#bsu-push-dup-card').show();
+
+			if ($.fn && $.fn.DataTable) {
+				_dtPushDup = $(wrapper).find('#bsu-push-dup-tbl').DataTable({
+					pageLength: 25,
+					lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
+					autoWidth: false,
+					order: [],
+					language: { search: '', searchPlaceholder: __('Search...'), paginate: { first: '«', last: '»', next: '›', previous: '‹' } },
+					drawCallback: function () {
+						$(this).closest('.dataTables_wrapper').find('.paginate_button.current').css({ background: '#4f46e5', color: '#fff', 'border-color': '#4f46e5' });
+					},
+				});
+			}
 		},
 	});
 }
