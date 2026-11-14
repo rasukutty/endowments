@@ -177,36 +177,49 @@ def merge_cashflow_shortcuts_into_sidebar(target_sidebar="Endowments"):
 	carry the Cashflow links itself, or they never show up no matter how
 	complete the other sidebar is. Purely additive: never deletes the
 	target sidebar or any of its existing items, and skips any shortcut
-	whose label is already present so re-running this is always safe."""
+	whose label is already present so re-running this is always safe.
+
+	Some sites have a stale `DocType.module` pointer for "Workspace Sidebar"
+	left over from an earlier Frappe version (production's says "Core";
+	the controller actually lives under "Desk" in every Frappe source this
+	app has ever shipped against) - so `frappe.db.exists("DocType", ...)`
+	isn't a reliable way to tell whether this doctype is actually usable
+	here, and the only thing that catches that is trying the real
+	operation and seeing if the controller import blows up. Any such
+	failure makes this whole merge a no-op instead of crashing migrate."""
 	if not frappe.db.exists("Workspace", "Cashflow Management"):
 		return
-	if not frappe.db.exists("Workspace Sidebar", target_sidebar):
-		frappe.get_doc({
-			"doctype": "Workspace Sidebar", "name": target_sidebar, "title": target_sidebar,
-		}).insert(ignore_permissions=True)
 
-	sidebar = frappe.get_doc("Workspace Sidebar", target_sidebar)
-	existing_labels = {item.label for item in sidebar.items}
+	try:
+		if not frappe.db.exists("Workspace Sidebar", target_sidebar):
+			frappe.get_doc({
+				"doctype": "Workspace Sidebar", "name": target_sidebar, "title": target_sidebar,
+			}).insert(ignore_permissions=True)
 
-	shortcuts = frappe.get_all(
-		"Workspace Shortcut",
-		filters={"parent": "Cashflow Management", "parenttype": "Workspace"},
-		fields=["label", "link_to", "type", "icon"],
-		order_by="idx asc",
-	)
-	next_idx = (max((item.idx or 0 for item in sidebar.items), default=0)) + 1
-	added = 0
-	for s in shortcuts:
-		if s.label in existing_labels:
-			continue
-		sidebar.append("items", {
-			"label": s.label, "link_to": s.link_to, "link_type": s.type,
-			"type": "Link", "icon": s.icon, "idx": next_idx,
-		})
-		existing_labels.add(s.label)
-		next_idx += 1
-		added += 1
+		sidebar = frappe.get_doc("Workspace Sidebar", target_sidebar)
+		existing_labels = {item.label for item in sidebar.items}
 
-	if added:
-		sidebar.save(ignore_permissions=True)
-	return added
+		shortcuts = frappe.get_all(
+			"Workspace Shortcut",
+			filters={"parent": "Cashflow Management", "parenttype": "Workspace"},
+			fields=["label", "link_to", "type", "icon"],
+			order_by="idx asc",
+		)
+		next_idx = (max((item.idx or 0 for item in sidebar.items), default=0)) + 1
+		added = 0
+		for s in shortcuts:
+			if s.label in existing_labels:
+				continue
+			sidebar.append("items", {
+				"label": s.label, "link_to": s.link_to, "link_type": s.type,
+				"type": "Link", "icon": s.icon, "idx": next_idx,
+			})
+			existing_labels.add(s.label)
+			next_idx += 1
+			added += 1
+
+		if added:
+			sidebar.save(ignore_permissions=True)
+		return added
+	except (ImportError, ModuleNotFoundError):
+		return
