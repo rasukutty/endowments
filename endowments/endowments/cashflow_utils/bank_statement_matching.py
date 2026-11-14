@@ -560,11 +560,23 @@ def _commit_bank_statement_import(import_name, file_url, default_bank):
 	for raw in raw_rows:
 		processed += 1
 		if "debit_amt" in raw or "credit_amt" in raw:
-			debit_amt = _parse_raw_amount(raw.get("debit_amt"))
-			credit_amt = _parse_raw_amount(raw.get("credit_amt"))
+			# A real bank export's own Debit column is a plain positive
+			# magnitude in its own right (separate from Credit) - force it
+			# negative here so Cashflow.debit_amt always follows the same
+			# sign convention as the Bulk Pre-Classified Excel path (verified
+			# against 12,000+ real rows there), where Debit is negative and
+			# Credit is positive. abs() first so an already-negative source
+			# value (rare, but seen) isn't flipped back to positive.
+			debit_amt = -abs(_parse_raw_amount(raw.get("debit_amt")))
+			credit_amt = abs(_parse_raw_amount(raw.get("credit_amt")))
 		else:
+			# Single signed "Transaction Amount" column - negative already
+			# means a debit in the source file, so debit_amt should stay
+			# negative too (previously flipped positive here, which made
+			# Total/Amount with sign always negative regardless of
+			# direction for every row that went through this branch).
 			signed = _parse_raw_amount(raw.get("amount_with_sign"))
-			debit_amt = -signed if signed < 0 else 0.0
+			debit_amt = signed if signed < 0 else 0.0
 			credit_amt = signed if signed > 0 else 0.0
 
 		row = {"mapping_status": "Unmapped", "particulars": raw.get("particulars"), "narrative": raw.get("narrative")}
@@ -743,9 +755,18 @@ def _commit_bulk_excel_import(import_name, file_url):
 
 	created = 0
 	processed = 0
+	skipped_balance = 0
 	for raw in raw_rows:
 		processed += 1
 		if not raw.get("bank") or not raw.get("date"):
+			continue
+		# Opening/Closing Balance rows are a running cash total the bank
+		# itself prints at the top/bottom of a statement period, not a real
+		# transaction - explicitly excluded per the user's own instruction,
+		# never inserted into Cashflow at all (so there's nothing left to
+		# push to Transaction either).
+		if (raw.get("type") or "").strip() in ("Opening Balance", "Closing Balance"):
+			skipped_balance += 1
 			continue
 		bank_code = raw["bank"]
 		if bank_code not in bank_cache:
@@ -839,7 +860,7 @@ def get_import_batch_rows(import_name, only_unmapped=0, mapping_status=None, sta
 		fields=["name", "bank", "date", "particulars", "reference_no", "debit_amt", "credit_amt",
 				"isin", "fund_name", "asset_nature", "category", "new_mis", "type",
 				"sub_cat", "transaction_category", "mapping_status", "map_method",
-				"matched_via", "confidence", "pushed_to_transaction", "quantity"],
+				"matched_via", "confidence", "pushed_to_transaction", "quantity", "unit_cost"],
 		order_by="date desc",
 		start=int(start), page_length=int(page_length),
 	)
@@ -925,20 +946,27 @@ def _find_duplicate_against_pushed(names):
 	for."""
 	if not names:
 		return set()
-	rows = frappe.get_all(
-		"Cashflow", filters={"name": ["in", names]},
-		fields=["name", "bank", "date", "debit_amt", "credit_amt"],
+	# One self-joined query instead of a per-row frappe.db.exists() loop -
+	# the latter was fine for a small batch but took noticeably long (and
+	# visibly delayed the Push dialog opening) on a 2,000+ row one, since
+	# it issued one full SQL round trip per row.
+	placeholders = ", ".join(["%s"] * len(names))
+	rows = frappe.db.sql(
+		f"""
+		select distinct c1.name
+		from `tabCashflow` c1
+		inner join `tabCashflow` c2
+			on c2.bank = c1.bank
+			and c2.date = c1.date
+			and coalesce(c2.debit_amt, 0) = coalesce(c1.debit_amt, 0)
+			and coalesce(c2.credit_amt, 0) = coalesce(c1.credit_amt, 0)
+			and c2.pushed_to_transaction = 1
+			and c2.name != c1.name
+		where c1.name in ({placeholders})
+		""",
+		tuple(names),
 	)
-	dup_names = set()
-	for r in rows:
-		if frappe.db.exists("Cashflow", {
-			"name": ["!=", r.name],
-			"pushed_to_transaction": 1,
-			"bank": r.bank, "date": r.date,
-			"debit_amt": r.debit_amt or 0, "credit_amt": r.credit_amt or 0,
-		}):
-			dup_names.add(r.name)
-	return dup_names
+	return {r[0] for r in rows}
 
 
 @frappe.whitelist()
@@ -958,11 +986,19 @@ def push_import_batch_to_transaction(import_name, mapped_only=0, exclude_duplica
 		or_filters=_ELIGIBLE_OR_FILTERS,
 		pluck="name",
 	)
+	if not names:
+		return {"queued": False, "total": 0, "reason": "no_eligible"}
+
 	if int(exclude_duplicates or 0):
+		before_count = len(names)
 		dup = _find_duplicate_against_pushed(names)
 		names = [n for n in names if n not in dup]
-	if not names:
-		return {"queued": False, "total": 0}
+		if not names:
+			# Everything in scope was eligible, but every single one of them
+			# also looked like a duplicate of an already-pushed row - worth
+			# saying explicitly, since "nothing to push" alone makes it look
+			# like the scope itself was empty (it wasn't).
+			return {"queued": False, "total": 0, "reason": "all_duplicates", "duplicate_count": before_count}
 
 	frappe.enqueue(
 		"endowments.endowments.cashflow_utils.transaction_sync.push_cashflow_rows_to_transaction",
@@ -971,6 +1007,31 @@ def push_import_batch_to_transaction(import_name, mapped_only=0, exclude_duplica
 		names=json.dumps(names),
 	)
 	return {"queued": True, "total": len(names)}
+
+
+@frappe.whitelist()
+def get_import_batch_duplicate_rows(import_name, mapped_only=0):
+	"""Row-level detail behind duplicate_candidates_mapped/_all above - so the
+	Push panel can list exactly which rows were flagged, not just a count,
+	and point the reviewer at Duplicate Review (where Cashflow-level
+	duplicate status is actually confirmed/cleared) instead of leaving them
+	to guess which rows those were."""
+	from endowments.endowments.cashflow_utils.transaction_sync import _ELIGIBLE_OR_FILTERS
+
+	base = {"import_reference": import_name, "pushed_to_transaction": 0}
+	if int(mapped_only or 0):
+		base["mapping_status"] = "Mapped"
+	names = frappe.get_all("Cashflow", filters=base, or_filters=_ELIGIBLE_OR_FILTERS, pluck="name")
+	dup_names = _find_duplicate_against_pushed(names)
+	if not dup_names:
+		return []
+	rows = frappe.get_all(
+		"Cashflow",
+		filters={"name": ["in", list(dup_names)]},
+		fields=["name", "bank", "date", "particulars", "debit_amt", "credit_amt", "duplicate_status"],
+		order_by="date desc",
+	)
+	return rows
 
 
 @frappe.whitelist()
@@ -1001,12 +1062,20 @@ def get_import_batch_push_options(import_name):
 		or_filters=_ELIGIBLE_OR_FILTERS, pluck="name")
 	all_names = frappe.get_all(
 		"Cashflow", filters=base, or_filters=_ELIGIBLE_OR_FILTERS, pluck="name")
+
+	# mapped_names is always a subset of all_names (same eligibility filter,
+	# just additionally scoped to Mapped) - compute the duplicate check once
+	# against the larger set and derive the smaller one by intersection,
+	# instead of running the same expensive scan twice.
+	dup_all = _find_duplicate_against_pushed(all_names)
+	dup_mapped = dup_all & set(mapped_names)
+
 	return {
 		"mapped_pending": len(mapped_names),
 		"all_eligible_pending": len(all_names),
 		"unmapped_eligible_pending": len(all_names) - len(mapped_names),
-		"duplicate_candidates_mapped": len(_find_duplicate_against_pushed(mapped_names)),
-		"duplicate_candidates_all": len(_find_duplicate_against_pushed(all_names)),
+		"duplicate_candidates_mapped": len(dup_mapped),
+		"duplicate_candidates_all": len(dup_all),
 	}
 
 
@@ -1043,39 +1112,65 @@ def bulk_update_import_rows_quantity(names, quantity):
 	return {"updated": updated}
 
 
+@frappe.whitelist()
+def update_import_row_unit_cost(name, unit_cost):
+	_check_write()
+	frappe.db.set_value("Cashflow", name, "unit_cost", flt(unit_cost) if unit_cost not in (None, "") else None)
+
+
+@frappe.whitelist()
+def bulk_update_import_rows_unit_cost(names, unit_cost):
+	_check_write()
+	names = json.loads(names) if isinstance(names, str) else names
+	value = flt(unit_cost) if unit_cost not in (None, "") else None
+	updated = 0
+	for name in names:
+		frappe.db.set_value("Cashflow", name, "unit_cost", value)
+		updated += 1
+	return {"updated": updated}
+
+
 def _quantity_template_rows(import_name):
 	return frappe.get_all(
 		"Cashflow", filters={"import_reference": import_name},
-		fields=["name", "bank", "date", "particulars", "isin", "debit_amt", "credit_amt", "quantity"],
+		fields=["name", "bank", "date", "particulars", "isin", "debit_amt", "credit_amt", "quantity", "unit_cost"],
 		order_by="date desc",
 	)
 
 
 _QUANTITY_FILE_ID_HEADERS = {"id", "cashflow id", "cashflow", "name"}
 _QUANTITY_FILE_QTY_HEADERS = {"quantity", "qty"}
+_QUANTITY_FILE_UNIT_COST_HEADERS = {"unit cost", "unit_cost", "unitcost"}
 
 
 def _read_id_quantity_rows(file_doc, path):
-	"""Minimal two-column (ID, Quantity) reader for the Quantity-step bulk
-	upload template - deliberately separate from _rows_from_header_and_iter/
+	"""ID/Quantity/Unit Cost reader for the Quantity-step bulk upload
+	template - deliberately separate from _rows_from_header_and_iter/
 	RAW_HEADER_MAP above, which is tailored to raw bank-statement columns
-	(date/amount/particulars aliases) that don't apply here."""
+	(date/amount/particulars aliases) that don't apply here. Unit Cost is
+	optional - a template with only ID+Quantity (the older shape) still
+	works."""
 	def from_header_and_iter(header, rows_iter):
-		id_idx = qty_idx = None
+		id_idx = qty_idx = unit_cost_idx = None
 		for i, cell in enumerate(header):
 			key = str(cell or "").strip().lower()
 			if key in _QUANTITY_FILE_ID_HEADERS and id_idx is None:
 				id_idx = i
 			elif key in _QUANTITY_FILE_QTY_HEADERS and qty_idx is None:
 				qty_idx = i
+			elif key in _QUANTITY_FILE_UNIT_COST_HEADERS and unit_cost_idx is None:
+				unit_cost_idx = i
 		if id_idx is None or qty_idx is None:
 			frappe.throw(_("The uploaded file must have an \"ID\" column and a \"Quantity\" column"))
 		out = []
 		for raw in rows_iter:
 			if raw is None or all(v is None or v == "" for v in raw):
 				continue
-			out.append({"id": raw[id_idx] if id_idx < len(raw) else None,
-						"quantity": raw[qty_idx] if qty_idx < len(raw) else None})
+			out.append({
+				"id": raw[id_idx] if id_idx < len(raw) else None,
+				"quantity": raw[qty_idx] if qty_idx < len(raw) else None,
+				"unit_cost": raw[unit_cost_idx] if unit_cost_idx is not None and unit_cost_idx < len(raw) else None,
+			})
 		return out
 
 	if (file_doc.file_name or "").lower().endswith(".csv"):
@@ -1100,13 +1195,17 @@ def _read_id_quantity_rows(file_doc, path):
 
 @frappe.whitelist()
 def bulk_set_quantity_from_file(import_name, file_url):
-	"""Applies a Quantity column, bulk-uploaded against the ID column from
-	this batch's own downloaded template (the frontend builds that template
-	client-side from the same rows get_import_batch_rows already returned -
-	no separate "generate template" endpoint needed). Only rows that
-	actually belong to this import batch can be touched, no matter what ID
-	the uploaded file names - this isn't a generic "edit any Cashflow row by
-	ID from a spreadsheet" tool."""
+	"""Applies Quantity (and, if the file has that column too, Unit Cost),
+	bulk-uploaded against the ID column from this batch's own downloaded
+	template (the frontend builds that template client-side from the same
+	rows get_import_batch_rows already returned - no separate "generate
+	template" endpoint needed). Only rows that actually belong to this
+	import batch can be touched, no matter what ID the uploaded file names -
+	this isn't a generic "edit any Cashflow row by ID from a spreadsheet"
+	tool. A row needs a valid Quantity to be touched at all (same as
+	before) - Unit Cost on its own, without Quantity, is skipped, since
+	this template's one row = one Cashflow row grouping only makes sense
+	alongside the field it was originally built for."""
 	_check_write()
 	file_doc = frappe.get_doc("File", {"file_url": file_url})
 	path = file_doc.get_full_path()
@@ -1124,8 +1223,12 @@ def bulk_set_quantity_from_file(import_name, file_url):
 		if not name or name not in valid_names or qty is None:
 			skipped += 1
 			continue
-		frappe.db.set_value("Cashflow", name, "quantity", qty)
-		applied.append({"name": name, "quantity": qty})
+		unit_cost = _parse_quantity(row.get("unit_cost"))
+		values = {"quantity": qty}
+		if unit_cost is not None:
+			values["unit_cost"] = unit_cost
+		frappe.db.set_value("Cashflow", name, values)
+		applied.append({"name": name, "quantity": qty, "unit_cost": unit_cost})
 		updated += 1
 	frappe.db.commit()
 	# `applied` lets the frontend update the on-screen table directly from

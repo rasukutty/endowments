@@ -231,6 +231,16 @@ scheduler_events = {
 # }
 
 
+# The "Endowments" Workspace Sidebar fixture below was exported before the
+# Cashflow shortcuts were merged into it (see
+# patches/v1_0/fix_orphan_cashflow_sidebar.py), so its JSON still has 0
+# items. Fixture sync runs after patches on every `bench migrate` and
+# reimports that stale JSON, wiping the merge straight back out - so the
+# merge has to be re-applied here, after fixture sync, not just as a patch.
+after_migrate = [
+	"endowments.endowments.cashflow_utils.setup.merge_cashflow_shortcuts_into_sidebar",
+]
+
 fixtures = [
     "Workspace Sidebar",
     "Workspace",
