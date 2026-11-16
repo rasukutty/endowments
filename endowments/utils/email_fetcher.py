@@ -238,19 +238,128 @@ def _try_unlock_excel(data, password_hints=None):
 	return data, "Not Applicable", "Could not remove password — file saved as original."
 
 
-def _build_password_list(hints_text):
-	if not hints_text:
+def _build_password_list(hints):
+	"""Accepts newline-separated text or an already-built list of passwords."""
+	if not hints:
 		return []
-	return [l.strip() for l in hints_text.splitlines() if l.strip()]
+	if isinstance(hints, (list, tuple)):
+		return list(hints)
+	return [l.strip() for l in hints.splitlines() if l.strip()]
 
 
-def _unlock_attachment(filename, data, password_hints=None):
+def _get_password_config(settings):
+	"""Read common + category-wise password lists from Email Fetch Settings."""
+	by_category = {}
+	for row in settings.get("category_password_patterns") or []:
+		code = (row.category or "").strip().upper()
+		if not code:
+			continue
+		by_category.setdefault(code, []).extend(_build_password_list(row.password_patterns))
+	return {
+		"common": _build_password_list(settings.pdf_password_hints or ""),
+		"by_category": by_category,
+	}
+
+
+def _passwords_for_file(filename, password_config, category=None):
+	"""
+	Ordered, de-duplicated password list for one attachment:
+	  1. passwords of the given category (or the one parsed from the filename)
+	  2. common passwords
+	  3. every other category's passwords (last resort)
+	"""
+	if not isinstance(password_config, dict):
+		return _build_password_list(password_config)
+
+	by_category = password_config.get("by_category") or {}
+	common = password_config.get("common") or []
+
+	category = (category or "").strip().upper()
+	if by_category and not category:
+		try:
+			from endowments.endowments.page.fund_document_upload.fund_document_api import parse_filename
+			category = (parse_filename(filename).get("category") or "").strip().upper()
+		except Exception:
+			category = ""
+
+	# Matched category first, then common, then other categories as a last
+	# resort (covers files whose category code is missing or mislabelled).
+	ordered = list(by_category.get(category, [])) + list(common)
+	for code, pwds in by_category.items():
+		if code != category:
+			ordered.extend(pwds)
+
+	seen, result = set(), []
+	for pwd in ordered:
+		if pwd not in seen:
+			seen.add(pwd)
+			result.append(pwd)
+	return result
+
+
+def _unlock_attachment(filename, data, password_config=None, category=None):
 	ext = os.path.splitext(filename)[1].lower()
 	if ext == ".pdf":
-		return _try_unlock_pdf(data, password_hints)
+		return _try_unlock_pdf(data, _passwords_for_file(filename, password_config, category))
 	elif ext in (".xlsx", ".xls", ".xlsm"):
-		return _try_unlock_excel(data, password_hints)
+		return _try_unlock_excel(data, _passwords_for_file(filename, password_config, category))
 	return data, "Not Applicable", ""
+
+
+UNLOCKABLE_EXTENSIONS = (".pdf", ".xlsx", ".xls", ".xlsm")
+
+
+def unlock_uploaded_file(file_url, filename, category=None, password_config=None, keep_if_used_by=None):
+	"""
+	Remove the password from an already-uploaded file using the Email Fetch Settings
+	passwords (category-wise first, then common). Used by manual uploads.
+
+	Saves the unlocked copy as a new private File and returns its file_url;
+	returns the original file_url unchanged if the file is not protected or no
+	password works. The old File record is deleted unless another Fund Document
+	(other than `keep_if_used_by`) still points to it.
+	"""
+	if not file_url or not filename:
+		return file_url
+	if os.path.splitext(filename)[1].lower() not in UNLOCKABLE_EXTENSIONS:
+		return file_url
+	try:
+		names = frappe.get_all("File", filters={"file_url": file_url}, pluck="name", limit=1)
+		if not names:
+			return file_url
+		old_file = frappe.get_doc("File", names[0])
+		data = old_file.get_content()
+		if isinstance(data, str):
+			data = data.encode()
+
+		if password_config is None:
+			password_config = _get_password_config(frappe.get_cached_doc("Email Fetch Settings"))
+
+		unlocked, status, _note = _unlock_attachment(filename, data, password_config, category)
+		if status != "Unlocked" or unlocked == data:
+			return file_url
+
+		new_file = frappe.get_doc({
+			"doctype": "File",
+			"file_name": filename,
+			"content": unlocked,
+			"is_private": 1,
+		})
+		new_file.save(ignore_permissions=True)
+
+		used_elsewhere = frappe.db.exists(
+			"Fund Document",
+			{"file": file_url, "name": ["!=", keep_if_used_by or ""]},
+		)
+		if not used_elsewhere:
+			try:
+				frappe.delete_doc("File", old_file.name, ignore_permissions=True, force=True)
+			except Exception:
+				pass
+		return new_file.file_url
+	except Exception:
+		frappe.log_error(frappe.get_traceback(), f"Unlock uploaded file failed: {filename}")
+		return file_url
 
 
 # ─── email cover page + PDF merge ────────────────────────────────────────────
@@ -854,7 +963,7 @@ def _fetch_emails_via_graph(settings):
 	access_token = _get_graph_access_token(settings)
 	headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
 	email_id = settings.email_id
-	password_hints = settings.pdf_password_hints or ""
+	password_hints = _get_password_config(settings)
 
 	resp = requests.get(
 		"https://graph.microsoft.com/v1.0/me/messages",
@@ -1062,7 +1171,7 @@ def _fetch_and_save(settings):
 	use_ssl = int(settings.use_ssl or 1)
 	email_id = settings.email_id
 	auth_method = settings.auth_method or "Password"
-	password_hints = settings.pdf_password_hints or ""
+	password_hints = _get_password_config(settings)
 
 	if use_ssl:
 		mail = imaplib.IMAP4_SSL(host, port)

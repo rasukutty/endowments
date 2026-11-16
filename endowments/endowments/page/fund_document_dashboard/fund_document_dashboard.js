@@ -964,7 +964,7 @@ $('<style id="fdd-styles">').text(`
      FEATURE: DOCUMENT QUICK PREVIEW PANEL
   ═══════════════════════════════════════════════════════ */
   .fdd-preview-overlay {
-    position: fixed; inset: 0; z-index: 1998;
+    position: fixed; inset: 0; z-index: 2100; /* above fund modal (2000) */
     background: rgba(15,23,42,.35);
     opacity: 0; pointer-events: none;
     transition: opacity .25s ease;
@@ -974,7 +974,7 @@ $('<style id="fdd-styles">').text(`
   .fdd-preview-panel {
     position: fixed; top: 50%; left: 50%;
     width: min(1300px, 95vw); height: min(92vh, 1100px);
-    background: #fff; z-index: 1999;
+    background: #fff; z-index: 2101;
     border-radius: 12px;
     box-shadow: 0 20px 60px rgba(0,0,0,.25);
     display: flex; flex-direction: column;

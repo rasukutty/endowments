@@ -29,6 +29,7 @@
   "col4",
   "last_fetched_at",
   "sec_pdf",
+  "category_password_patterns",
   "pdf_password_hints",
   "sec_status",
   "fetch_status",
@@ -201,10 +202,17 @@
    "label": "PDF Password Hints"
   },
   {
-   "description": "One per line. Supports placeholders: {pan}, {dob_ddmmyyyy}, {dob_ddmmyy}. These will be substituted from the matched Fund record. Example:\n{pan}\n{dob_ddmmyyyy}\n{pan}{dob_ddmmyyyy}",
+   "description": "Used for both email fetch and manual upload. The attachment's category's passwords are tried first, then the Common Passwords below, then the other categories' passwords as a last resort.",
+   "fieldname": "category_password_patterns",
+   "fieldtype": "Table",
+   "label": "Category-wise Passwords",
+   "options": "Category Password Pattern"
+  },
+  {
+   "description": "One per line. Tried for every protected attachment after the category-specific passwords.",
    "fieldname": "pdf_password_hints",
    "fieldtype": "Small Text",
-   "label": "Password Patterns to Try"
+   "label": "Common Passwords (all categories)"
   },
   {
    "fieldname": "sec_status",
@@ -227,7 +235,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-06-16 11:29:52.328614",
+ "modified": "2026-11-16 00:00:02.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Email Fetch Settings",

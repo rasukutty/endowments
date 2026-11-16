@@ -41,7 +41,7 @@
    "link_fieldname": "category"
   }
  ],
- "modified": "2026-10-05 00:00:00.000000",
+ "modified": "2026-11-16 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Fund Document Category",
@@ -75,5 +75,6 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "track_changes": 0
+ "track_changes": 0,
+ "search_fields": "category_name"
 }
