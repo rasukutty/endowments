@@ -710,6 +710,14 @@ def save_fund_documents(records):
     now  = now_datetime()
     user = frappe.session.user
 
+    # Password-protected PDFs/Excels are unlocked with the category-wise and
+    # common passwords configured in Email Fetch Settings (same as email fetch).
+    from endowments.utils.email_fetcher import (
+        unlock_uploaded_file, _get_password_config,
+    )
+    password_config = _get_password_config(frappe.get_single("Email Fetch Settings"))
+    unlocked = 0
+
     bulk_fields = [
         'name', 'creation', 'modified', 'modified_by', 'owner', 'docstatus', 'idx',
         'current_fund_status', 'asset_head', 'sub_head', 'file_reference',
@@ -737,6 +745,16 @@ def save_fund_documents(records):
                                        'error': f"No mapping found for Asset Head '{shortcode}' / Sub Head '{sub_name}' in Asset Head Sub Head master."})
                         continue
 
+            file_url = r.get('file_url', '')
+            if file_url:
+                new_url = unlock_uploaded_file(
+                    file_url, r.get('original_filename', ''),
+                    category=r.get('category', ''), password_config=password_config,
+                )
+                if new_url != file_url:
+                    file_url = new_url
+                    unlocked += 1
+
             rows.append([
                 frappe.generate_hash(length=10),
                 now, now, user, user, 0, 0,
@@ -750,7 +768,7 @@ def save_fund_documents(records):
                 cint(r.get('calendar_year', 0)),
                 r.get('quarter', ''),
                 r.get('category', '') or None,
-                r.get('file_url', ''),
+                file_url,
                 r.get('original_filename', ''),
                 r.get('file_extension', ''),
                 cint(r.get('parseable', 0)),
@@ -765,7 +783,7 @@ def save_fund_documents(records):
         frappe.db.bulk_insert('Fund Document', bulk_fields, rows)
         frappe.db.commit()
 
-    return {'saved': saved, 'errors': errors}
+    return {'saved': saved, 'errors': errors, 'unlocked': unlocked}
 
 
 def _sub_head_code(sub_head, asset_short=''):

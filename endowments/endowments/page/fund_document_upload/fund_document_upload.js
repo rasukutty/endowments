@@ -1074,7 +1074,7 @@ $('#btn-import').on('click', async () => {
             const errors = r.message.errors || [];
             frappe.msgprint({
                 title: 'Import Complete',
-                message: `✅ ${saved} records saved.${errors.length ? ' ⚠ ' + errors.length + ' errors.' : ''}`,
+                message: `✅ ${saved} records saved.${r.message.unlocked ? ' 🔓 ' + r.message.unlocked + ' password-protected file(s) unlocked.' : ''}${errors.length ? ' ⚠ ' + errors.length + ' errors.' : ''}`,
                 indicator: errors.length ? 'orange' : 'green'
             });
             $('#btn-import').prop('disabled', false).text('⬆ Import Valid Files');

@@ -2,6 +2,25 @@ import frappe
 from frappe.model.document import Document
 
 class FundDocument(Document):
+    def validate(self):
+        self._unlock_file_if_protected()
+
+    def _unlock_file_if_protected(self):
+        """Remove the PDF/Excel password using the category-wise passwords in
+        Email Fetch Settings when a file is attached from the form.
+        Email-sourced files are already unlocked during fetch."""
+        if not self.file or self.source == "Email":
+            return
+        if not self.is_new() and not self.has_value_changed("file"):
+            return
+        from endowments.utils.email_fetcher import unlock_uploaded_file
+        filename = self.original_filename or self.file.rsplit("/", 1)[-1]
+        new_url = unlock_uploaded_file(
+            self.file, filename, category=self.category, keep_if_used_by=self.name,
+        )
+        if new_url != self.file:
+            self.file = new_url
+
     def after_insert(self):
         self._update_category_counts()
 
