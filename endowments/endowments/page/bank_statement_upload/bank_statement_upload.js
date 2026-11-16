@@ -252,19 +252,32 @@ $('<style id="bsu-styles">').text(`
 const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Bank Statement Upload', single_column: true });
 page.add_inner_button('Column Guide', () => showColumnGuideDialog());
 page.add_inner_button('Import History', () => showHistoryDialog());
-// Same links as the Cashflow Management sidebar (cashflow_utils/setup.py
-// shortcuts), minus this page itself - workflow pages first, then lists/masters.
-page.add_action_item(__('Needs Review'), () => frappe.set_route('cashflow-needs-review'));
-page.add_action_item(__('Duplicate Review'), () => frappe.set_route('cashflow-duplicate-review'));
-page.add_action_item(__('Sync to Transactions'), () => frappe.set_route('sync-to-transactions'));
-page.add_action_item(__('Cashflow Summary'), () => frappe.set_route('cashflow-summary'));
-page.add_action_item(__('New MIS Map'), () => frappe.set_route('new-mis-map'));
-$('<li class="dropdown-divider"></li>').appendTo(page.actions);
-page.add_action_item(__('Cashflow'), () => frappe.set_route('List', 'Cashflow'));
-page.add_action_item(__('Transactions'), () => frappe.set_route('List', 'Transaction'));
-page.add_action_item(__('Cashflow Bank'), () => frappe.set_route('List', 'Cashflow Bank'));
-page.add_action_item(__('Classification Rules'), () => frappe.set_route('List', 'Cashflow Classification Rule'));
-page.add_action_item(__('Fund Name'), () => frappe.set_route('List', 'fund name'));
+// Cashflow navigation - the same Actions menu on every Cashflow page
+// (bank-statement-upload, cashflow-needs-review, cashflow-duplicate-review,
+// sync-to-transactions, cashflow-summary, new-mis-map). Keep the lists
+// identical across those files; the current page is skipped.
+(() => {
+	const here = 'bank-statement-upload';
+	const pages = [
+		['Bank Statement Upload', 'bank-statement-upload'],
+		['Needs Review', 'cashflow-needs-review'],
+		['Duplicate Review', 'cashflow-duplicate-review'],
+		['Sync to Transactions', 'sync-to-transactions'],
+		['Cashflow Summary', 'cashflow-summary'],
+		['New MIS Map', 'new-mis-map'],
+	];
+	const lists = [
+		['Cashflow', 'Cashflow'],
+		['Transactions', 'Transaction'],
+		['Cashflow Bank', 'Cashflow Bank'],
+		['Classification Rules', 'Cashflow Classification Rule'],
+		['Fund Name', 'fund name'],
+	];
+	pages.filter(([, r]) => r !== here)
+		.forEach(([label, r]) => page.add_action_item(__(label), () => frappe.set_route(r)));
+	$('<li class="dropdown-divider"></li>').appendTo(page.actions);
+	lists.forEach(([label, dt]) => page.add_action_item(__(label), () => frappe.set_route('List', dt)));
+})();
 
 $(wrapper).css({ 'max-width': '100%', 'padding': '0' });
 $(wrapper).parents('.page-content, .container, .container-fluid').css({ 'max-width': '100%', 'width': '100%', 'padding-left': '0', 'padding-right': '0' });

@@ -180,10 +180,32 @@ $('<style id="cfs-styles">').text(`
 `).appendTo('head');
 
 const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Cashflow Summary', single_column: true });
-page.add_action_item('Dashboard', () => frappe.set_route('cashflow-management'));
-page.add_action_item('Needs Review', () => frappe.set_route('cashflow-needs-review'));
-page.add_action_item('Duplicate Review', () => frappe.set_route('cashflow-duplicate-review'));
-page.add_action_item('Upload Cashflow', () => frappe.set_route('cashflow-upload'));
+// Cashflow navigation - the same Actions menu on every Cashflow page
+// (bank-statement-upload, cashflow-needs-review, cashflow-duplicate-review,
+// sync-to-transactions, cashflow-summary, new-mis-map). Keep the lists
+// identical across those files; the current page is skipped.
+(() => {
+	const here = 'cashflow-summary';
+	const pages = [
+		['Bank Statement Upload', 'bank-statement-upload'],
+		['Needs Review', 'cashflow-needs-review'],
+		['Duplicate Review', 'cashflow-duplicate-review'],
+		['Sync to Transactions', 'sync-to-transactions'],
+		['Cashflow Summary', 'cashflow-summary'],
+		['New MIS Map', 'new-mis-map'],
+	];
+	const lists = [
+		['Cashflow', 'Cashflow'],
+		['Transactions', 'Transaction'],
+		['Cashflow Bank', 'Cashflow Bank'],
+		['Classification Rules', 'Cashflow Classification Rule'],
+		['Fund Name', 'fund name'],
+	];
+	pages.filter(([, r]) => r !== here)
+		.forEach(([label, r]) => page.add_action_item(__(label), () => frappe.set_route(r)));
+	$('<li class="dropdown-divider"></li>').appendTo(page.actions);
+	lists.forEach(([label, dt]) => page.add_action_item(__(label), () => frappe.set_route('List', dt)));
+})();
 
 $(wrapper).css({ 'max-width': '100%', 'padding': '0' });
 $(wrapper).parents('.page-content, .container, .container-fluid').css({ 'max-width': '100%', 'width': '100%', 'padding-left': '0', 'padding-right': '0' });
