@@ -1,71 +1,49 @@
 # File: /home/shadhin/frappe-bench/apps/endowments/endowments/utils/mutual_fund.py
 import frappe
 import os
-import uuid
 import pandas as pd
 from frappe.utils import getdate
 
 
-def import_mutual_fund_prices(file_path, batch_size=50000):
+def import_mutual_fund_prices(file_path, batch_size=5000):
     """
-    Bulk-inserts rows from a CSV or Excel file with headers `date`, `fund_name`, `price` and optional `ID`
-    into the Mutual Fund Price database table in batches. If an `ID` column is provided,
-    its value is used for the record name; otherwise a UUID is generated.
-    Assumes the underlying SQL table is named `tabmutual fund price`.
+    Load a CSV or Excel file with headers `date`, `fund_name` (Bloomberg ticker), `price`
+    into `mutual fund prices`. Manual fallback for the Bloomberg sync.
+
+    Duplicate-safe: uses the same upsert as the Bloomberg sync, so an existing
+    (date, fund_name) row is updated if the price changed and skipped otherwise.
     """
+    from endowments.utils.bloomberg_prices import upsert_mutual_fund_prices
+
     if not os.path.exists(file_path):
         frappe.throw(f"File not found: {file_path}")
 
-    # Use lowercase doctype name so bulk_insert targets `tabmutual fund price`
-    doctype = 'mutual fund price'
-    columns = ['name', 'date', 'fund_name', 'price']
-    values = []
-    total = 0
-
-    # Load data from Excel or CSV
     ext = os.path.splitext(file_path)[1].lower()
-    if ext in ('.xls', '.xlsx'):
-        df = pd.read_excel(file_path)
-    else:
-        df = pd.read_csv(file_path)
+    df = pd.read_excel(file_path) if ext in ('.xls', '.xlsx') else pd.read_csv(file_path)
+    df.rename(columns=lambda c: str(c).strip().lower(), inplace=True)
 
-    # Normalize column names to lowercase and strip whitespace
-    df.rename(columns=lambda c: c.strip().lower(), inplace=True)
-
-    # Validate required columns
-    required = {'date', 'fund_name', 'price'}
-    missing = required - set(df.columns)
+    missing = {'date', 'fund_name', 'price'} - set(df.columns)
     if missing:
-        frappe.throw(f"Missing required columns in file: {', '.join(missing)}")
+        frappe.throw(f"Missing required columns in file: {', '.join(sorted(missing))}")
 
-    for _, row in df.iterrows():
-        # Convert date string or datetime to date object
-        dt = getdate(row['date'])
+    df = df.dropna(subset=['date', 'fund_name', 'price'])
+    rows = [
+        {'date': str(getdate(r.date)), 'fund_name': str(r.fund_name), 'price': float(r.price)}
+        for r in df.itertuples(index=False)
+    ]
 
-        # Use provided ID for name if present, otherwise generate UUID
-        provided_id = row.get('id')
-        record_name = provided_id if provided_id else uuid.uuid4().hex
+    totals = {'inserted': 0, 'updated': 0, 'unchanged': 0, 'errors': []}
+    for i in range(0, len(rows), batch_size):
+        res = upsert_mutual_fund_prices(rows[i:i + batch_size])
+        for k in ('inserted', 'updated', 'unchanged'):
+            totals[k] += res[k]
+        totals['errors'] += [{**e, 'row': e['row'] + i} for e in res['errors']]
 
-        values.append((record_name, dt, row['fund_name'], row['price']))
-        total += 1
-
-        # Insert in batches
-        if total % batch_size == 0:
-            frappe.db.bulk_insert(doctype, columns, values)
-            values.clear()
-
-    # Insert any remaining rows
-    if values:
-        frappe.db.bulk_insert(doctype, columns, values)
-
-    frappe.db.commit()
-    frappe.logger().info(f"Imported {total} records into {doctype}")
+    frappe.logger().info(f"import_mutual_fund_prices {file_path}: {totals}")
+    return totals
 
 
-def run():
-    # Adjust the file path and batch size as needed
-    import_mutual_fund_prices(
-        '/mnt/c/Users/APF/Desktop/endowment/unpivoted_mutual_fund_prices.xlsx',
-        batch_size=50000
-    )
+def run(file_path, batch_size=5000):
+    # bench --site <site> execute endowments.utils.mutual_fund.run --kwargs "{'file_path': '/path/prices.xlsx'}"
+    return import_mutual_fund_prices(file_path, batch_size=batch_size)
 
