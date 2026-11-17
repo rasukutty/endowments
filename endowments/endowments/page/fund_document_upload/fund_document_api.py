@@ -1285,3 +1285,174 @@ def get_all_fund_documents():
         d['sender_email']    = el_map.get(d.get('email_log') or '', '')
 
     return docs
+
+
+# ─── Files with no extension ─────────────────────────────────────────────────
+# Some documents (mostly email attachments named without ".pdf") have no file
+# extension on the record or on the stored file, so they can't be previewed.
+# The content is checked to find the real type, then the user verifies and fixes
+# them one by one or in bulk from the dashboard.
+
+_NO_EXT_CONDITION = (
+    "IFNULL(fd.file, '') != '' "
+    "AND IFNULL(fd.file_extension, '') = '' "
+    "AND fd.file NOT REGEXP '\\\\.[A-Za-z0-9]{1,5}$'"
+)
+
+
+def _require_fix_permission():
+    if "System Manager" not in frappe.get_roles():
+        frappe.throw("Only a System Manager can fix file extensions.", frappe.PermissionError)
+
+
+def _file_doc_for_url(file_url):
+    names = frappe.get_all("File", filters={"file_url": file_url}, pluck="name", limit=1)
+    return frappe.get_doc("File", names[0]) if names else None
+
+
+def _detect_file_type(file_doc):
+    """Return the real extension from the file's content ('' if unknown)."""
+    import zipfile
+
+    try:
+        path = file_doc.get_full_path()
+    except Exception:
+        return ""
+    if not path or not os.path.exists(path):
+        return ""
+    with open(path, "rb") as fh:
+        head = fh.read(2048)
+
+    if b"%PDF" in head[:1024]:
+        return "pdf"
+    if head.startswith(b"\x89PNG"):
+        return "png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if head.startswith(b"GIF8"):
+        return "gif"
+    if head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+        return "webp"
+    if head.startswith(b"PK"):
+        try:
+            with zipfile.ZipFile(path) as z:
+                names = z.namelist()
+            if any(n.startswith("xl/") for n in names):
+                return "xlsx"
+            if any(n.startswith("word/") for n in names):
+                return "docx"
+            if any(n.startswith("ppt/") for n in names):
+                return "pptx"
+            return "zip"
+        except Exception:
+            return ""
+    if head.startswith(b"\xd0\xcf\x11\xe0"):
+        # Old Office format (xls/doc/msg) — can't tell which reliably
+        return ""
+    return ""
+
+
+@frappe.whitelist()
+def get_no_extension_documents(page=1, page_length=20, search=""):
+    """Paginated list of Fund Documents whose file has no extension, with the
+    type detected from the file's content."""
+    _require_fix_permission()
+    page, page_length = max(cint(page), 1), min(max(cint(page_length), 1), 100)
+
+    cond = _NO_EXT_CONDITION
+    params = {}
+    if search:
+        cond += " AND (fd.original_filename LIKE %(q)s OR fd.fund_name LIKE %(q)s)"
+        params["q"] = f"%{search}%"
+
+    total = frappe.db.sql(f"SELECT COUNT(*) FROM `tabFund Document` fd WHERE {cond}", params)[0][0]
+    rows = frappe.db.sql(f"""
+        SELECT fd.name, fd.original_filename, fd.file, fd.fund_name, fd.financial_year,
+               fd.quarter, fd.month, fd.category, fd.source, fd.parseable
+        FROM `tabFund Document` fd
+        WHERE {cond}
+        ORDER BY fd.modified DESC
+        LIMIT %(limit)s OFFSET %(offset)s
+    """, {**params, "limit": page_length, "offset": (page - 1) * page_length}, as_dict=True)
+
+    for r in rows:
+        f = _file_doc_for_url(r.file)
+        r.detected = _detect_file_type(f) if f else ""
+        r.file_missing = not f
+    return {"total": total, "page": page, "page_length": page_length, "rows": rows}
+
+
+def _fix_one_extension(name, ext=None):
+    doc = frappe.db.get_value("Fund Document", name,
+        ["name", "file", "original_filename", "file_extension"], as_dict=True)
+    if not doc or not doc.file:
+        return {"name": name, "ok": False, "error": "No file attached"}
+
+    f = _file_doc_for_url(doc.file)
+    if not f:
+        return {"name": name, "ok": False, "error": "File record not found"}
+
+    detected = _detect_file_type(f)
+    ext = (ext or detected or "").lower().lstrip(".")
+    if not ext:
+        return {"name": name, "ok": False, "error": "Could not detect the file type"}
+    if not re.fullmatch(r"[a-z0-9]{1,5}", ext):
+        return {"name": name, "ok": False, "error": f"Invalid extension '{ext}'"}
+
+    old_path = f.get_full_path()
+    if not os.path.exists(old_path):
+        return {"name": name, "ok": False, "error": "File missing on disk"}
+
+    folder = os.path.dirname(old_path)
+    base = os.path.basename(old_path)
+    disk_name = f"{base}.{ext}"
+    counter = 2
+    while os.path.exists(os.path.join(folder, disk_name)):
+        disk_name = f"{base}_{counter}.{ext}"
+        counter += 1
+
+    new_url = doc.file.rsplit("/", 1)[0] + "/" + disk_name
+    # Other File records pointing at the same stored file (Frappe de-duplicates
+    # identical uploads) must follow the rename, or they'd point at nothing.
+    for other in frappe.get_all("File", filters={"file_url": doc.file}, pluck="name"):
+        frappe.db.set_value("File", other, {"file_url": new_url, "file_name": disk_name})
+
+    new_filename = (doc.original_filename or base).rstrip(".") + f".{ext}"
+    # Every Fund Document sharing this stored file gets the new URL
+    for fd_name in frappe.get_all("Fund Document", filters={"file": doc.file}, pluck="name"):
+        update = {"file": new_url}
+        if fd_name == name:
+            update.update({"original_filename": new_filename, "file_extension": ext})
+        frappe.db.set_value("Fund Document", fd_name, update)
+
+    # Rename on disk last: if it fails, the caller rolls back the DB changes above
+    os.rename(old_path, os.path.join(folder, disk_name))
+    return {"name": name, "ok": True, "ext": ext, "new_filename": new_filename}
+
+
+@frappe.whitelist()
+def fix_document_extensions(items):
+    """Add the correct extension to the files of the given Fund Documents.
+    items: [{"name": ..., "ext": ...}] — ext is the type the user verified;
+    when blank, the type detected from the content is used."""
+    _require_fix_permission()
+    import json
+    if isinstance(items, str):
+        items = json.loads(items)
+
+    results = []
+    for item in items:
+        name = item.get("name") if isinstance(item, dict) else item
+        ext = item.get("ext") if isinstance(item, dict) else None
+        try:
+            results.append(_fix_one_extension(name, ext))
+            frappe.db.commit()
+        except Exception as e:
+            frappe.db.rollback()
+            frappe.log_error(frappe.get_traceback(), f"Fix extension failed: {name}")
+            results.append({"name": name, "ok": False, "error": str(e)})
+    return {
+        "fixed": sum(1 for r in results if r["ok"]),
+        "failed": [r for r in results if not r["ok"]],
+        "results": results,
+    }

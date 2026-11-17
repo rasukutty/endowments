@@ -1434,6 +1434,7 @@ const page = frappe.ui.make_app_page({
 page.add_action_item('Upload Documents', () => frappe.set_route('fund-document-upload'));
 if (frappe.user.has_role('System Manager')) {
     page.add_action_item('Fix File Names', () => openFixFileNames());
+    page.add_action_item('Fix No-Extension Files', () => openNoExtFiles());
 }
 
 // Lists Clean documents whose filenames aren't standard (old format, long sub head,
@@ -1571,6 +1572,187 @@ function openFixFileNames(view = 'rename') {
             render();
         }
     });
+}
+
+// Files with no extension can't be previewed. The server detects the real type
+// from the content; the user verifies (preview / change type) and fixes one
+// file at a time or all ticked files in bulk.
+function openNoExtFiles() {
+    const API = 'endowments.endowments.page.fund_document_upload.fund_document_api';
+    const TYPES = ['pdf', 'xlsx', 'xls', 'xlsm', 'docx', 'doc', 'pptx', 'csv', 'png', 'jpg', 'gif', 'webp', 'zip'];
+    const PAGE_LEN = 20;
+    const esc = v => frappe.utils.escape_html(v == null ? '' : String(v));
+    const state = { page: 1, total: 0, rows: [], search: '' };
+    const selected = new Map();     // name -> chosen ext (kept across pages)
+    const chosen = {};              // name -> ext picked in the dropdown
+
+    const d = new frappe.ui.Dialog({
+        title: 'Files with No Extension',
+        size: 'extra-large',
+        fields: [{ fieldtype: 'HTML', fieldname: 'body' }],
+        primary_action_label: 'Update 0 selected',
+        primary_action: () => {
+            const items = [...selected].map(([name, ext]) => ({ name, ext }));
+            if (!items.length) { frappe.show_alert({ message: 'Tick the files to update', indicator: 'orange' }); return; }
+            const missing = items.filter(i => !i.ext).length;
+            if (missing) {
+                frappe.msgprint(`${missing} selected file(s) have no type chosen. Pick a type for them or untick them.`);
+                return;
+            }
+            frappe.confirm(`Add the chosen extension to ${items.length} selected file(s)?`, () => runFix(items));
+        },
+    });
+    // Esc / backdrop while the preview is open should close only the preview
+    d.$wrapper.on('hide.bs.modal', e => {
+        if (document.getElementById('fdd-preview-panel').classList.contains('open')) e.preventDefault();
+    });
+
+    const $body = d.fields_dict.body.$wrapper;
+    $body.html(`
+        <p class="text-muted" style="margin-bottom:8px">
+          These files have no extension, so they can't be previewed. <b>Detected type</b> is read from the
+          file's content. Preview to verify, change the type if needed, then <b>Update</b> one file or tick
+          several and use <b>Update selected</b>.</p>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+          <input type="text" class="form-control nex-search" placeholder="Search file or fund name…" style="flex:1;min-width:220px">
+          <span class="nex-count text-muted"></span>
+        </div>
+        <div style="max-height:55vh;overflow:auto">
+        <table class="table table-bordered" style="font-size:12px;margin:0">
+          <thead style="position:sticky;top:0;background:var(--card-bg, #fff);z-index:1"><tr>
+            <th style="width:32px"><input type="checkbox" class="nex-all" title="Select all on this page"></th>
+            <th>File name</th><th style="width:170px">Fund</th><th style="width:90px">FY / Qtr</th>
+            <th style="width:70px">Category</th><th style="width:110px">Type</th><th style="width:150px"></th>
+          </tr></thead>
+          <tbody class="nex-rows"><tr><td colspan="7" class="text-center text-muted">Loading…</td></tr></tbody>
+        </table></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+          <span class="nex-pageinfo text-muted"></span>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-default btn-xs nex-prev">‹ Prev</button>
+            <button class="btn btn-default btn-xs nex-next">Next ›</button>
+          </div>
+        </div>`);
+
+    const typeSelect = r => {
+        const cur = chosen[r.name] ?? r.detected ?? '';
+        const opts = ['<option value="">— choose —</option>']
+            .concat(TYPES.map(t => `<option value="${t}" ${t === cur ? 'selected' : ''}>${t.toUpperCase()}</option>`));
+        return `<select class="form-control input-xs nex-type" data-name="${esc(r.name)}" style="height:26px;padding:2px 4px;font-size:12px">${opts.join('')}</select>`;
+    };
+
+    const refreshCounts = () => {
+        const pages = Math.max(1, Math.ceil(state.total / PAGE_LEN));
+        $body.find('.nex-count').text(`${state.total} file(s) · ${selected.size} selected`);
+        $body.find('.nex-pageinfo').text(`Page ${state.page} of ${pages}`);
+        $body.find('.nex-prev').prop('disabled', state.page <= 1);
+        $body.find('.nex-next').prop('disabled', state.page >= pages);
+        const onPage = state.rows.filter(r => !r.file_missing);
+        $body.find('.nex-all').prop('checked', onPage.length && onPage.every(r => selected.has(r.name)));
+        d.get_primary_btn().text(`Update ${selected.size} selected`).prop('disabled', !selected.size);
+    };
+
+    const render = () => {
+        $body.find('.nex-rows').html(state.rows.map(r => {
+            const typeNow = chosen[r.name] ?? r.detected ?? '';
+            const detectedNote = r.file_missing ? '<div style="color:var(--red-600)">File missing</div>'
+                : r.detected ? `<div class="text-muted" style="font-size:10px">detected: ${esc(r.detected.toUpperCase())}</div>`
+                : '<div style="color:var(--orange-600);font-size:10px">not detected</div>';
+            return `<tr>
+              <td><input type="checkbox" class="nex-cb" data-name="${esc(r.name)}"
+                  ${selected.has(r.name) ? 'checked' : ''} ${r.file_missing ? 'disabled' : ''}></td>
+              <td style="word-break:break-all">${esc(r.original_filename || r.file)}
+                  <div class="text-muted" style="font-size:10px">${esc(r.name)} · ${esc(r.source || '')}${r.parseable ? '' : ' · Needs Review'}</div></td>
+              <td>${esc(r.fund_name)}</td>
+              <td>${esc(r.financial_year)} ${esc(r.quarter)}</td>
+              <td>${esc(r.category)}</td>
+              <td>${r.file_missing ? '' : typeSelect(r)}${detectedNote}</td>
+              <td style="white-space:nowrap">
+                <button class="btn btn-default btn-xs nex-preview" data-name="${esc(r.name)}"
+                    ${r.file_missing || !typeNow ? 'disabled' : ''}>👁 Preview</button>
+                <button class="btn btn-primary btn-xs nex-one" data-name="${esc(r.name)}"
+                    ${r.file_missing || !typeNow ? 'disabled' : ''}>Update</button>
+              </td></tr>`;
+        }).join('') || '<tr><td colspan="7" class="text-center text-muted">No files without an extension 🎉</td></tr>');
+        refreshCounts();
+    };
+
+    const load = () => {
+        $body.find('.nex-rows').html('<tr><td colspan="7" class="text-center text-muted">Loading…</td></tr>');
+        frappe.call({
+            method: `${API}.get_no_extension_documents`,
+            args: { page: state.page, page_length: PAGE_LEN, search: state.search },
+            callback: r => {
+                const m = r.message || {};
+                state.total = m.total || 0;
+                state.rows = m.rows || [];
+                // Went past the last page (e.g. after fixing its last files) → step back
+                if (!state.rows.length && state.page > 1 && state.total) { state.page--; load(); return; }
+                render();
+            },
+        });
+    };
+
+    const runFix = items => {
+        frappe.call({
+            method: `${API}.fix_document_extensions`,
+            args: { items: JSON.stringify(items) },
+            freeze: true, freeze_message: 'Updating files…',
+            callback: r => {
+                const m = r.message || {};
+                items.forEach(i => { selected.delete(i.name); delete chosen[i.name]; });
+                (m.failed || []).length
+                    ? frappe.msgprint({
+                        title: `${m.fixed} updated, ${m.failed.length} failed`, indicator: 'orange',
+                        message: m.failed.map(f => `<div><b>${esc(f.name)}</b>: ${esc(f.error)}</div>`).join(''),
+                    })
+                    : frappe.show_alert({ message: `${m.fixed} file(s) updated`, indicator: 'green' });
+                load();
+                if (typeof fetchDocuments === 'function') fetchDocuments();   // refresh dashboard list
+            },
+        });
+    };
+
+    const rowBy = name => state.rows.find(r => r.name === name);
+    let searchTimer;
+    $body.on('input', '.nex-search', e => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { state.search = e.target.value.trim(); state.page = 1; load(); }, 350);
+    });
+    $body.on('change', '.nex-type', e => {
+        const name = e.target.dataset.name;
+        chosen[name] = e.target.value;
+        if (selected.has(name)) selected.set(name, e.target.value);
+        render();
+    });
+    $body.on('change', '.nex-cb', e => {
+        const r = rowBy(e.target.dataset.name);
+        e.target.checked ? selected.set(r.name, chosen[r.name] ?? r.detected ?? '') : selected.delete(r.name);
+        refreshCounts();
+    });
+    $body.on('change', '.nex-all', e => {
+        state.rows.filter(r => !r.file_missing).forEach(r =>
+            e.target.checked ? selected.set(r.name, chosen[r.name] ?? r.detected ?? '') : selected.delete(r.name));
+        render();
+    });
+    $body.on('click', '.nex-one', e => {
+        const r = rowBy(e.currentTarget.dataset.name);
+        const ext = chosen[r.name] ?? r.detected;
+        frappe.confirm(`Save <b>${esc(r.original_filename || r.name)}</b> as <b>.${esc(ext)}</b>?`,
+            () => runFix([{ name: r.name, ext }]));
+    });
+    $body.on('click', '.nex-preview', e => {
+        const r = rowBy(e.currentTarget.dataset.name);
+        openPreviewPanel(r.file, r.original_filename || r.name, {
+            fund: r.fund_name, fy: r.financial_year, qtr: r.quarter, cat: r.category,
+            ext: chosen[r.name] ?? r.detected,
+        });
+    });
+    $body.on('click', '.nex-prev', () => { if (state.page > 1) { state.page--; load(); } });
+    $body.on('click', '.nex-next', () => { state.page++; load(); });
+
+    d.show();
+    load();
 }
 
 /* Also override after page renders */
@@ -2235,6 +2417,7 @@ function _buildTriggerLabel(trigger, values, defaultLabel) {
         return;
     }
 
+    values = values.map(v => v === NO_EXT ? 'No Extension' : v);
     trigger.classList.add('has-sel');
     trigger.title = values.join(', ');   // native hover tooltip shows everything
 
@@ -2554,7 +2737,7 @@ function cascadeFilters() {
         if (exceptKey !== 'qtr'  && selections.qtr.size  && !selections.qtr.has(r.quarter))        return false;
         if (exceptKey !== 'mon'  && selections.mon.size  && !selections.mon.has(r.month))           return false;
         if (exceptKey !== 'cat'  && selections.cat.size  && !selections.cat.has(r.category))        return false;
-        if (exceptKey !== 'ext'  && selections.ext.size  && !selections.ext.has(resolveExt(r.file_extension, r.file))) return false;
+        if (exceptKey !== 'ext'  && selections.ext.size  && !selections.ext.has(extKey(r))) return false;
         return true;
     }
 
@@ -2563,7 +2746,7 @@ function cascadeFilters() {
     const fundVals = [...new Set(src.filter(r => matchExcept(r,'fund')).map(r => r.fund_name).filter(Boolean))].sort();
     const fyVals   = [...new Set(src.filter(r => matchExcept(r,'fy')).map(r => r.financial_year).filter(Boolean))].sort().reverse();
     const catVals  = [...new Set(src.filter(r => matchExcept(r,'cat')).map(r => r.category).filter(Boolean))].sort();
-    const extVals  = [...new Set(src.filter(r => matchExcept(r,'ext')).map(r => resolveExt(r.file_extension, r.file)).filter(Boolean))].sort();
+    const extVals  = [...new Set(src.filter(r => matchExcept(r,'ext')).map(r => extKey(r)))].sort();
 
     // Remove stale selections that are no longer valid given other active filters
     selections.ah.forEach(v   => { if (!ahVals.includes(v))   selections.ah.delete(v); });
@@ -2580,7 +2763,7 @@ function cascadeFilters() {
     msQtr.populate(['Q1','Q2','Q3','Q4']);
     msMon.populate(MONTH_ORDER);
     msCat.populate(catVals.map(code => ({ value: code, label: _catLabel(code) })));
-    msExt.populate(extVals.map(e => ({ value: e, label: e.toUpperCase() })));
+    msExt.populate(extVals.map(e => ({ value: e, label: e === NO_EXT ? 'No Extension (can\'t preview)' : e.toUpperCase() })));
 }
 
 function applyFilters() {
@@ -2595,7 +2778,7 @@ function applyFilters() {
         if (selections.qtr.size  && !selections.qtr.has(r.quarter)) return false;
         if (selections.mon.size  && !selections.mon.has(r.month)) return false;
         if (selections.cat.size  && !selections.cat.has(r.category)) return false;
-        if (selections.ext.size  && !selections.ext.has(resolveExt(r.file_extension, r.file))) return false;
+        if (selections.ext.size  && !selections.ext.has(extKey(r))) return false;
         if (search) {
             const hay = [r.current_fund_status,r.asset_head_name,r.sub_head_name,r.fund_name,r.financial_year,r.month,r.quarter,r.category,r.file_reference,r.original_filename].join(' ').toLowerCase();
             if (!hay.includes(search)) return false;
@@ -2686,6 +2869,13 @@ function resolveExt(fileExtension, fileUrl) {
     if (parts.length < 2) return '';
     const last = parts.pop();
     return /^[A-Za-z0-9]{1,5}$/.test(last) ? last.toLowerCase() : '';
+}
+
+// Filter key for the Extensions multiselect: files with no resolvable
+// extension (can't be previewed) get their own selectable "No Extension" value.
+var NO_EXT = '__none__';
+function extKey(r) {
+    return resolveExt(r.file_extension, r.file) || NO_EXT;
 }
 
 function extClass(ext) {
