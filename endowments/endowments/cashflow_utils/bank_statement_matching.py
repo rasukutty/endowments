@@ -311,6 +311,19 @@ def lookup_transaction_by_isin(isin):
 	return rows[0] if rows else None
 
 
+@frappe.whitelist()
+def get_transaction_match_for_isin(isin):
+	"""Live counterpart of the auto-match this same lookup already does
+	during import (match_row/_commit_bulk_excel_import) - lets the Edit
+	panel offer the same "fill from Transaction history" behaviour the
+	moment a reviewer types/changes an ISIN by hand, not just at import
+	time."""
+	isin = (isin or "").strip()
+	if not isin:
+		return None
+	return lookup_transaction_by_isin(isin)
+
+
 # A Transaction.isin value that looks like a one-time bank payment
 # reference (UTR/NEFT/RTGS/TRN REF) rather than a reusable fund/security
 # identifier must never be used for substring matching - verified against
@@ -858,7 +871,7 @@ def get_import_batch_rows(import_name, only_unmapped=0, mapping_status=None, sta
 	rows = frappe.get_all(
 		"Cashflow", filters=conditions,
 		fields=["name", "bank", "date", "particulars", "reference_no", "debit_amt", "credit_amt",
-				"isin", "fund_name", "asset_nature", "category", "new_mis", "type",
+				"isin", "fund_name", "entity", "asset_nature", "category", "new_mis", "type",
 				"sub_cat", "transaction_category", "mapping_status", "map_method",
 				"matched_via", "confidence", "pushed_to_transaction", "quantity", "unit_cost"],
 		order_by="date desc",

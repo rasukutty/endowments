@@ -22,6 +22,7 @@ const ICONS = {
 	refresh: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
 	x: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
 	download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+	externalLink: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
 };
 function icon(name, size) {
 	size = size || 18;
@@ -271,24 +272,6 @@ page.main.html(`
     <div class="cfs-card-body" id="cf-bank-summary"></div>
   </div>
 
-  <div class="cfs-card asset">
-    <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">${icon('folder', 15)}</div>
-      <div class="cfs-card-header-text"><h3>Asset Summary</h3><div class="cfs-hint">Asset Nature → Category</div></div>
-      <button class="cfs-export-btn" data-section="asset">${icon('download', 13)} ${__('Export CSV')}</button>
-    </div>
-    <div class="cfs-card-body" id="cf-asset-summary"></div>
-  </div>
-
-  <div class="cfs-card mis">
-    <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">${icon('grid', 15)}</div>
-      <div class="cfs-card-header-text"><h3>MIS Summary</h3><div class="cfs-hint">New MIS → Sub Category</div></div>
-      <button class="cfs-export-btn" data-section="mis">${icon('download', 13)} ${__('Export CSV')}</button>
-    </div>
-    <div class="cfs-card-body" id="cf-mis-summary"></div>
-  </div>
-
   <div class="cfs-card monthly">
     <div class="cfs-card-header">
       <div class="cfs-card-header-icon">${icon('calendar', 15)}</div>
@@ -387,8 +370,14 @@ DATE_FIELDS.forEach(([fieldname, fieldtype, options, label]) => {
 	const div = $(`<div></div>`).appendTo($(wrapper).find('#cf-summary-filters'));
 	const ctrl = frappe.ui.form.make_control({ df: { fieldname, fieldtype, options, label }, parent: div, render_input: true, only_input: false });
 	dateControls[fieldname] = ctrl;
+	// ctrl.get_value(), not $(input).val() - the input shows the user's
+	// display format (e.g. "01-07-2026" for dd-mm-yyyy), while the backend
+	// SQL comparison (`date` >= %s / <= %s) needs the normalised system
+	// format (yyyy-mm-dd) Frappe's own date control tracks separately.
+	// Reading the raw DOM value sent the display string straight into that
+	// comparison, which silently matched nothing.
 	ctrl.$wrapper.find('input').on('change', function () {
-		filters[fieldname] = $(this).val();
+		filters[fieldname] = ctrl.get_value();
 	});
 });
 
@@ -549,16 +538,28 @@ function showDrillDownDialog(rows, listFilters) {
 		size: 'extra-large',
 		fields: [{ fieldname: 'cfs_drill_area', fieldtype: 'HTML' }],
 		primary_action_label: __('Open Full List View'),
-		primary_action: () => { d.hide(); frappe.set_route('List', 'Cashflow', listFilters); },
+		// Opens in a new tab rather than frappe.set_route (which would
+		// navigate the current tab away from this Summary page) - built as
+		// a plain query-string URL (Frappe's own list view already reads
+		// filters this way for shareable filtered-list links), since
+		// frappe.route_options only lives in this tab's JS memory and a
+		// new tab can't see it.
+		primary_action: () => {
+			const params = new URLSearchParams();
+			Object.entries(listFilters).forEach(([k, v]) => {
+				params.set(k, typeof v === 'string' ? v : JSON.stringify(v));
+			});
+			window.open(`/app/${frappe.router.slug('Cashflow')}?${params.toString()}`, '_blank', 'noopener');
+		},
 	});
 
 	const cols = [
 		{ key: 'date', label: 'Date', width: '9%' }, { key: 'bank', label: 'Bank', width: '13%' },
-		{ key: 'particulars', label: 'Particulars', width: '30%' },
-		{ key: 'debit_amt', label: 'Debit', width: '11%' }, { key: 'credit_amt', label: 'Credit', width: '11%' }, { key: 'total', label: 'Total', width: '11%' },
+		{ key: 'particulars', label: 'Particulars', width: '28%' },
+		{ key: 'debit_amt', label: 'Debit', width: '10%' }, { key: 'credit_amt', label: 'Credit', width: '10%' }, { key: 'total', label: 'Total', width: '10%' },
 		{ key: 'asset_nature', label: 'Asset Nature', width: '8%' }, { key: 'category', label: 'Category', width: '7%' },
 	];
-	const head = cols.map((c) => `<th style="width:${c.width}">${c.label}</th>`).join('');
+	const head = cols.map((c) => `<th style="width:${c.width}">${c.label}</th>`).join('') + `<th style="width:5%"></th>`;
 	const body = rows.map((row) => {
 		const cells = cols.map((c) => {
 			let v = row[c.key];
@@ -569,7 +570,10 @@ function showDrillDownDialog(rows, listFilters) {
 			}
 			return `<td>${v != null ? v : ''}</td>`;
 		}).join('');
-		return `<tr>${cells}</tr>`;
+		// target="_blank" + rel="noopener" opens the record in a new tab,
+		// never navigating away from this dialog/page.
+		const openCell = `<td><a href="${frappe.utils.get_form_link('Cashflow', row.name)}" target="_blank" rel="noopener" title="${__('Open')}">${icon('externalLink', 13)}</a></td>`;
+		return `<tr>${cells}${openCell}</tr>`;
 	}).join('');
 
 	const sumDebit = rows.reduce((s, r) => s + (r.debit_amt || 0), 0);
@@ -612,15 +616,8 @@ function renderSummary(data) {
 	`);
 
 	renderBankSummary(data.bank_summary);
-	renderAssetSummary(data.asset_summary.filter(nonZero1));
-	renderMisSummary(data.mis_summary.filter(nonZero1));
 	renderMonthlyPivot(data.monthly_summary);
 }
-
-// Drop rows whose total is exactly zero - these are placeholder/junk
-// classification codes in the source data (literal "0" values) and just
-// add noise to the table.
-function nonZero1(r) { return (r.total || 0) !== 0; }
 
 function drillHint() {
 	return `<div class="cfs-drill-hint">${icon('pointer', 14)} ${__('Click a row to see the underlying Cashflow transactions here - it will not leave this page')}</div>`;
@@ -648,54 +645,6 @@ function renderBankSummary(rows) {
 	applyDataTable('cf-bank-summary-tbl', { order: [[4, 'desc']] });
 	$(wrapper).find('#cf-bank-summary-tbl tbody').off('click').on('click', 'tr', function () {
 		drillDown({ bank: $(this).data('bank') });
-	});
-}
-
-function renderAssetSummary(rows) {
-	exportData.asset = {
-		filename: 'cashflow-asset-summary.csv',
-		header: ['Asset Nature', 'Category', 'Total', 'Transactions'],
-		rows: rows.map((r) => [r.asset_nature || '', r.category || '', r.total || 0, r.cnt || 0]),
-	};
-	const body = rows.map((r) => `<tr class="cfs-drill-row"
-			data-asset-nature="${frappe.utils.escape_html(r.asset_nature || '')}"
-			data-category="${frappe.utils.escape_html(r.category || '')}">
-			<td>${r.asset_nature || '—'}</td><td>${r.category || '—'}</td><td>${fmt(r.total)}</td><td>${r.cnt}</td>
-		</tr>`).join('');
-	$(wrapper).find('#cf-asset-summary').html(drillHint() + `
-		<div class="cfs-tbl-scroll">
-			<table class="cfs-tbl" id="cf-asset-summary-tbl" style="width:100%;min-width:560px">
-				<thead><tr><th>Asset Nature</th><th>Category</th><th>Total</th><th>Transactions</th></tr></thead>
-				<tbody>${body}</tbody>
-			</table>
-		</div>`);
-	applyDataTable('cf-asset-summary-tbl', { order: [[3, 'desc']] });
-	$(wrapper).find('#cf-asset-summary-tbl tbody').off('click').on('click', 'tr', function () {
-		drillDown({ asset_nature: $(this).data('asset-nature'), category: $(this).data('category') });
-	});
-}
-
-function renderMisSummary(rows) {
-	exportData.mis = {
-		filename: 'cashflow-mis-summary.csv',
-		header: ['New MIS', 'Sub Category', 'Total', 'Transactions'],
-		rows: rows.map((r) => [r.new_mis || '', r.sub_cat || '', r.total || 0, r.cnt || 0]),
-	};
-	const body = rows.map((r) => `<tr class="cfs-drill-row"
-			data-new-mis="${frappe.utils.escape_html(r.new_mis || '')}"
-			data-sub-cat="${frappe.utils.escape_html(r.sub_cat || '')}">
-			<td>${r.new_mis || '—'}</td><td>${r.sub_cat || '—'}</td><td>${fmt(r.total)}</td><td>${r.cnt}</td>
-		</tr>`).join('');
-	$(wrapper).find('#cf-mis-summary').html(drillHint() + `
-		<div class="cfs-tbl-scroll">
-			<table class="cfs-tbl" id="cf-mis-summary-tbl" style="width:100%;min-width:560px">
-				<thead><tr><th>New MIS</th><th>Sub Category</th><th>Total</th><th>Transactions</th></tr></thead>
-				<tbody>${body}</tbody>
-			</table>
-		</div>`);
-	applyDataTable('cf-mis-summary-tbl', { order: [[2, 'desc']] });
-	$(wrapper).find('#cf-mis-summary-tbl tbody').off('click').on('click', 'tr', function () {
-		drillDown({ new_mis: $(this).data('new-mis'), sub_cat: $(this).data('sub-cat') });
 	});
 }
 
@@ -777,8 +726,14 @@ function renderMonthlyPivot(rows) {
 	$(wrapper).find('#cf-monthly-summary-tbl tbody').off('click').on('click', '.cfs-drill-cell', function (e) {
 		e.stopPropagation();
 		const $t = $(this);
-		const df = { new_mis: $t.data('new-mis') };
-		if ($t.data('sub-cat')) df.sub_cat = $t.data('sub-cat');
+		// "(Unclassified)" is just the display label for a blank New MIS/
+		// Sub-Cat - no real Cashflow row has that literal text stored, so
+		// filtering for an exact match against it always returned 0 rows.
+		// A blank field needs Frappe's "is not set" filter instead of a
+		// plain equality match.
+		const fieldFilter = (value) => (value === '(Unclassified)' ? ['is', 'not set'] : value);
+		const df = { new_mis: fieldFilter($t.data('new-mis')) };
+		if ($t.data('sub-cat')) df.sub_cat = fieldFilter($t.data('sub-cat'));
 		if ($t.data('period')) df.period = $t.data('period');
 		drillDown(df);
 	});

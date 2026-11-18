@@ -177,24 +177,24 @@
   },
   {
    "fieldname": "new_mis",
-   "fieldtype": "Data",
+   "fieldtype": "Autocomplete",
    "label": "New MIS",
    "in_standard_filter": 1
   },
   {
    "fieldname": "type",
-   "fieldtype": "Data",
+   "fieldtype": "Autocomplete",
    "label": "Type",
    "in_standard_filter": 1
   },
   {
    "fieldname": "sub_cat",
-   "fieldtype": "Data",
+   "fieldtype": "Autocomplete",
    "label": "Sub-Cat"
   },
   {
    "fieldname": "transaction_category",
-   "fieldtype": "Data",
+   "fieldtype": "Autocomplete",
    "label": "Transaction Category",
    "in_standard_filter": 1
   },

@@ -166,6 +166,10 @@ $('<style id="bsu-styles">').text(`
     width: 110px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px;
     font-size: 12.5px; color: var(--ink); background: var(--surface); outline: none; font-family: inherit;
   }
+  .bsu-select {
+    box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 10px;
+    font-size: 12.5px; color: var(--ink); background: var(--surface); outline: none; font-family: inherit; cursor: pointer;
+  }
   .bsu-qty-input:focus, .bsu-unit-cost-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-tint); }
 
   .bsu-readonly-banner {
@@ -350,11 +354,18 @@ page.main.html(`
     <div class="bsu-card" id="bsu-insert-tbl-card" style="display:none">
       <div class="bsu-toolbar">
         <span style="font-size:12px;font-weight:600;color:var(--ink-700)" id="bsu-insert-tbl-title">${__('All rows')}</span>
+        <span class="bsu-selected-count" id="bsu-insert-selected-count">0 selected</span>
+        <button class="bsu-btn" id="bsu-insert-bulk-edit" disabled>${icon('edit', 14)} ${__('Bulk Edit')}</button>
+        <select class="bsu-select" id="bsu-insert-bank-filter" style="min-width:160px">
+          <option value="">${__('All Banks')}</option>
+        </select>
+        <span style="flex:1"></span>
       </div>
       <div class="bsu-card-body" style="padding-top:14px">
         <div class="bsu-tbl-scroll">
           <table class="bsu-tbl" id="bsu-insert-tbl" style="width:100%">
             <thead><tr>
+              <th><input type="checkbox" id="bsu-insert-check-all" autocomplete="off"></th>
               <th>Bank</th><th>Date</th><th>Particulars</th>
               <th>Debit</th><th>Credit</th><th>ISIN</th>
               <th>New MIS / Sub-Cat</th><th>Status</th><th>Matched Via</th><th>Conf.</th><th></th>
@@ -378,6 +389,9 @@ page.main.html(`
       <div class="bsu-toolbar">
         <span class="bsu-selected-count" id="bsu-selected-count">0 selected</span>
         <button class="bsu-btn" id="bsu-bulk-edit" disabled>${icon('edit', 14)} Bulk Edit</button>
+        <select class="bsu-select" id="bsu-review-bank-filter" style="min-width:160px">
+          <option value="">${__('All Banks')}</option>
+        </select>
         <span style="flex:1"></span>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink-700)">
           <input type="checkbox" id="bsu-only-unmapped" checked> ${__('Only Unmapped')}
@@ -414,6 +428,9 @@ page.main.html(`
       <div class="bsu-toolbar">
         <span class="bsu-selected-count" id="bsu-qty-selected-count">0 selected</span>
         <button class="bsu-btn" id="bsu-qty-bulk-edit" disabled>${icon('edit', 14)} Bulk Edit Quantity / Unit Cost</button>
+        <select class="bsu-select" id="bsu-qty-bank-filter" style="min-width:160px">
+          <option value="">${__('All Banks')}</option>
+        </select>
         <span style="flex:1"></span>
         <button class="bsu-btn" id="bsu-qty-download-template">${icon('download', 14)} Download Template</button>
         <button class="bsu-btn" id="bsu-qty-upload-template">${icon('upload', 14)} Upload Filled Template</button>
@@ -693,10 +710,14 @@ function loadInsertRows(key) {
 }
 
 let insertRowsByName = {};
+let insertSelected = new Set();
 
 async function renderInsertRows(rows) {
 	insertRowsByName = {};
 	rows.forEach((r) => { insertRowsByName[r.name] = r; });
+	insertSelected.clear();
+	updateInsertToolbar();
+	populateInsertBankFilter(rows);
 
 	$(wrapper).find('#bsu-insert-tbl-card').show();
 	// Destroy BEFORE writing the new tbody HTML - DataTables' .destroy()
@@ -710,6 +731,7 @@ async function renderInsertRows(rows) {
 	const tbody = $(wrapper).find('#bsu-insert-tbody');
 	tbody.html(rows.map((row) => `
 		<tr>
+			<td><input type="checkbox" class="bsu-insert-row-check" data-name="${row.name}" autocomplete="off"></td>
 			<td>${row.bank || ''}</td>
 			<td>${row.date || ''}</td>
 			<td class="bsu-txn-cell">${frappe.utils.escape_html(row.particulars || '(no particulars)')}</td>
@@ -733,14 +755,80 @@ async function renderInsertRows(rows) {
 			lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
 			autoWidth: false,
 			order: [],
-			columnDefs: [{ orderable: false, targets: [2, 6, 10] }],
+			columnDefs: [{ orderable: false, targets: [0, 3, 7, 11] }],
 			language: { search: '', searchPlaceholder: __('Search...'), paginate: { first: '«', last: '»', next: '›', previous: '‹' } },
 			drawCallback: function () {
 				$(this).closest('.dataTables_wrapper').find('.paginate_button.current').css({ background: '#4f46e5', color: '#fff', 'border-color': '#4f46e5' });
 			},
 		});
 	}
+	$(wrapper).find('#bsu-insert-check-all').prop('checked', false);
 }
+
+function populateInsertBankFilter(rows) {
+	const banks = Array.from(new Set(rows.map((r) => r.bank).filter(Boolean))).sort();
+	const $sel = $(wrapper).find('#bsu-insert-bank-filter');
+	const current = $sel.val();
+	$sel.html(`<option value="">${__('All Banks')}</option>` +
+		banks.map((b) => `<option value="${frappe.utils.escape_html(b)}">${frappe.utils.escape_html(b)}</option>`).join(''));
+	if (banks.includes(current)) $sel.val(current);
+}
+
+$(wrapper).find('#bsu-insert-bank-filter').on('change', function () {
+	if (_dtInsert) _dtInsert.column(1).search(this.value ? `^${$.fn.dataTable.util.escapeRegex(this.value)}$` : '', true, false).draw();
+});
+
+$(wrapper).on('change', '.bsu-insert-row-check', function () {
+	const name = $(this).data('name');
+	if (this.checked) insertSelected.add(name); else insertSelected.delete(name);
+	updateInsertToolbar();
+});
+$(wrapper).find('#bsu-insert-check-all').on('change', function () {
+	const checked = this.checked;
+	// Only (de)select rows the current filter/search/page actually shows -
+	// :visible on a DataTables cell only reflects the active page, so this
+	// reads the filtered row set straight from the table API instead.
+	const visibleNames = _dtInsert
+		? _dtInsert.rows({ search: 'applied' }).nodes().to$().find('.bsu-insert-row-check').map(function () { return $(this).data('name'); }).get()
+		: Object.keys(insertRowsByName);
+	$(wrapper).find('.bsu-insert-row-check').each(function () {
+		if (visibleNames.includes($(this).data('name'))) $(this).prop('checked', checked).trigger('change');
+	});
+});
+
+function updateInsertToolbar() {
+	const n = insertSelected.size;
+	$(wrapper).find('#bsu-insert-selected-count').text(`${n} ${__('selected')}`);
+	$(wrapper).find('#bsu-insert-bulk-edit').prop('disabled', n === 0);
+}
+
+$(wrapper).find('#bsu-insert-bulk-edit').on('click', async function () {
+	const names = Array.from(insertSelected);
+	if (!names.length) return;
+	const fieldsHtml = await buildClassificationFields({}, true);
+	openPanel({
+		title: __('Bulk Edit ({0} selected)', [names.length]),
+		fieldsHtml,
+		onSave: (values, close, fail) => {
+			const nonEmpty = Object.fromEntries(Object.entries(values).filter(([, v]) => v));
+			if (!Object.keys(nonEmpty).length) {
+				frappe.msgprint(__('Set at least one field before applying.'));
+				fail();
+				return;
+			}
+			frappe.call({
+				method: 'endowments.endowments.cashflow_utils.bank_statement_matching.bulk_update_import_rows',
+				args: { names: JSON.stringify(names), values: JSON.stringify(nonEmpty) },
+				callback: () => {
+					frappe.show_alert({ message: __('Saved'), indicator: 'green' });
+					close();
+					loadInsertRows('all');
+				},
+				error: fail,
+			});
+		},
+	});
+});
 
 $(wrapper).on('click', '.bsu-view-btn', function (e) {
 	e.stopPropagation();
@@ -900,6 +988,7 @@ async function renderRows(rows) {
 	rows.forEach((r) => { rowsByName[r.name] = r; });
 	selected.clear();
 	updateToolbar();
+	populateReviewBankFilter(rows);
 
 	$(wrapper).find('#bsu-readonly-banner').toggle(viewOnlyBatch);
 	$(wrapper).find('#bsu-bulk-edit').toggle(!viewOnlyBatch);
@@ -945,6 +1034,19 @@ async function renderRows(rows) {
 	$(wrapper).find('#bsu-check-all').prop('checked', false);
 }
 
+function populateReviewBankFilter(rows) {
+	const banks = Array.from(new Set(rows.map((r) => r.bank).filter(Boolean))).sort();
+	const $sel = $(wrapper).find('#bsu-review-bank-filter');
+	const current = $sel.val();
+	$sel.html(`<option value="">${__('All Banks')}</option>` +
+		banks.map((b) => `<option value="${frappe.utils.escape_html(b)}">${frappe.utils.escape_html(b)}</option>`).join(''));
+	if (banks.includes(current)) $sel.val(current);
+}
+
+$(wrapper).find('#bsu-review-bank-filter').on('change', function () {
+	if (_dt) _dt.column(1).search(this.value ? `^${$.fn.dataTable.util.escapeRegex(this.value)}$` : '', true, false).draw();
+});
+
 $(wrapper).on('change', '.bsu-row-check', function () {
 	const name = $(this).data('name');
 	if (this.checked) selected.add(name); else selected.delete(name);
@@ -952,7 +1054,14 @@ $(wrapper).on('change', '.bsu-row-check', function () {
 });
 $(wrapper).find('#bsu-check-all').on('change', function () {
 	const checked = this.checked;
-	$(wrapper).find('.bsu-row-check:not(:disabled)').each(function () { $(this).prop('checked', checked).trigger('change'); });
+	// Only (de)select rows the current filter/search/page actually shows -
+	// see the matching note on Tab 2's check-all handler.
+	const visibleNames = _dt
+		? _dt.rows({ search: 'applied' }).nodes().to$().find('.bsu-row-check').map(function () { return $(this).data('name'); }).get()
+		: Object.keys(rowsByName);
+	$(wrapper).find('.bsu-row-check:not(:disabled)').each(function () {
+		if (visibleNames.includes($(this).data('name'))) $(this).prop('checked', checked).trigger('change');
+	});
 });
 function updateToolbar() {
 	const n = selected.size;
@@ -962,7 +1071,19 @@ function updateToolbar() {
 
 /* ── Edit panel (single + bulk) - classification dropdowns sourced from
    distinct values already used on Cashflow, same pattern as Needs Review. ── */
-const EDIT_SELECT_FIELDS = ['asset_nature', 'category', 'new_mis', 'type', 'sub_cat', 'transaction_category'];
+// Asset Nature/Category only exist on Cashflow (the Bulk sheet's own
+// columns - Transaction has no equivalent), so those two still suggest
+// from whatever's already in Cashflow. Fund Name/Type/New MIS/Sub-Cat/
+// Transaction Category instead suggest from Transaction - the real
+// taxonomy master this wizard's ISIN-match engine itself reads from (see
+// lookup_transaction_by_isin) - not from Cashflow, per the user's explicit
+// ask that these options come from Transaction specifically.
+const EDIT_SELECT_FIELDS = ['asset_nature', 'category', 'entity'];
+const EDIT_TRANSACTION_SUGGESTION_FIELDS = ['fund_name', 'type', 'new_mis', 'sub_cat', 'transaction_category'];
+
+// Populated each time buildClassificationFields() runs, read by the New
+// MIS auto-fill handler below.
+let bsuNewMisSubCatMap = {};
 
 function getFilterValues(fieldname) {
 	return new Promise((resolve) => {
@@ -975,10 +1096,22 @@ function getFilterValues(fieldname) {
 	});
 }
 
+function getTransactionFieldSuggestions() {
+	return new Promise((resolve) => {
+		frappe.call({
+			method: 'endowments.endowments.cashflow_utils.api.get_cashflow_field_suggestions',
+			callback: (r) => resolve(r.message || {}),
+			error: () => resolve({}),
+		});
+	});
+}
+
 async function buildClassificationFields(current, blank) {
 	current = current || {};
 	const optionLists = {};
 	await Promise.all(EDIT_SELECT_FIELDS.map(async (f) => { optionLists[f] = await getFilterValues(f); }));
+	Object.assign(optionLists, await getTransactionFieldSuggestions());
+	bsuNewMisSubCatMap = optionLists.new_mis_sub_cat_map || {};
 
 	// A plain <select> only lets you pick an existing value - this uses a
 	// text input + <datalist> instead, so existing values still show up as
@@ -1000,18 +1133,63 @@ async function buildClassificationFields(current, blank) {
 			<datalist id="bsu-datalist-${fieldname}">${datalistOptions(fieldname)}</datalist>
 		</div>`;
 
+	// ISIN moved to the very top per the user's explicit ask - typing one
+	// here looks it up against Transaction history live (see the
+	// data-field="isin" change handler below) and auto-fills Fund Name/
+	// Type/New MIS/Sub-Cat/Transaction Category from the match, same as
+	// the import-time matching engine already does. The rest of the order
+	// below matches Transaction's own field_order (entity -> type ->
+	// new_mis -> sub_cat -> fund_name -> ... -> transaction_category) for
+	// every field the two doctypes share - Particulars/Asset Nature/
+	// Category have no Transaction equivalent, so they're kept where they
+	// always were.
 	return `
-		<div class="bsu-field"><label>${__('Particulars')}</label><textarea data-field="particulars">${blank ? '' : frappe.utils.escape_html(current.particulars || '')}</textarea></div>
 		<div class="bsu-field"><label>${__('ISIN')}</label><input type="text" data-field="isin" value="${blank ? '' : frappe.utils.escape_html(current.isin || '')}" placeholder="${blank ? __('(leave unchanged)') : ''}"></div>
-		<div class="bsu-field"><label>${__('Fund Name')}</label><input type="text" data-field="fund_name" value="${blank ? '' : frappe.utils.escape_html(current.fund_name || '')}" placeholder="${blank ? __('(leave unchanged)') : ''}"></div>
+		<div class="bsu-field"><label>${__('Particulars')}</label><textarea data-field="particulars">${blank ? '' : frappe.utils.escape_html(current.particulars || '')}</textarea></div>
+		${field('entity', __('Entity'))}
+		${field('type', __('Type'))}
+		${field('new_mis', __('New MIS'))}
+		${field('sub_cat', __('Sub-Cat'))}
+		${field('fund_name', __('Fund Name'))}
 		${field('asset_nature', __('Asset Nature'))}
 		${field('category', __('Category'))}
-		${field('new_mis', __('New MIS'))}
-		${field('type', __('Type'))}
-		${field('sub_cat', __('Sub-Cat'))}
 		${field('transaction_category', __('Transaction Category'))}
 	`;
 }
+
+// New MIS -> Sub-Cat auto-fill: the moment New MIS is set/changed, fill
+// Sub-Cat with the most-used Sub-Cat value for that New MIS in Transaction
+// history (bsuNewMisSubCatMap[new_mis][0]) - overwrites whatever was
+// there, since the point is a sensible default the reviewer can still
+// change, not a locked value.
+$(document).on('change', '.bsu-panel-body input[data-field="new_mis"]', function () {
+	const subs = bsuNewMisSubCatMap[$(this).val()];
+	if (subs && subs.length) {
+		$(this).closest('.bsu-panel-body').find('input[data-field="sub_cat"]').val(subs[0]);
+	}
+});
+
+// ISIN -> live lookup against Transaction history, same match the
+// import-time engine runs (lookup_transaction_by_isin) - fills Fund Name/
+// Type/New MIS/Sub-Cat/Transaction Category from whatever it finds, again
+// overwriting rather than only filling blanks, since typing a different
+// ISIN means the rest of the row's classification should follow it.
+$(document).on('change', '.bsu-panel-body input[data-field="isin"]', function () {
+	const isin = $(this).val().trim();
+	if (!isin) return;
+	const $body = $(this).closest('.bsu-panel-body');
+	frappe.call({
+		method: 'endowments.endowments.cashflow_utils.bank_statement_matching.get_transaction_match_for_isin',
+		args: { isin },
+		callback: (r) => {
+			const match = r.message;
+			if (!match) return;
+			['fund_name', 'type', 'new_mis', 'sub_cat', 'transaction_category'].forEach((f) => {
+				if (match[f]) $body.find(`input[data-field="${f}"]`).val(match[f]);
+			});
+		},
+	});
+});
 
 function openPanel({ title, fieldsHtml, onSave }) {
 	const overlay = $(`
@@ -1137,6 +1315,7 @@ async function renderQuantityRows(rows) {
 	qtySelected.clear();
 	updateQtyToolbar();
 	renderQuantityStats(rows);
+	populateQtyBankFilter(rows);
 
 	// DataTables' own .destroy() restores the table to whatever HTML
 	// existed the very first time .DataTable() was called on this element
@@ -1204,6 +1383,19 @@ async function renderQuantityRows(rows) {
 	$(wrapper).find('.bsu-qty-row-check').prop('checked', false);
 }
 
+function populateQtyBankFilter(rows) {
+	const banks = Array.from(new Set(rows.map((r) => r.bank).filter(Boolean))).sort();
+	const $sel = $(wrapper).find('#bsu-qty-bank-filter');
+	const current = $sel.val();
+	$sel.html(`<option value="">${__('All Banks')}</option>` +
+		banks.map((b) => `<option value="${frappe.utils.escape_html(b)}">${frappe.utils.escape_html(b)}</option>`).join(''));
+	if (banks.includes(current)) $sel.val(current);
+}
+
+$(wrapper).find('#bsu-qty-bank-filter').on('change', function () {
+	if (_dtQty) _dtQty.column(1).search(this.value ? `^${$.fn.dataTable.util.escapeRegex(this.value)}$` : '', true, false).draw();
+});
+
 $(wrapper).on('change', '.bsu-qty-row-check', function () {
 	const name = $(this).data('name');
 	if (this.checked) qtySelected.add(name); else qtySelected.delete(name);
@@ -1211,7 +1403,14 @@ $(wrapper).on('change', '.bsu-qty-row-check', function () {
 });
 $(wrapper).find('#bsu-qty-check-all').on('change', function () {
 	const checked = this.checked;
-	$(wrapper).find('.bsu-qty-row-check').each(function () { $(this).prop('checked', checked).trigger('change'); });
+	// Only (de)select rows the current filter/search/page actually shows -
+	// see the matching note on Tab 2/3's check-all handlers.
+	const visibleNames = _dtQty
+		? _dtQty.rows({ search: 'applied' }).nodes().to$().find('.bsu-qty-row-check').map(function () { return $(this).data('name'); }).get()
+		: Object.keys(qtyRowsByName);
+	$(wrapper).find('.bsu-qty-row-check').each(function () {
+		if (visibleNames.includes($(this).data('name'))) $(this).prop('checked', checked).trigger('change');
+	});
 });
 function updateQtyToolbar() {
 	const n = qtySelected.size;
