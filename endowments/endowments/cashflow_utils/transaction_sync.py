@@ -161,6 +161,10 @@ def push_cashflow_rows_to_transaction(names):
 				"transaction_category": cf.transaction_category,
 				"value_at_cost": cf.amount_with_sign,
 				"total_cost": cf.amount,
+				# Lets anyone looking at a Transaction trace it straight back
+				# to the exact Cashflow row it was pushed from, instead of
+				# having to search Cashflow by bank/date/amount to find it.
+				"cashflow_reference": cf.name,
 			}).insert(ignore_permissions=True)
 			cf.db_set("pushed_to_transaction", 1)
 			created += 1

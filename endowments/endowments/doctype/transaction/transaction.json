@@ -22,6 +22,7 @@
   "total_cost",
   "transaction_type",
   "transaction_category",
+  "cashflow_reference",
   "isin_ticker",
   "ticker",
   "security_tax_rate",
@@ -143,6 +144,16 @@
    "label": "Transaction Category",
    "in_standard_filter": 1,
    "description": "Copied from the source Cashflow row's own Transaction Category (e.g. Buy/Sell/Expenses/Interbank) when pushed"
+  },
+  {
+   "fieldname": "cashflow_reference",
+   "fieldtype": "Link",
+   "options": "Cashflow",
+   "label": "Cashflow Reference",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "in_list_view": 1,
+   "description": "The Cashflow row this Transaction was pushed from - lets you trace back to the exact source record"
   },
   {
    "fieldname": "isin_ticker",
