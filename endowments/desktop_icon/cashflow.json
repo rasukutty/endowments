@@ -1,0 +1,26 @@
+{
+ "app": "endowments",
+ "bg_color": "blue",
+ "creation": "2026-11-24 10:30:00.000000",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_type": "App",
+ "idx": 1,
+ "label": "Cashflow",
+ "link": "/desk/cashflow-home",
+ "link_type": "External",
+ "logo_url": "/assets/endowments/images/cashflow-logo.svg",
+ "modified": "2026-11-24 11:45:00.000000",
+ "modified_by": "Administrator",
+ "name": "Cashflow",
+ "owner": "Administrator",
+ "restrict_removal": 0,
+ "roles": [
+  {"doctype": "Has Role", "parentfield": "roles", "role": "Cashflow Manager"},
+  {"doctype": "Has Role", "parentfield": "roles", "role": "Cashflow Reviewer"},
+  {"doctype": "Has Role", "parentfield": "roles", "role": "Cashflow Viewer"},
+  {"doctype": "Has Role", "parentfield": "roles", "role": "System Manager"}
+ ],
+ "standard": 1
+}

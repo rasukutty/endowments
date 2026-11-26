@@ -26,7 +26,24 @@ app_license = "mit"
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/endowments/css/endowments.css"
-app_include_js = "/assets/endowments/js/cashflow_field_suggestions.js"
+def _versioned(path):
+	# Frappe adds no cache-busting version to non-bundled app scripts, and
+	# /assets is served with a 12-hour browser cache - so without this,
+	# edits to these files don't reach users until their cache expires.
+	# The file's mtime changes the URL whenever the file changes (picked up
+	# after `bench clear-cache` / a deploy).
+	import os
+	try:
+		mtime = int(os.path.getmtime(os.path.join(os.path.dirname(__file__), "public", path)))
+	except OSError:
+		return f"/assets/endowments/{path}"
+	return f"/assets/endowments/{path}?v={mtime}"
+
+
+app_include_js = [
+	_versioned("js/cashflow_field_suggestions.js"),
+	_versioned("js/cashflow_portal.js"),
+]
 
 # include js, css files in header of web template
 # web_include_css = "/assets/endowments/css/endowments.css"

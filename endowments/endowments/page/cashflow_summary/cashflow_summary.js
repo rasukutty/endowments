@@ -21,6 +21,7 @@ const ICONS = {
 	pointer: '<path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1"/><path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10"/><path d="M8 10.5 5.1 9.1a2 2 0 0 0-2.6 3l3.9 5.2A8 8 0 0 0 13 21h1a8 8 0 0 0 8-8v-1a2 2 0 0 0-3.8-.9"/>',
 	refresh: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
 	x: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
+	chevronRight: '<polyline points="9 18 15 12 9 6"/>',
 	download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
 	externalLink: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
 };
@@ -136,6 +137,24 @@ $('<style id="cfs-styles">').text(`
   table.cfs-tbl tbody tr:hover td { background: var(--canvas-alt) !important; }
   table.cfs-tbl tr.cfs-parent-row td { background: var(--canvas-alt) !important; font-weight: 600; color: var(--ink); }
   table.cfs-tbl tr.cfs-drill-row { cursor: pointer; }
+  /* Monthly pivot: collapsible New MIS groups */
+  .cfs-pivot-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .cfs-pivot-bar .cfs-drill-hint { margin-bottom: 0; flex: 1 1 360px; }
+  .cfs-pivot-actions { display: flex; gap: 8px; }
+  table.cfs-tbl tr.cfs-child-row.cfs-hidden { display: none; }
+  table.cfs-tbl.cfs-searching tr.cfs-child-row.cfs-hidden { display: table-row; }
+  table.cfs-tbl td.cfs-group-toggle { cursor: pointer; user-select: none; white-space: nowrap; }
+  table.cfs-tbl td.cfs-group-toggle:hover .cfs-group-name { text-decoration: underline; }
+  table.cfs-tbl td.cfs-group-toggle:focus-visible { outline: 2px solid var(--primary, #0f766e); outline-offset: -2px; }
+  .cfs-caret { display: inline-flex; width: 18px; color: var(--ink-500); transition: transform .15s; vertical-align: -2px; }
+  tr.cfs-open .cfs-caret { transform: rotate(90deg); }
+  .cfs-group-count { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    line-height: 18px; background: var(--line-soft, #eef1f5); color: var(--ink-500); }
+  body table.cfs-tbl.cfs-pivot td.cfs-child-label { padding-left: 44px !important; color: var(--ink-700); }
+  body table.cfs-tbl.cfs-pivot tr.cfs-child-row td { background: #fbfcfd; }
+  table.cfs-tbl tfoot tr.cfs-total-row td { background: var(--canvas-alt) !important; font-weight: 600; color: var(--ink);
+    border-top: 1px solid var(--line); padding: 10px 12px; white-space: nowrap; }
+  table.cfs-tbl tfoot tr.cfs-total-row td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
   table.cfs-tbl td.cfs-drill-cell { cursor: pointer; }
   table.cfs-tbl td.cfs-drill-cell:hover { text-decoration: underline; color: var(--ink); }
 
@@ -675,7 +694,8 @@ function renderMonthlyPivot(rows) {
 	months.forEach((m) => (colTotals[m] = 0));
 	const csvRows = [];
 
-	misKeys.forEach((mis) => {
+	misKeys.forEach((mis, gi) => {
+		const group = `g${gi}`;
 		const subCats = Object.keys(tree[mis]).filter((sc) => {
 			const total = months.reduce((s, m) => s + (tree[mis][sc][m] || 0), 0);
 			return total !== 0;
@@ -691,7 +711,9 @@ function renderMonthlyPivot(rows) {
 			return `<td data-period="${m}" data-new-mis="${frappe.utils.escape_html(mis)}" class="cfs-drill-cell">${fmt(v)}</td>`;
 		}).join('');
 		grandTotal += misRowTotal;
-		body += `<tr class="cfs-parent-row"><td data-new-mis="${frappe.utils.escape_html(mis)}" class="cfs-drill-cell">${mis}</td>${misCells}<td><b>${fmt(misRowTotal)}</b></td></tr>`;
+		// Group row: clicking the name opens/closes its sub-categories;
+		// clicking an amount still drills down into the transactions.
+		body += `<tr class="cfs-parent-row cfs-group-row" data-group="${group}"><td class="cfs-group-toggle" role="button" tabindex="0" aria-expanded="false" title="${__('Show / hide sub categories')}"><span class="cfs-caret">${icon('chevronRight', 14)}</span><span class="cfs-group-name">${frappe.utils.escape_html(mis)}</span><span class="cfs-group-count">${subCats.length}</span></td>${misCells}<td><b>${fmt(misRowTotal)}</b></td></tr>`;
 		csvRows.push([mis, ...months.map((m) => misValues[m]), misRowTotal]);
 
 		subCats.forEach((subCat) => {
@@ -703,13 +725,13 @@ function renderMonthlyPivot(rows) {
 				subCatValues[m] = v;
 				return `<td data-period="${m}" data-new-mis="${frappe.utils.escape_html(mis)}" data-sub-cat="${frappe.utils.escape_html(subCat)}" class="cfs-drill-cell">${fmt(v)}</td>`;
 			}).join('');
-			body += `<tr><td data-new-mis="${frappe.utils.escape_html(mis)}" data-sub-cat="${frappe.utils.escape_html(subCat)}" class="cfs-drill-cell" style="padding-left:28px">${subCat}</td>${subCatCells}<td>${fmt(subCatRowTotal)}</td></tr>`;
+			body += `<tr class="cfs-child-row cfs-hidden" data-parent="${group}"><td data-new-mis="${frappe.utils.escape_html(mis)}" data-sub-cat="${frappe.utils.escape_html(subCat)}" class="cfs-drill-cell cfs-child-label">${frappe.utils.escape_html(subCat)}</td>${subCatCells}<td>${fmt(subCatRowTotal)}</td></tr>`;
 			csvRows.push([`    ${subCat}`, ...months.map((m) => subCatValues[m]), subCatRowTotal]);
 		});
 	});
 
 	const colTotalsRow = months.map((m) => `<td><b>${fmt(colTotals[m])}</b></td>`).join('');
-	const footer = `<tr class="cfs-parent-row"><td><b>${__('Grand Total')}</b></td>${colTotalsRow}<td><b>${fmt(grandTotal)}</b></td></tr>`;
+	const footer = `<tr class="cfs-parent-row cfs-total-row"><td><b>${__('Grand Total')}</b></td>${colTotalsRow}<td><b>${fmt(grandTotal)}</b></td></tr>`;
 	csvRows.push(['Grand Total', ...months.map((m) => colTotals[m]), grandTotal]);
 
 	exportData.monthly = {
@@ -718,10 +740,46 @@ function renderMonthlyPivot(rows) {
 		rows: csvRows,
 	};
 
-	$(wrapper).find('#cf-monthly-summary').html(drillHint() +
-		`<div class="cfs-tbl-scroll"><table class="cfs-tbl" id="cf-monthly-summary-tbl" style="width:100%"><thead><tr>${head}</tr></thead><tbody>${body}${footer}</tbody></table></div>`);
+	$(wrapper).find('#cf-monthly-summary').html(`
+		<div class="cfs-pivot-bar">
+			<div class="cfs-drill-hint">${icon('pointer', 14)} ${__('Click a group name to show its sub categories - click any amount to see the transactions behind it')}</div>
+			<div class="cfs-pivot-actions">
+				<button type="button" class="cfs-btn cfs-btn-outline" data-pivot="expand">${__('Expand all')}</button>
+				<button type="button" class="cfs-btn cfs-btn-outline" data-pivot="collapse">${__('Collapse all')}</button>
+			</div>
+		</div>
+		<div class="cfs-tbl-scroll"><table class="cfs-tbl cfs-pivot" id="cf-monthly-summary-tbl" style="width:100%"><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot>${footer}</tfoot></table></div>`);
 
-	applyDataTable('cf-monthly-summary-tbl', { scrollX: true, ordering: false, searching: true });
+	// No paging: with groups collapsed the table is short, and paging would
+	// split a group's sub-categories across pages.
+	applyDataTable('cf-monthly-summary-tbl', { scrollX: true, ordering: false, searching: true, paging: false, info: false });
+
+	const $monthly = $(wrapper).find('#cf-monthly-summary');
+	const setGroup = ($row, open) => {
+		const group = $row.data('group');
+		$row.toggleClass('cfs-open', open).find('.cfs-group-toggle').attr('aria-expanded', open ? 'true' : 'false');
+		$monthly.find(`tr.cfs-child-row[data-parent="${group}"]`).toggleClass('cfs-hidden', !open);
+	};
+	$monthly.off('click.pivot keydown.pivot')
+		.on('click.pivot', '.cfs-group-toggle', function (e) {
+			e.stopPropagation();
+			const $row = $(this).closest('tr');
+			setGroup($row, !$row.hasClass('cfs-open'));
+		})
+		.on('keydown.pivot', '.cfs-group-toggle', function (e) {
+			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(this).trigger('click'); }
+		})
+		.on('click.pivot', '[data-pivot]', function () {
+			const open = $(this).data('pivot') === 'expand';
+			$monthly.find('tr.cfs-group-row').each(function () { setGroup($(this), open); });
+		});
+	// While searching, show every matching sub-category even inside a
+	// collapsed group; clearing the search restores the open/closed state.
+	$monthly.find('#cf-monthly-summary-tbl').off('search.dt').on('search.dt', function () {
+		const dt = _dtInstances['cf-monthly-summary-tbl'];
+		const q = dt ? dt.search() : '';
+		$monthly.find('table.cfs-pivot').toggleClass('cfs-searching', !!q);
+	});
 
 	$(wrapper).find('#cf-monthly-summary-tbl tbody').off('click').on('click', '.cfs-drill-cell', function (e) {
 		e.stopPropagation();
