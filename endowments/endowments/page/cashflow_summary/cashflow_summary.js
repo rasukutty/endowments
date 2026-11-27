@@ -141,6 +141,9 @@ $('<style id="cfs-styles">').text(`
   .cfs-pivot-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
   .cfs-pivot-bar .cfs-drill-hint { margin-bottom: 0; flex: 1 1 360px; }
   .cfs-pivot-actions { display: flex; gap: 8px; }
+  .cfs-blank { font-style: italic; font-weight: 500; color: var(--ink-500); cursor: help; }
+  .cfs-pivot-note { margin-top: 10px; font-size: 12.5px; color: var(--ink-500); }
+  .cfs-pivot-note a { color: var(--primary, #0f766e); font-weight: 600; }
   table.cfs-tbl tr.cfs-child-row.cfs-hidden { display: none; }
   table.cfs-tbl.cfs-searching tr.cfs-child-row.cfs-hidden { display: table-row; }
   table.cfs-tbl td.cfs-group-toggle { cursor: pointer; user-select: none; white-space: nowrap; }
@@ -151,6 +154,14 @@ $('<style id="cfs-styles">').text(`
   .cfs-group-count { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 99px; font-size: 11px; font-weight: 600;
     line-height: 18px; background: var(--line-soft, #eef1f5); color: var(--ink-500); }
   body table.cfs-tbl.cfs-pivot td.cfs-child-label { padding-left: 44px !important; color: var(--ink-700); }
+  body table.cfs-tbl.cfs-pivot td.cfs-sub-toggle { cursor: pointer; user-select: none; white-space: nowrap; padding-left: 30px !important; }
+  body table.cfs-tbl.cfs-pivot td.cfs-sub-toggle:hover .cfs-group-name { text-decoration: underline; }
+  body table.cfs-tbl.cfs-pivot td.cfs-sub-toggle:focus-visible { outline: 2px solid var(--primary, #0f766e); outline-offset: -2px; }
+  body table.cfs-tbl.cfs-pivot td.cfs-sub-toggle .cfs-group-name { font-weight: 500; }
+  body table.cfs-tbl.cfs-pivot td.cfs-tc-label { padding-left: 70px !important; color: var(--ink-500); white-space: nowrap; }
+  body table.cfs-tbl.cfs-pivot tr.cfs-tc-row td { background: #ffffff; font-size: 12.5px !important; }
+  table.cfs-tbl tr.cfs-tc-row.cfs-hidden { display: none; }
+  table.cfs-tbl.cfs-searching tr.cfs-tc-row.cfs-hidden { display: table-row; }
   body table.cfs-tbl.cfs-pivot tr.cfs-child-row td { background: #fbfcfd; }
   table.cfs-tbl tfoot tr.cfs-total-row td { background: var(--canvas-alt) !important; font-weight: 600; color: var(--ink);
     border-top: 1px solid var(--line); padding: 10px 12px; white-space: nowrap; }
@@ -216,7 +227,7 @@ const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Cashflow Summary
 	];
 	const lists = [
 		['Cashflow', 'Cashflow'],
-		['Transactions', 'Transaction'],
+		['Transactions', 'Transactions'],
 		['Cashflow Bank', 'Cashflow Bank'],
 		['Classification Rules', 'Cashflow Classification Rule'],
 		['Fund Name', 'fund name'],
@@ -294,7 +305,7 @@ page.main.html(`
   <div class="cfs-card monthly">
     <div class="cfs-card-header">
       <div class="cfs-card-header-icon">${icon('calendar', 15)}</div>
-      <div class="cfs-card-header-text"><h3>Monthly Summary</h3><div class="cfs-hint">New MIS → Sub Category, matching the original APT Summary pivot</div></div>
+      <div class="cfs-card-header-text"><h3>Monthly Summary</h3><div class="cfs-hint">Net cashflow by month, grouped by New MIS → Sub Category → Transaction Category</div></div>
       <button class="cfs-export-btn" data-section="monthly">${icon('download', 13)} ${__('Export CSV')}</button>
     </div>
     <div class="cfs-card-body" id="cf-monthly-summary"></div>
@@ -509,6 +520,13 @@ async function applyDataTable(id, opts) {
 }
 
 /* Month header: "1 - Apr-21" (sequence number, short month, 2-digit year) */
+/* Table header: "Jul 2026". (The CSV keeps monthLabel's "1 - Jul-26" so
+   exports still line up with the original APT Summary sheet.) */
+function monthHeader(period) {
+	const d = new Date(period);
+	return d.toLocaleString('en-IN', { month: 'short', year: 'numeric' });
+}
+
 function monthLabel(period, idx) {
 	const d = new Date(period);
 	const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -669,70 +687,106 @@ function renderBankSummary(rows) {
 
 function renderMonthlyPivot(rows) {
 	const months = [...new Set(rows.map((r) => r.period))].sort();
+	const esc = (v) => frappe.utils.escape_html(v == null ? '' : String(v));
+	const UNCLASSIFIED = '(Unclassified)';
 
-	// mis -> sub_cat -> period -> total, and mis -> grand total (to drop all-zero rows)
+	// mis -> sub_cat -> transaction_category -> period -> total
 	const tree = {};
-	const misTotal = {};
 	rows.forEach((r) => {
-		const mis = r.new_mis || '(Unclassified)';
-		const subCat = r.sub_cat || '(Unclassified)';
-		if (!tree[mis]) tree[mis] = {};
-		if (!tree[mis][subCat]) tree[mis][subCat] = {};
-		tree[mis][subCat][r.period] = (tree[mis][subCat][r.period] || 0) + (r.total || 0);
-		misTotal[mis] = (misTotal[mis] || 0) + (r.total || 0);
+		const mis = r.new_mis || UNCLASSIFIED;
+		const sub = r.sub_cat || UNCLASSIFIED;
+		const tc = r.transaction_category || UNCLASSIFIED;
+		tree[mis] = tree[mis] || {};
+		tree[mis][sub] = tree[mis][sub] || {};
+		tree[mis][sub][tc] = tree[mis][sub][tc] || {};
+		tree[mis][sub][tc][r.period] = (tree[mis][sub][tc][r.period] || 0) + (r.total || 0);
 	});
+	const sumMonths = (byPeriod) => months.reduce((s, m) => s + (byPeriod[m] || 0), 0);
+	const addInto = (acc, byPeriod) => { months.forEach((m) => { acc[m] = (acc[m] || 0) + (byPeriod[m] || 0); }); return acc; };
 
 	// Placeholder/junk classification codes ("0") in the source data sum to
-	// zero across the whole range - drop them instead of showing empty rows.
-	const misKeys = Object.keys(tree).filter((mis) => misTotal[mis] !== 0).sort();
+	// zero across the whole range - drop all-zero rows at every level.
+	const nonZero = (obj) => Object.keys(obj).filter((k) => sumMonths(obj[k]) !== 0).sort();
+	const subTotals = {}; // mis -> sub -> period totals
+	const misTotals = {}; // mis -> period totals
+	Object.keys(tree).forEach((mis) => {
+		subTotals[mis] = {};
+		misTotals[mis] = {};
+		Object.keys(tree[mis]).forEach((sub) => {
+			subTotals[mis][sub] = {};
+			Object.values(tree[mis][sub]).forEach((byPeriod) => addInto(subTotals[mis][sub], byPeriod));
+			addInto(misTotals[mis], subTotals[mis][sub]);
+		});
+	});
+	// Real categories first, "not classified yet" last.
+	const misKeys = nonZero(misTotals).sort((a, b) => (a === UNCLASSIFIED) - (b === UNCLASSIFIED));
 
-	const head = `<th>${__('Row Labels')}</th>` + months.map((m, i) => `<th>${monthLabel(m, i)}</th>`).join('') + `<th>${__('Grand Total')}</th>`;
+	// A blank field shows what is missing at that level, not "(Unclassified)".
+	const BLANK = {
+		1: [__('Not classified yet'), __('These Cashflow rows have no New MIS yet - classify them in Needs Review or Bank Statement Upload (step 3)')],
+		2: [__('No Sub Category'), __('These rows have a New MIS but no Sub Category')],
+		3: [__('No Transaction Category'), __('Bank statement rows have no Transaction Category; only Bulk Pre-Classified files carry one')],
+	};
+	const label = (value, level) => (value === UNCLASSIFIED
+		? `<span class="cfs-blank" title="${esc(BLANK[level][1])}">${esc(BLANK[level][0])}</span>`
+		: esc(value));
+	const csvLabel = (value, level) => (value === UNCLASSIFIED ? BLANK[level][0] : value);
+	const chip = (n, one, many) => `<span class="cfs-group-count" title="${n} ${n === 1 ? one : many}">${n}</span>`;
+
+	const head = `<th>${__('Category')}</th>` + months.map((m) => `<th>${monthHeader(m)}</th>`).join('') + `<th>${__('Total')}</th>`;
+	const cells = (byPeriod, attrs, bold) => months.map((m) =>
+		`<td data-period="${m}" ${attrs} class="cfs-drill-cell">${bold ? '<b>' : ''}${fmt(byPeriod[m] || 0)}${bold ? '</b>' : ''}</td>`).join('');
+	const caret = `<span class="cfs-caret">${icon('chevronRight', 14)}</span>`;
 
 	let body = '';
-	let grandTotal = 0;
 	const colTotals = {};
-	months.forEach((m) => (colTotals[m] = 0));
 	const csvRows = [];
 
 	misKeys.forEach((mis, gi) => {
 		const group = `g${gi}`;
-		const subCats = Object.keys(tree[mis]).filter((sc) => {
-			const total = months.reduce((s, m) => s + (tree[mis][sc][m] || 0), 0);
-			return total !== 0;
-		}).sort();
+		const subs = nonZero(subTotals[mis]);
+		const misAttr = `data-new-mis="${esc(mis)}"`;
+		const misTotal = sumMonths(misTotals[mis]);
+		addInto(colTotals, misTotals[mis]);
 
-		let misRowTotal = 0;
-		const misValues = {};
-		const misCells = months.map((m) => {
-			const v = subCats.reduce((s, sc) => s + (tree[mis][sc][m] || 0), 0);
-			misRowTotal += v;
-			colTotals[m] += v;
-			misValues[m] = v;
-			return `<td data-period="${m}" data-new-mis="${frappe.utils.escape_html(mis)}" class="cfs-drill-cell">${fmt(v)}</td>`;
-		}).join('');
-		grandTotal += misRowTotal;
-		// Group row: clicking the name opens/closes its sub-categories;
-		// clicking an amount still drills down into the transactions.
-		body += `<tr class="cfs-parent-row cfs-group-row" data-group="${group}"><td class="cfs-group-toggle" role="button" tabindex="0" aria-expanded="false" title="${__('Show / hide sub categories')}"><span class="cfs-caret">${icon('chevronRight', 14)}</span><span class="cfs-group-name">${frappe.utils.escape_html(mis)}</span><span class="cfs-group-count">${subCats.length}</span></td>${misCells}<td><b>${fmt(misRowTotal)}</b></td></tr>`;
-		csvRows.push([mis, ...months.map((m) => misValues[m]), misRowTotal]);
+		// Level 1 - New MIS. Clicking the name opens its sub categories;
+		// clicking an amount drills into the transactions.
+		body += `<tr class="cfs-parent-row cfs-group-row" data-group="${group}">`
+			+ `<td class="cfs-group-toggle" role="button" tabindex="0" aria-expanded="false" title="${__('Show / hide sub categories')}">`
+			+ `${caret}<span class="cfs-group-name">${label(mis, 1)}</span>${chip(subs.length, __('sub category'), __('sub categories'))}</td>`
+			+ `${cells(misTotals[mis], misAttr)}<td><b>${fmt(misTotal)}</b></td></tr>`;
+		csvRows.push([csvLabel(mis, 1), ...months.map((m) => misTotals[mis][m] || 0), misTotal]);
 
-		subCats.forEach((subCat) => {
-			let subCatRowTotal = 0;
-			const subCatValues = {};
-			const subCatCells = months.map((m) => {
-				const v = tree[mis][subCat][m] || 0;
-				subCatRowTotal += v;
-				subCatValues[m] = v;
-				return `<td data-period="${m}" data-new-mis="${frappe.utils.escape_html(mis)}" data-sub-cat="${frappe.utils.escape_html(subCat)}" class="cfs-drill-cell">${fmt(v)}</td>`;
-			}).join('');
-			body += `<tr class="cfs-child-row cfs-hidden" data-parent="${group}"><td data-new-mis="${frappe.utils.escape_html(mis)}" data-sub-cat="${frappe.utils.escape_html(subCat)}" class="cfs-drill-cell cfs-child-label">${frappe.utils.escape_html(subCat)}</td>${subCatCells}<td>${fmt(subCatRowTotal)}</td></tr>`;
-			csvRows.push([`    ${subCat}`, ...months.map((m) => subCatValues[m]), subCatRowTotal]);
+		subs.forEach((sub, si) => {
+			const subKey = `${group}s${si}`;
+			const tcs = nonZero(tree[mis][sub]);
+			const subAttr = `${misAttr} data-sub-cat="${esc(sub)}"`;
+			const subTotal = sumMonths(subTotals[mis][sub]);
+
+			// Level 2 - Sub Category, itself collapsible into its
+			// Transaction Categories (Buy / Sell / ...).
+			body += `<tr class="cfs-child-row cfs-sub-row cfs-hidden" data-parent="${group}" data-sub="${subKey}">`
+				+ `<td class="cfs-sub-toggle cfs-child-label" role="button" tabindex="0" aria-expanded="false" title="${__('Show / hide transaction categories')}">`
+				+ `${caret}<span class="cfs-group-name">${label(sub, 2)}</span>${chip(tcs.length, __('transaction category'), __('transaction categories'))}</td>`
+				+ `${cells(subTotals[mis][sub], subAttr)}<td>${fmt(subTotal)}</td></tr>`;
+			csvRows.push([`    ${csvLabel(sub, 2)}`, ...months.map((m) => subTotals[mis][sub][m] || 0), subTotal]);
+
+			// Level 3 - Transaction Category.
+			tcs.forEach((tc) => {
+				const tcAttr = `${subAttr} data-txn-cat="${esc(tc)}"`;
+				const tcTotal = sumMonths(tree[mis][sub][tc]);
+				body += `<tr class="cfs-tc-row cfs-hidden" data-parent="${group}" data-sub="${subKey}">`
+					+ `<td ${tcAttr} class="cfs-drill-cell cfs-tc-label">${label(tc, 3)}</td>`
+					+ `${cells(tree[mis][sub][tc], tcAttr)}<td>${fmt(tcTotal)}</td></tr>`;
+				csvRows.push([`        ${csvLabel(tc, 3)}`, ...months.map((m) => tree[mis][sub][tc][m] || 0), tcTotal]);
+			});
 		});
 	});
 
-	const colTotalsRow = months.map((m) => `<td><b>${fmt(colTotals[m])}</b></td>`).join('');
+	const grandTotal = sumMonths(colTotals);
+	const colTotalsRow = months.map((m) => `<td><b>${fmt(colTotals[m] || 0)}</b></td>`).join('');
 	const footer = `<tr class="cfs-parent-row cfs-total-row"><td><b>${__('Grand Total')}</b></td>${colTotalsRow}<td><b>${fmt(grandTotal)}</b></td></tr>`;
-	csvRows.push(['Grand Total', ...months.map((m) => colTotals[m]), grandTotal]);
+	csvRows.push(['Grand Total', ...months.map((m) => colTotals[m] || 0), grandTotal]);
 
 	exportData.monthly = {
 		filename: 'cashflow-monthly-summary.csv',
@@ -742,23 +796,30 @@ function renderMonthlyPivot(rows) {
 
 	$(wrapper).find('#cf-monthly-summary').html(`
 		<div class="cfs-pivot-bar">
-			<div class="cfs-drill-hint">${icon('pointer', 14)} ${__('Click a group name to show its sub categories - click any amount to see the transactions behind it')}</div>
+			<div class="cfs-drill-hint">${icon('pointer', 14)} ${__('Click a category to open its breakdown (New MIS › Sub Category › Transaction Category). Click any amount to see the transactions behind it.')}</div>
 			<div class="cfs-pivot-actions">
 				<button type="button" class="cfs-btn cfs-btn-outline" data-pivot="expand">${__('Expand all')}</button>
 				<button type="button" class="cfs-btn cfs-btn-outline" data-pivot="collapse">${__('Collapse all')}</button>
 			</div>
 		</div>
-		<div class="cfs-tbl-scroll"><table class="cfs-tbl cfs-pivot" id="cf-monthly-summary-tbl" style="width:100%"><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot>${footer}</tfoot></table></div>`);
+		<div class="cfs-tbl-scroll"><table class="cfs-tbl cfs-pivot" id="cf-monthly-summary-tbl" style="width:100%"><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot>${footer}</tfoot></table></div>
+		${misKeys.includes(UNCLASSIFIED) ? `<div class="cfs-pivot-note">${__('<b>Not classified yet</b> = Cashflow rows with no New MIS. Classify them in <a href="/desk/cashflow-needs-review">Needs Review</a> or Bank Statement Upload (step 3) and they move into their category here.')}</div>` : ''}`);
 
 	// No paging: with groups collapsed the table is short, and paging would
-	// split a group's sub-categories across pages.
+	// split a group's rows across pages.
 	applyDataTable('cf-monthly-summary-tbl', { scrollX: true, ordering: false, searching: true, paging: false, info: false });
 
 	const $monthly = $(wrapper).find('#cf-monthly-summary');
+	const setSub = ($row, open) => {
+		$row.toggleClass('cfs-open', open).find('.cfs-sub-toggle').attr('aria-expanded', open ? 'true' : 'false');
+		$monthly.find(`tr.cfs-tc-row[data-sub="${$row.attr('data-sub')}"]`).toggleClass('cfs-hidden', !open);
+	};
 	const setGroup = ($row, open) => {
-		const group = $row.data('group');
+		const group = $row.attr('data-group');
 		$row.toggleClass('cfs-open', open).find('.cfs-group-toggle').attr('aria-expanded', open ? 'true' : 'false');
-		$monthly.find(`tr.cfs-child-row[data-parent="${group}"]`).toggleClass('cfs-hidden', !open);
+		$monthly.find(`tr.cfs-sub-row[data-parent="${group}"]`).toggleClass('cfs-hidden', !open);
+		// Closing a group also closes its sub categories.
+		if (!open) $monthly.find(`tr.cfs-sub-row[data-parent="${group}"]`).each(function () { setSub($(this), false); });
 	};
 	$monthly.off('click.pivot keydown.pivot')
 		.on('click.pivot', '.cfs-group-toggle', function (e) {
@@ -766,15 +827,21 @@ function renderMonthlyPivot(rows) {
 			const $row = $(this).closest('tr');
 			setGroup($row, !$row.hasClass('cfs-open'));
 		})
-		.on('keydown.pivot', '.cfs-group-toggle', function (e) {
+		.on('click.pivot', '.cfs-sub-toggle', function (e) {
+			e.stopPropagation();
+			const $row = $(this).closest('tr');
+			setSub($row, !$row.hasClass('cfs-open'));
+		})
+		.on('keydown.pivot', '.cfs-group-toggle, .cfs-sub-toggle', function (e) {
 			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(this).trigger('click'); }
 		})
 		.on('click.pivot', '[data-pivot]', function () {
-			const open = $(this).data('pivot') === 'expand';
+			const open = $(this).attr('data-pivot') === 'expand';
 			$monthly.find('tr.cfs-group-row').each(function () { setGroup($(this), open); });
+			if (open) $monthly.find('tr.cfs-sub-row').each(function () { setSub($(this), true); });
 		});
-	// While searching, show every matching sub-category even inside a
-	// collapsed group; clearing the search restores the open/closed state.
+	// While searching, show every matching row even inside a collapsed
+	// group; clearing the search restores the open/closed state.
 	$monthly.find('#cf-monthly-summary-tbl').off('search.dt').on('search.dt', function () {
 		const dt = _dtInstances['cf-monthly-summary-tbl'];
 		const q = dt ? dt.search() : '';
@@ -784,15 +851,15 @@ function renderMonthlyPivot(rows) {
 	$(wrapper).find('#cf-monthly-summary-tbl tbody').off('click').on('click', '.cfs-drill-cell', function (e) {
 		e.stopPropagation();
 		const $t = $(this);
-		// "(Unclassified)" is just the display label for a blank New MIS/
-		// Sub-Cat - no real Cashflow row has that literal text stored, so
-		// filtering for an exact match against it always returned 0 rows.
-		// A blank field needs Frappe's "is not set" filter instead of a
-		// plain equality match.
-		const fieldFilter = (value) => (value === '(Unclassified)' ? ['is', 'not set'] : value);
-		const df = { new_mis: fieldFilter($t.data('new-mis')) };
-		if ($t.data('sub-cat')) df.sub_cat = fieldFilter($t.data('sub-cat'));
-		if ($t.data('period')) df.period = $t.data('period');
+		// "(Unclassified)" is just the display label for a blank field - no
+		// real Cashflow row stores that text, so a blank needs Frappe's
+		// "is not set" filter instead of a plain equality match. attr() (not
+		// data()) keeps values like "0" as text rather than numbers.
+		const fieldFilter = (value) => (value === UNCLASSIFIED ? ['is', 'not set'] : value);
+		const df = { new_mis: fieldFilter($t.attr('data-new-mis')) };
+		if ($t.attr('data-sub-cat') != null) df.sub_cat = fieldFilter($t.attr('data-sub-cat'));
+		if ($t.attr('data-txn-cat') != null) df.transaction_category = fieldFilter($t.attr('data-txn-cat'));
+		if ($t.attr('data-period')) df.period = $t.attr('data-period');
 		drillDown(df);
 	});
 }

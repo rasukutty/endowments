@@ -1,21 +1,19 @@
-// Cashflow portal shell.
+// Portal shell (Cashflow + Investments).
 //
-// Turns the Cashflow module into a self-contained "portal": whenever the
-// current Desk route belongs to Cashflow (its six custom pages, or a
+// Turns a module into a self-contained "portal": whenever the current Desk
+// route belongs to one of the PORTALS below (its custom pages, or a
 // list/form/report of one of its doctypes), Frappe's own left sidebar is
-// hidden and replaced by a dedicated Cashflow sidebar (Workflow + Data &
-// Masters sections, a live Needs Review badge, and a user menu at the
-// bottom). Leaving those routes puts the normal Desk back.
+// hidden and replaced by that portal's dark sidebar (brand, sections, live
+// badges, and a user menu at the bottom). Leaving those routes puts the
+// normal Desk back. Both portals share one look - the design rules in
+// design_css() apply to every portal page (body.cf-portal).
 //
-// Opening the "Cashflow Management" workspace - the old default landing
-// page - goes straight to Bank Statement Upload inside the portal instead.
+// Opening a portal's workspace (e.g. "Cashflow Management", "Investments")
+// goes straight to that portal's landing page instead.
 //
 // Loaded on every Desk page via app_include_js in hooks.py, so everything
-// here is guarded to do nothing until the router reports a Cashflow route.
+// here is guarded to do nothing until the router reports a portal route.
 (function () {
-	const LANDING = 'cashflow-home';
-	const WORKSPACE = 'Cashflow Management';
-
 	const ICONS = {
 		home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z"/>',
 		logo: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
@@ -32,73 +30,137 @@
 		tag: '<path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.41 0l8.59-8.59a1 1 0 0 0 0-1.41Z"/><circle cx="7" cy="7" r="1.5"/>',
 		menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
 		chevron: '<polyline points="18 15 12 9 6 15"/>',
+		folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/>',
+		invest: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/><path d="M16 8h4v4"/>',
+		trend: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+		report: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h5"/>',
+		scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
+		settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 	};
 	const icon = (name, size = 16) =>
 		`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
 
-	// Keep in step with the Actions menu on each Cashflow page.
-	const SECTIONS = [
+	// Each portal: brand, landing page, the workspace that redirects into it,
+	// the Desktop Icon that opens it, sidebar sections, and any extra
+	// doctypes that keep the portal open when clicked through to.
+	// Keep Cashflow's sections in step with the Actions menu on each Cashflow page.
+	const PORTALS = [
 		{
-			label: 'Overview',
-			items: [
-				{ label: 'Home', page: 'cashflow-home', icon: 'home' },
+			key: 'cashflow',
+			brand: 'Cashflow',
+			logo: 'logo',
+			landing: 'cashflow-home',
+			workspace: 'Cashflow Management',
+			desktop_icon: 'Cashflow',
+			nav_label: 'Cashflow navigation',
+			sections: [
+				{
+					label: 'Overview',
+					items: [
+						{ label: 'Home', page: 'cashflow-home', icon: 'home' },
+					],
+				},
+				{
+					label: 'Workflow',
+					items: [
+						{ label: 'Bank Statement Upload', page: 'bank-statement-upload', icon: 'upload' },
+						{ label: 'Needs Review', page: 'cashflow-needs-review', icon: 'alert', badge: 'needs_review' },
+						{ label: 'Duplicate Review', page: 'cashflow-duplicate-review', icon: 'copy' },
+						{ label: 'Sync to Transactions', page: 'sync-to-transactions', icon: 'refresh' },
+						{ label: 'Cashflow Summary', page: 'cashflow-summary', icon: 'chart' },
+						{ label: 'New MIS Map', page: 'new-mis-map', icon: 'grid' },
+					],
+				},
+				{
+					label: 'Data & Masters',
+					items: [
+						{ label: 'Cashflow', doctype: 'Cashflow', icon: 'table' },
+						{ label: 'Transactions', doctype: 'Transactions', icon: 'db' },
+						{ label: 'Cashflow Bank', doctype: 'Cashflow Bank', icon: 'bank' },
+						{ label: 'Classification Rules', doctype: 'Cashflow Classification Rule', icon: 'filter' },
+						{ label: 'Fund Name', doctype: 'fund name', icon: 'tag' },
+					],
+				},
 			],
+			// Cashflow child/helper doctypes people reach by clicking through.
+			extra_doctypes: ['Cashflow Duplicate Group', 'Cashflow Bank Statement Transaction', 'Bank Statement Import', 'new mis', 'sub category'],
+			badges: {
+				needs_review: {
+					method: 'endowments.endowments.cashflow_utils.api.needs_review_counts',
+					value: (c) => (c && c.pending) || 0,
+					// The review page changes the count - always re-fetch there.
+					refresh_on: ['cashflow-needs-review'],
+				},
+			},
 		},
 		{
-			label: 'Workflow',
-			items: [
-				{ label: 'Bank Statement Upload', page: 'bank-statement-upload', icon: 'upload' },
-				{ label: 'Needs Review', page: 'cashflow-needs-review', icon: 'alert', badge: 'needs_review' },
-				{ label: 'Duplicate Review', page: 'cashflow-duplicate-review', icon: 'copy' },
-				{ label: 'Sync to Transactions', page: 'sync-to-transactions', icon: 'refresh' },
-				{ label: 'Cashflow Summary', page: 'cashflow-summary', icon: 'chart' },
-				{ label: 'New MIS Map', page: 'new-mis-map', icon: 'grid' },
+			key: 'investments',
+			brand: 'Investments',
+			logo: 'invest',
+			landing: 'investment-analysis',
+			workspace: 'Investments',
+			desktop_icon: 'Investments',
+			nav_label: 'Investments navigation',
+			sections: [
+				{
+					label: 'Overview',
+					items: [
+						{ label: 'Investment Analysis', page: 'investment-analysis', icon: 'invest' },
+					],
+				},
+				{
+					label: 'Reports & Review',
+					items: [
+						{ label: 'Investment Reports', doctype: 'Investment Report', icon: 'report' },
+						{ label: 'Document Extractions', doctype: 'Document Extraction', icon: 'scan', badge: 'to_verify' },
+					],
+				},
+				{
+					label: 'Source & Settings',
+					items: [
+						// Leaves the portal: the documents live in the Fund Documents workspace.
+						{ label: 'Fund Documents', workspace: 'Fund Documents', icon: 'folder' },
+						{ label: 'AI Settings', doctype: 'Investment AI Settings', icon: 'settings' },
+					],
+				},
 			],
-		},
-		{
-			label: 'Data & Masters',
-			items: [
-				{ label: 'Cashflow', doctype: 'Cashflow', icon: 'table' },
-				{ label: 'Transactions', doctype: 'Transaction', icon: 'db' },
-				{ label: 'Cashflow Bank', doctype: 'Cashflow Bank', icon: 'bank' },
-				{ label: 'Classification Rules', doctype: 'Cashflow Classification Rule', icon: 'filter' },
-				{ label: 'Fund Name', doctype: 'fund name', icon: 'tag' },
-			],
+			extra_doctypes: [],
+			badges: {
+				to_verify: {
+					method: 'endowments.endowments.investment_report_utils.api.extraction_counts',
+					value: (c) => (c && c.to_verify) || 0,
+					refresh_on: ['investment-analysis'],
+				},
+			},
 		},
 	];
 
-	// Doctypes that keep the portal open (sidebar items plus the Cashflow
-	// child/helper doctypes people reach by clicking through from them).
-	const PORTAL_DOCTYPES = new Set([
-		...SECTIONS.flatMap((sec) => sec.items).filter((i) => i.doctype).map((i) => i.doctype),
-		'Cashflow Duplicate Group',
-		'Cashflow Bank Statement Transaction',
-		'Bank Statement Import',
-		'new mis',
-		'sub category',
-	]);
-	const PORTAL_PAGES = new Set(SECTIONS.flatMap((sec) => sec.items).filter((i) => i.page).map((i) => i.page));
+	PORTALS.forEach((p) => {
+		const items = p.sections.flatMap((sec) => sec.items);
+		p.pages = new Set(items.filter((i) => i.page).map((i) => i.page));
+		p.doctypes = new Set([...items.filter((i) => i.doctype).map((i) => i.doctype), ...p.extra_doctypes]);
+	});
 
-	function is_portal_route(route) {
-		if (!route || !route.length) return false;
-		if (PORTAL_PAGES.has(route[0])) return true;
-		if (['List', 'Form', 'Report', 'Tree'].includes(route[0]) && PORTAL_DOCTYPES.has(route[1])) return true;
-		return false;
+	function portal_for_route(route) {
+		if (!route || !route.length) return null;
+		return PORTALS.find((p) => p.pages.has(route[0])
+			|| (['List', 'Form', 'Report', 'Tree'].includes(route[0]) && p.doctypes.has(route[1]))) || null;
 	}
 
 	function can_see(item) {
 		if (item.page) return !!(frappe.boot.page_info && frappe.boot.page_info[item.page]);
+		if (item.workspace) return true;
 		return frappe.model.can_read(item.doctype);
 	}
 
 	// ── Page design system ────────────────────────────────────────────────
-	// The six Cashflow pages were each written with their own prefix
-	// (bsu-, cfr-, cfd-, stt-, cfs-, nmm-) but share one structure: a wrap,
+	// The Cashflow pages were each written with their own prefix
+	// (bsu-, cfr-, cfd-, stt-, cfs-, nmm-, and iar- for Investment Analysis) but share one structure: a wrap,
 	// a page header, cards with headers, stat tiles, toolbars, buttons and
 	// tables. These rules restyle that shared structure in one place, so
 	// the pages read as one product without editing six files. Scoped to
 	// body.cf-portal, so nothing outside the portal changes.
-	const PREFIXES = ['bsu', 'cfr', 'cfd', 'stt', 'cfs', 'nmm'];
+	const PREFIXES = ['bsu', 'cfr', 'cfd', 'stt', 'cfs', 'nmm', 'iar'];
 	const S = (suffix, extra = '') => PREFIXES.map((p) => `body.cf-portal .${p}-${suffix}${extra}`).join(', ');
 	const T = (extra) => PREFIXES.map((p) => `body.cf-portal table.${p}-tbl${extra}`).join(', ');
 
@@ -417,32 +479,69 @@ ${design_css()}
 	}
 
 	let $sidebar = null;
+	let current = null; // the portal whose sidebar is currently built
 
-	function build_sidebar() {
-		if ($sidebar) return;
+	function item_key(item) {
+		if (item.page) return item.page;
+		if (item.workspace) return `ws:${item.workspace}`;
+		return `dt:${item.doctype}`;
+	}
+	function item_href(item) {
+		if (item.page) return `/desk/${item.page}`;
+		if (item.workspace) return `/desk/${frappe.router.slug(item.workspace)}`;
+		return `/desk/${frappe.router.slug(item.doctype)}`;
+	}
+
+	// Frappe re-applies a list's last filters (saved per user) every time it
+	// opens. Menu links should open the whole list, so clear those first;
+	// links that are meant to filter (Related transactions cards etc.) still do.
+	function open_list_clean(doctype) {
+		frappe.set_route("List", doctype);
+		// Once that list is showing, drop whatever filters it restored. Clearing
+		// through the filter area also saves the empty filters for next time.
+		let tries = 0;
+		const clear_when_ready = () => {
+			const lv = window.cur_list;
+			if (lv && lv.doctype === doctype && lv.filter_area) {
+				if ((lv.filter_area.get() || []).length) lv.filter_area.clear();
+				return;
+			}
+			if (tries++ < 30) setTimeout(clear_when_ready, 150);
+		};
+		setTimeout(clear_when_ready, 150);
+	}
+	window.cfOpenListClean = open_list_clean;
+
+	function build_sidebar(portal) {
+		if ($sidebar && current === portal) return;
 		inject_styles();
+		// Switching portal: drop the other portal's sidebar and rebuild.
+		if ($sidebar) {
+			$sidebar.remove();
+			$('#cfp-toggle').remove();
+			$(document).off('click.cfpmenu');
+		}
+		current = portal;
+		last_badge_fetch = 0;
 
-		const nav = SECTIONS.map((section) => {
+		const nav = portal.sections.map((section) => {
 			const items = section.items.filter(can_see);
 			if (!items.length) return '';
-			return `<div class="cfp-section-label">${__(section.label)}</div>` + items.map((item) => {
-				const href = item.page ? `/desk/${item.page}` : `/desk/${frappe.router.slug(item.doctype)}`;
-				const key = item.page || `dt:${item.doctype}`;
-				return `<a class="cfp-item" href="${href}" data-key="${frappe.utils.escape_html(key)}">
+			return `<div class="cfp-section-label">${__(section.label)}</div>` + items.map((item) => `
+				<a class="cfp-item" href="${item_href(item)}" data-key="${frappe.utils.escape_html(item_key(item))}">
 					${icon(item.icon)}<span class="cfp-label">${__(item.label)}</span>
 					${item.badge ? `<span class="cfp-badge" data-badge="${item.badge}"></span>` : ''}
-				</a>`;
-			}).join('');
+				</a>`).join('');
 		}).join('');
 
 		const full_name = frappe.session.user_fullname || frappe.session.user;
 		const initial = (full_name || '?').trim().charAt(0).toUpperCase();
 
 		$sidebar = $(`
-			<aside id="cfp-sidebar" aria-label="${__('Cashflow navigation')}">
-				<a class="cfp-brand" href="/desk/${LANDING}">
-					<span class="cfp-logo">${icon('logo', 18)}</span>
-					<span class="cfp-brand-name">${__('Cashflow')}</span>
+			<aside id="cfp-sidebar" data-portal="${portal.key}" aria-label="${__(portal.nav_label)}">
+				<a class="cfp-brand" href="/desk/${portal.landing}">
+					<span class="cfp-logo">${icon(portal.logo, 18)}</span>
+					<span class="cfp-brand-name">${__(portal.brand)}</span>
 				</a>
 				<nav class="cfp-nav">${nav}</nav>
 				<div class="cfp-footer">
@@ -461,21 +560,23 @@ ${design_css()}
 			</aside>
 			<button id="cfp-toggle" type="button" aria-label="${__('Menu')}">${icon('menu', 18)}</button>
 		`).prependTo('body');
+		$sidebar = $sidebar.filter('#cfp-sidebar');
 
 		// Route through Frappe's router so pages switch without a full reload.
 		$sidebar.on('click', '.cfp-item, .cfp-brand', function (e) {
 			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; // allow open-in-new-tab
 			e.preventDefault();
-			const key = $(this).data('key');
-			if (!key) frappe.set_route(LANDING);
-			else if (String(key).startsWith('dt:')) frappe.set_route('List', String(key).slice(3));
+			const key = String($(this).data('key') || '');
+			if (!key) frappe.set_route(portal.landing);
+			else if (key.startsWith('dt:')) open_list_clean(key.slice(3));
+			else if (key.startsWith('ws:')) frappe.set_route('Workspaces', key.slice(3));
 			else frappe.set_route(key);
 			$('body').removeClass('cfp-open');
 		});
 
 		const $menu = $sidebar.find('.cfp-menu');
 		$sidebar.find('.cfp-user').on('click', (e) => { e.stopPropagation(); $menu.toggleClass('open'); });
-		$(document).on('click', () => $menu.removeClass('open'));
+		$(document).on('click.cfpmenu', () => $menu.removeClass('open'));
 		$menu.on('click', 'a', function () {
 			const action = $(this).data('action');
 			$menu.removeClass('open');
@@ -488,24 +589,30 @@ ${design_css()}
 	}
 
 	function set_active(route) {
-		if (!$sidebar) return;
-		let key = route[0];
-		if (!PORTAL_PAGES.has(key)) key = `dt:${route[1]}`;
+		if (!$sidebar || !current) return;
+		const key = current.pages.has(route[0]) ? route[0] : `dt:${route[1]}`;
 		$sidebar.find('.cfp-item').removeClass('active')
 			.filter((_, el) => $(el).data('key') === key).addClass('active');
 	}
 
 	let last_badge_fetch = 0;
-	function refresh_badges(force) {
-		if (!$sidebar || !$sidebar.find('[data-badge="needs_review"]').length) return;
+	function refresh_badges(route) {
+		if (!$sidebar || !current) return;
+		const portal = current;
+		const force = Object.values(portal.badges).some((b) => (b.refresh_on || []).includes(route[0]));
 		if (!force && Date.now() - last_badge_fetch < 30000) return;
 		last_badge_fetch = Date.now();
-		frappe.xcall('endowments.endowments.cashflow_utils.api.needs_review_counts')
-			.then((c) => {
-				const n = (c && c.pending) || 0;
-				$sidebar.find('[data-badge="needs_review"]').text(n ? (n > 999 ? '999+' : n) : '');
-			})
-			.catch(() => {});
+		Object.entries(portal.badges).forEach(([name, badge]) => {
+			const $badge = $sidebar.find(`[data-badge="${name}"]`);
+			if (!$badge.length) return;
+			frappe.xcall(badge.method)
+				.then((c) => {
+					if (current !== portal) return;
+					const n = badge.value(c);
+					$badge.text(n ? (n > 999 ? '999+' : n) : '');
+				})
+				.catch(() => {});
+		});
 	}
 
 	// ── Table column formatting ──────────────────────────────────────────
@@ -573,23 +680,23 @@ ${design_css()}
 	function on_route_change() {
 		const route = frappe.get_route() || [];
 
-		// The old Cashflow workspace now opens the portal. replaceState keeps
+		// A portal's workspace opens the portal instead. replaceState keeps
 		// the Back button from bouncing between the two.
-		if (route[0] === 'Workspaces' && route[route.length - 1] === WORKSPACE) {
-			window.history.replaceState(null, '', `/desk/${LANDING}`);
+		const ws_portal = route[0] === 'Workspaces' && PORTALS.find((p) => p.workspace === route[route.length - 1]);
+		if (ws_portal) {
+			window.history.replaceState(null, '', `/desk/${ws_portal.landing}`);
 			frappe.router.route();
 			return;
 		}
 
-		const in_portal = is_portal_route(route);
-		$('body').toggleClass('cf-portal', in_portal).removeClass('cfp-open');
-		if (!in_portal) return;
+		const portal = portal_for_route(route);
+		$('body').toggleClass('cf-portal', !!portal).removeClass('cfp-open');
+		PORTALS.forEach((p) => $('body').toggleClass(`cfp-portal-${p.key}`, portal === p));
+		if (!portal) return;
 
-		build_sidebar();
+		build_sidebar(portal);
 		set_active(route);
-		// Pages that change review counts are the review pages themselves -
-		// re-fetch whenever one of them is opened, otherwise at most every 30s.
-		refresh_badges(route[0] === 'cashflow-needs-review');
+		refresh_badges(route);
 		tune_tables();
 	}
 
@@ -597,16 +704,18 @@ ${design_css()}
 		if (!frappe.router || !frappe.boot || frappe.session.user === 'Guest') return;
 		frappe.router.on('change', on_route_change);
 		table_observer.observe(document.body, { childList: true, subtree: true });
-		// The "Cashflow" Desktop Icon (desktop_icon/cashflow.json) is an
-		// External link, which Frappe opens in a new browser tab - open the
-		// portal in the same tab instead (Ctrl/Cmd-click still opens a new one).
-		$(document).on('click', '.desktop-icon[data-id="Cashflow"]', (e) => {
-			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
-			if ($(e.currentTarget).closest('[data-mode="edit"], .edit-mode').length) return;
-			e.preventDefault();
-			frappe.set_route(LANDING);
+		// Each portal's Desktop Icon (desktop_icon/*.json) is an External
+		// link, which Frappe opens in a new browser tab - open the portal in
+		// the same tab instead (Ctrl/Cmd-click still opens a new one).
+		PORTALS.forEach((p) => {
+			$(document).on('click', `.desktop-icon[data-id="${p.desktop_icon}"]`, (e) => {
+				if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
+				if ($(e.currentTarget).closest('[data-mode="edit"], .edit-mode').length) return;
+				e.preventDefault();
+				frappe.set_route(p.landing);
+			});
 		});
-		// Covers a hard refresh straight onto a Cashflow URL, in case the first
+		// Covers a hard refresh straight onto a portal URL, in case the first
 		// "change" fired before this listener was attached.
 		setTimeout(on_route_change, 0);
 	});

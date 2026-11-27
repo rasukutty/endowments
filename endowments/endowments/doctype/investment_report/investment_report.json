@@ -1,0 +1,211 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 00:00:00.000000",
+ "modified": "2026-11-26 13:10:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "endowments",
+ "name": "Investment Report",
+ "custom": 0,
+ "field_order": [
+  "report_title",
+  "financial_year",
+  "quarter",
+  "col_1",
+  "fund_status",
+  "meeting_date",
+  "status",
+  "sec_scope",
+  "funds",
+  "progress",
+  "progress_log",
+  "error",
+  "sec_data",
+  "snapshot_json",
+  "narrative_json",
+  "sec_approval",
+  "documents_used",
+  "generated_on",
+  "col_2",
+  "approved_by",
+  "approved_on",
+  "report_pdf"
+ ],
+ "fields": [
+  {
+   "fieldname": "report_title",
+   "fieldtype": "Data",
+   "label": "Report Title",
+   "reqd": 1,
+   "in_list_view": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "financial_year",
+   "fieldtype": "Data",
+   "label": "Financial Year",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "quarter",
+   "fieldtype": "Select",
+   "label": "Quarter",
+   "options": "\nQ1\nQ2\nQ3\nQ4",
+   "in_list_view": 1,
+   "description": "Blank = whole financial year"
+  },
+  {
+   "fieldname": "col_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fund_status",
+   "fieldtype": "Select",
+   "label": "Fund Status",
+   "options": "Existing\nPipeline\nAll",
+   "default": "Existing"
+  },
+  {
+   "fieldname": "meeting_date",
+   "fieldtype": "Date",
+   "label": "Meeting Date"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nGenerating\nReady\nApproved\nFailed",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_scope",
+   "fieldtype": "Section Break",
+   "label": "Scope"
+  },
+  {
+   "fieldname": "funds",
+   "fieldtype": "Small Text",
+   "label": "Funds (JSON list)",
+   "description": "Empty = every fund with documents in the period"
+  },
+  {
+   "fieldname": "progress",
+   "fieldtype": "Small Text",
+   "label": "Progress",
+   "read_only": 1
+  },
+  {
+   "fieldname": "progress_log",
+   "fieldtype": "Code",
+   "label": "Progress Log",
+   "options": "JSON",
+   "read_only": 1,
+   "description": "Step-by-step log of the last generation run (shown live on the Investment Analysis page)."
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_data",
+   "fieldtype": "Section Break",
+   "label": "Report Data",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "snapshot_json",
+   "fieldtype": "Code",
+   "label": "Figures Snapshot",
+   "options": "JSON",
+   "read_only": 1,
+   "description": "Calculated in Python from verified/extracted documents. Frozen when approved."
+  },
+  {
+   "fieldname": "narrative_json",
+   "fieldtype": "Code",
+   "label": "Narrative",
+   "options": "JSON"
+  },
+  {
+   "fieldname": "sec_approval",
+   "fieldtype": "Section Break",
+   "label": "Approval"
+  },
+  {
+   "fieldname": "documents_used",
+   "fieldtype": "Int",
+   "label": "Documents Used",
+   "read_only": 1
+  },
+  {
+   "fieldname": "generated_on",
+   "fieldtype": "Datetime",
+   "label": "Generated On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "report_pdf",
+   "fieldtype": "Attach",
+   "label": "Report PDF",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1
+  },
+  {
+   "role": "Fund Document",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "format:INVR-{financial_year}-{#####}",
+ "title_field": "report_title",
+ "track_changes": 1
+}

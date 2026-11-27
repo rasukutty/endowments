@@ -156,6 +156,26 @@ $('<style id="bsu-styles">').text(`
   .bsu-badge-green { background: var(--green-tint); color: var(--green); border: 1px solid var(--green-line); }
   .bsu-badge-amber { background: var(--amber-tint); color: var(--amber); border: 1px solid var(--amber-line); }
   .bsu-badge-grey { background: var(--slate-tint); color: var(--ink-500); border: 1px solid var(--slate-line); }
+  .bsu-res-done { font-size: 13.5px; color: var(--ink, #0f1b2d); margin-bottom: 12px; }
+  .bsu-res-sub { font-size: 12.5px; color: var(--ink-500, #6b7a90); margin-bottom: 6px; }
+  .bsu-res-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .bsu-res-tbl td { padding: 8px 10px; border-top: 1px solid var(--line, #e4e8ee); vertical-align: top; }
+  .bsu-res-n { width: 64px; text-align: right; font-weight: 700; font-size: 15px; color: var(--ink, #0f1b2d); font-variant-numeric: tabular-nums; }
+  .bsu-res-todo { font-size: 12px; color: var(--ink-500, #6b7a90); margin-top: 2px; }
+  .bsu-push-detail { border: 1px solid var(--line); background: var(--canvas-alt); border-radius: 8px; padding: 12px 14px; font-size: 13px; color: var(--ink-700); margin-bottom: 8px; }
+  .bsu-push-detail-main { color: var(--ink); margin-bottom: 8px; } .bsu-push-detail-main b { font-size: 15px; }
+  .bsu-push-detail-grid { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-size: 12.5px; }
+  .bsu-push-detail-grid b { text-align: right; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .bsu-push-detail-note { margin-top: 8px; font-size: 12px; color: var(--ink-500); }
+  button.bsu-via-btn { cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 5px; }
+  button.bsu-via-btn:hover, button.bsu-via-btn:focus-visible { border-color: var(--primary); color: var(--primary); outline: none; }
+  .bsu-via-q { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border-radius: 50%;
+    border: 1px solid currentColor; font-size: 9px; font-weight: 700; line-height: 1; opacity: .7; }
+  .bsu-via-pop { position: fixed; z-index: 1080; width: 300px; max-width: calc(100vw - 16px); background: #fff; color: #3c4a5d;
+    border: 1px solid #e4e8ee; border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 27, 45, .16); padding: 12px 14px;
+    font-size: 12.5px; line-height: 1.5; text-align: left; white-space: normal; }
+  .bsu-via-pop-title { font-weight: 700; color: #0f1b2d; font-size: 13px; margin-bottom: 4px; }
+  .bsu-via-pop-conf { margin-top: 8px; padding-top: 8px; border-top: 1px solid #eef1f5; color: #6b7a90; font-size: 12px; }
 
   .bsu-edit-btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink-500); border-radius: var(--r-sm); width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
   .bsu-edit-btn:hover { background: var(--canvas-alt); color: var(--ink); border-color: var(--ink-500); }
@@ -272,7 +292,7 @@ page.add_inner_button('Import History', () => showHistoryDialog());
 	];
 	const lists = [
 		['Cashflow', 'Cashflow'],
-		['Transactions', 'Transaction'],
+		['Transactions', 'Transactions'],
 		['Cashflow Bank', 'Cashflow Bank'],
 		['Classification Rules', 'Cashflow Classification Rule'],
 		['Fund Name', 'fund name'],
@@ -468,10 +488,20 @@ page.main.html(`
       </div>
       <div class="bsu-progress-bar-track"><div class="bsu-progress-bar-fill" id="bsu-push-progress-bar"></div></div>
     </div>
+    <div class="bsu-card" id="bsu-legs-card">
+      <div class="bsu-card-header collapsible" id="bsu-legs-toggle" role="button" tabindex="0" aria-expanded="true" title="${__('Show / hide')}">
+        <div class="bsu-card-header-left">
+          <div class="bsu-card-header-icon">${icon('eye', 15)}</div>
+          <div><h3>${__('Transactions that will be created')}</h3><p>${__('Check these before pushing - nothing is saved until you press Push.')}</p></div>
+        </div>
+        <div class="bsu-chevron">${icon('chevron', 16)}</div>
+      </div>
+      <div class="bsu-card-body" id="bsu-legs-preview"></div>
+    </div>
     <div class="bsu-card">
       <div class="bsu-card-header">
         <div class="bsu-card-header-icon">${icon('upload', 15)}</div>
-        <div><h3>Push to Transactions</h3><p>Creates one Transaction master record per eligible row in this batch (ISIN/New MIS/Type set) that hasn't been pushed yet.</p></div>
+        <div><h3>Push to Transactions</h3><p>${__('Creates the Transactions shown above for every pending row in this batch: 2 per investment (security + bank account), 1 per expense. Rows on hold are left pending until fixed.')}</p></div>
       </div>
       <div class="bsu-card-body">
         <button class="bsu-btn bsu-btn-primary" id="bsu-push-batch">${icon('upload', 14)} Push This Batch to Transactions</button>
@@ -973,10 +1003,72 @@ function statusBadge(status) {
 		? `<span class="bsu-badge bsu-badge-green">Mapped</span>`
 		: `<span class="bsu-badge bsu-badge-amber">Unmapped</span>`;
 }
+/* What each Matched Via value means - shown in a small popup when the
+   badge is clicked. Wording follows how bank_statement_matching.py sets
+   each value. */
+const MATCHED_VIA_HELP = {
+	'Pre-classified': {
+		title: __('Pre-classified'),
+		body: __('This row came from a Bulk Pre-Classified Excel. The file already had New MIS, Sub Category, Type and Transaction Category filled in, so those values were used exactly as given - nothing was auto-matched. If the file had an ISIN, Fund Name and Ticker were looked up from Transaction history.'),
+		conf: __('No confidence score, because nothing was guessed.'),
+	},
+	'ISIN Match': {
+		title: __('ISIN Match'),
+		body: __('An ISIN code found in the particulars matched an existing Transaction, and its classification (New MIS, Sub Category, Type, Fund Name) was copied from it.'),
+		conf: __('Confidence: High.'),
+	},
+	'Fund Name Match': {
+		title: __('Fund Name Match'),
+		body: __('No ISIN code was found, but a fund or account name already used in Transaction history appears in the particulars, so that Transaction\'s classification was copied.'),
+		conf: __('Confidence: High.'),
+	},
+	'Keyword Rule': {
+		title: __('Keyword Rule'),
+		body: __('No ISIN or known fund name matched, so a keyword from Classification Rules was found in the particulars and that rule\'s classification was applied. Worth a quick check.'),
+		conf: __('Confidence: Medium.'),
+	},
+	'Manual': {
+		title: __('Manual'),
+		body: __('Someone edited this row by hand in the Review step, so the classification is what they entered.'),
+		conf: __('No confidence score - set by a person.'),
+	},
+};
+
 function matchedBadge(via) {
 	if (!via) return '—';
-	return `<span class="bsu-badge bsu-badge-grey">${via}</span>`;
+	const safe = frappe.utils.escape_html(via);
+	if (!MATCHED_VIA_HELP[via]) return `<span class="bsu-badge bsu-badge-grey">${safe}</span>`;
+	return `<button type="button" class="bsu-badge bsu-badge-grey bsu-via-btn" data-via="${safe}" title="${__('What does this mean?')}" aria-haspopup="dialog">${safe}<span class="bsu-via-q" aria-hidden="true">?</span></button>`;
 }
+
+// One shared popup, positioned next to the clicked badge.
+function closeViaPopup() { $('.bsu-via-pop').remove(); $(document).off('.bsuvia'); $(window).off('.bsuvia'); }
+// Document-level: the row details panel is attached to <body>, outside wrapper.
+$(document).off('click.bsuviabtn').on('click.bsuviabtn', '.bsu-via-btn', function (e) {
+	e.preventDefault();
+	e.stopPropagation();
+	const wasOpenHere = $('.bsu-via-pop').data('for') === this;
+	closeViaPopup();
+	if (wasOpenHere) return;
+	const help = MATCHED_VIA_HELP[$(this).attr('data-via')];
+	if (!help) return;
+	const $pop = $(`<div class="bsu-via-pop" role="dialog" aria-label="${frappe.utils.escape_html(help.title)}">
+		<div class="bsu-via-pop-title">${frappe.utils.escape_html(help.title)}</div>
+		<div class="bsu-via-pop-body">${frappe.utils.escape_html(help.body)}</div>
+		<div class="bsu-via-pop-conf">${frappe.utils.escape_html(help.conf)}</div>
+	</div>`).data('for', this).appendTo('body');
+	const r = this.getBoundingClientRect();
+	const w = $pop.outerWidth(), h = $pop.outerHeight();
+	const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+	const below = r.bottom + 8 + h < window.innerHeight;
+	$pop.css({ left, top: below ? r.bottom + 8 : r.top - h - 8 }).toggleClass('above', !below);
+	$(document).on('click.bsuvia', (ev) => { if (!$(ev.target).closest('.bsu-via-pop').length) closeViaPopup(); })
+		.on('keydown.bsuvia', (ev) => { if (ev.key === 'Escape') closeViaPopup(); });
+	$(window).on('scroll.bsuvia resize.bsuvia', closeViaPopup);
+	document.addEventListener('scroll', closeViaPopup, { capture: true, once: true });
+});
+$(wrapper).on('remove', closeViaPopup);
+frappe.router.on('change', closeViaPopup);
 function confBadge(conf) {
 	if (!conf) return '—';
 	const cls = conf === 'High' ? 'bsu-badge-green' : conf === 'Medium' ? 'bsu-badge-amber' : 'bsu-badge-grey';
@@ -1565,6 +1657,9 @@ function loadPushStats() {
 		},
 	});
 	loadPushDuplicateRows();
+	if (window.cashflowLegs && currentImportName) {
+		cashflowLegs.load($(wrapper).find('#bsu-legs-preview'), { import_name: currentImportName });
+	}
 }
 
 // Shows exactly which pending rows were flagged as duplicates of an
@@ -1653,6 +1748,9 @@ function showPushChoiceDialog() {
 				description: o.unmapped_eligible_pending
 					? __('{0} of the eligible rows are still marked Unmapped (ISIN/New MIS/Type is set, but no one has reviewed them yet).', [o.unmapped_eligible_pending])
 					: __('Every eligible row in this batch is already Mapped.'),
+			}, {
+				fieldname: 'push_detail', fieldtype: 'HTML',
+				options: `<div class="bsu-push-detail">${__('Working out the Transactions...')}</div>`,
 			}];
 			if (o.duplicate_candidates_all) {
 				fields.push({
@@ -1685,9 +1783,59 @@ function showPushChoiceDialog() {
 					d.fields_dict.dup_warning.$wrapper.find('#bsu-push-dup-count').text(dupCountFor($(this).val()));
 				});
 			}
+			// What each choice will create - same numbers as the preview card,
+			// from the same leg builder the push uses.
+			const summaries = {};
+			const renderDetail = () => {
+				const sm = summaries[d.get_value('push_scope') === MAPPED_LABEL ? 1 : 0];
+				const $box = d.fields_dict.push_detail.$wrapper.find('.bsu-push-detail');
+				if (!sm) return;
+				const n = (v) => (Number(v) || 0).toLocaleString('en-IN');
+				$box.html(`
+					<div class="bsu-push-detail-main">${__('{0} Cashflow rows will create {1} Transactions', [`<b>${n(sm.rows - sm.with_issue)}</b>`, `<b>${n(sm.transactions)}</b>`])}</div>
+					<div class="bsu-push-detail-grid">
+						<span>${__('Investments')}</span><b>${n(sm.two_legs)} × 2 = ${n(sm.two_legs * 2)}</b>
+						<span>${__('Expenses')}</span><b>${n(sm.one_leg)} × 1 = ${n(sm.one_leg)}</b>
+						<span>${__('On hold (not pushed)')}</span><b>${n(sm.with_issue)}</b>
+					</div>
+					${o.duplicate_candidates_all ? `<div class="bsu-push-detail-note">${__('Before skipping likely duplicates, if that option is ticked.')}</div>` : ''}`);
+			};
+			const previewMethod = 'endowments.endowments.cashflow_utils.transaction_sync.preview_transaction_legs';
+			Promise.all([1, 0].map((m) => frappe.xcall(previewMethod,
+				{ import_name: currentImportName, mapped_only: m, page_length: 1 }, 'GET')
+				.then((res) => { summaries[m] = res.summary; })))
+				.then(renderDetail)
+				.catch(() => d.fields_dict.push_detail.$wrapper.find('.bsu-push-detail').text(__('Could not work out the Transactions.')));
+			d.fields_dict.push_scope.$input.on('change', renderDetail);
 			d.show();
 		},
 	});
+}
+
+/* Clear result after a push: what was created, and why each remaining row
+   wasn't pushed, with what to do about it. */
+function showPushResult() {
+	frappe.xcall('endowments.endowments.cashflow_utils.transaction_sync.get_import_push_result',
+		{ import_name: currentImportName }, 'GET').then((r) => {
+		const n = (v) => (Number(v) || 0).toLocaleString('en-IN');
+		const p = r.pending || {};
+		const reasons = [
+			[p.unmapped, __('Unmapped - not included because you chose "Mapped rows only"'), __('Review them in step 3, or push again with "All eligible rows"')],
+			[p.ready, __('Ready but not pushed'), __('Push again')],
+			[p.not_classified, __('Not classified yet (no ISIN, New MIS or Type)'), __('Classify them in step 3 (Review & fix unmapped)')],
+			[p.missing_bank_account, __('Bank account not set on the Cashflow Bank'), __('Add Account Name and Entity on that Cashflow Bank')],
+			[p.check_classification, __('Classification doesn\'t match the money in/out'), __('Fix the classification in step 3')],
+		].filter(([count]) => count);
+		const rows = reasons.map(([count, why, todo]) => `
+			<tr><td class="bsu-res-n">${n(count)}</td><td><b>${why}</b><div class="bsu-res-todo">${todo}</div></td></tr>`).join('');
+		frappe.msgprint({
+			title: r.pending_rows ? __('Push finished - {0} row(s) still pending', [n(r.pending_rows)]) : __('Push complete'),
+			indicator: r.pending_rows ? 'blue' : 'green',
+			message: `
+				<div class="bsu-res-done">${__('This batch now has {0} Cashflow rows pushed as {1} Transactions.', [`<b>${n(r.pushed_rows)}</b>`, `<b>${n(r.transactions)}</b>`])}</div>
+				${rows ? `<div class="bsu-res-sub">${__('Still pending, and why:')}</div><table class="bsu-res-tbl">${rows}</table>` : `<div class="bsu-res-sub">${__('Every row in this batch has been pushed.')}</div>`}`,
+		});
+	}).catch(() => frappe.msgprint(__('Push finished. Refresh to see the latest counts.')));
 }
 
 function runBatchPush(mappedOnly, excludeDuplicates) {
@@ -1744,23 +1892,25 @@ function pollPushProgress(startingTotal, lastPending, stallCount) {
 			}
 			pushInProgress = false;
 			$(wrapper).find('#bsu-push-progress').hide();
-			if (pending > 0) {
-				// Stalled, not finished - the job is done but these specific
-				// rows were never eligible for it (most commonly: still
-				// Unmapped, excluded by a "Mapped only" push).
-				frappe.msgprint({
-					title: __('Push Finished - Some Rows Remain'),
-					indicator: 'orange',
-					message: __('{0} row(s) are still pending push. They\'re most likely still Unmapped and were excluded by the scope you chose - review them on the Review & fix unmapped step, or push again choosing "All eligible rows, including Unmapped".', [pending]),
-				});
-			} else {
-				$(wrapper).find('#bsu-push-progress-bar').css('width', '100%');
-				frappe.msgprint({ title: __('Push Complete'), indicator: 'green', message: __('All eligible rows in this batch have been pushed to Transaction.') });
-			}
+			if (pending === 0) $(wrapper).find('#bsu-push-progress-bar').css('width', '100%');
+			showPushResult();
 			loadPushStats();
 		},
 	});
 }
+
+// "Transactions that will be created" box: open by default; the browser
+// remembers if the user collapsed it (a per-viewer convenience only).
+const LEGS_COLLAPSED_KEY = 'bsu-legs-collapsed';
+function setLegsCollapsed(collapsed) {
+	$(wrapper).find('#bsu-legs-card').toggleClass('collapsed', collapsed);
+	$(wrapper).find('#bsu-legs-toggle').attr('aria-expanded', collapsed ? 'false' : 'true');
+	try { localStorage.setItem(LEGS_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+}
+try { if (localStorage.getItem(LEGS_COLLAPSED_KEY) === '1') setLegsCollapsed(true); } catch (e) { /* storage unavailable */ }
+$(wrapper).find('#bsu-legs-toggle')
+	.on('click', () => setLegsCollapsed(!$(wrapper).find('#bsu-legs-card').hasClass('collapsed')))
+	.on('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(e.currentTarget).trigger('click'); } });
 
 $(wrapper).find('#bsu-tab5-back').on('click', () => { goToTab(4); loadQuantityRows(); });
 $(wrapper).find('#bsu-tab5-done').on('click', () => frappe.set_route('List', 'Cashflow', { import_reference: currentImportName }));

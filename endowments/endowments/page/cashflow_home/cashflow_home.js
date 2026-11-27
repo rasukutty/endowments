@@ -148,7 +148,9 @@ class CashflowHome {
 			e.preventDefault();
 			const $t = $(e.currentTarget);
 			const filters = $t.data('filters');
-			frappe.set_route('List', $t.data('list'), filters || {});
+			// A plain menu link opens the whole list (not last time's filters).
+			if (!filters && window.cfOpenListClean) window.cfOpenListClean($t.data('list'));
+			else frappe.set_route('List', $t.data('list'), filters || {});
 		});
 		this.$root.on('click', '[data-form]', (e) => {
 			e.preventDefault();
@@ -163,7 +165,7 @@ class CashflowHome {
 	}
 
 	load() {
-		frappe.xcall('endowments.endowments.cashflow_utils.home.cashflow_home_data')
+		frappe.xcall('endowments.endowments.cashflow_utils.home.cashflow_home_data', {}, 'GET')
 			.then((d) => {
 				this.data = d;
 				this.loaded = true;
@@ -321,7 +323,7 @@ class CashflowHome {
 			{ group: __('Workflow'), label: __('Cashflow Summary'), desc: __('Totals by bank, asset and month'), route: 'cashflow-summary', icon: 'chart', tone: 'navy' },
 			{ group: __('Workflow'), label: __('New MIS Map'), desc: __('Categories and sub-categories'), route: 'new-mis-map', icon: 'grid', tone: 'navy' },
 			{ group: __('Data & masters'), label: __('Cashflow'), desc: __('Every Cashflow row'), list: 'Cashflow', icon: 'table', tone: 'slate' },
-			{ group: __('Data & masters'), label: __('Transactions'), desc: __('The Transaction master'), list: 'Transaction', icon: 'db', tone: 'slate' },
+			{ group: __('Data & masters'), label: __('Transactions'), desc: __('The Transaction master'), list: 'Transactions', icon: 'db', tone: 'slate' },
 			{ group: __('Data & masters'), label: __('Cashflow Bank'), desc: __('Bank accounts and codes'), list: 'Cashflow Bank', icon: 'bank', tone: 'slate' },
 			{ group: __('Data & masters'), label: __('Classification Rules'), desc: __('Keyword rules for auto-mapping'), list: 'Cashflow Classification Rule', icon: 'filter', tone: 'slate' },
 			{ group: __('Data & masters'), label: __('Fund Name'), desc: __('Fund master list'), list: 'fund name', icon: 'tag', tone: 'slate' },

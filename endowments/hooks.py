@@ -43,6 +43,7 @@ def _versioned(path):
 app_include_js = [
 	_versioned("js/cashflow_field_suggestions.js"),
 	_versioned("js/cashflow_portal.js"),
+	_versioned("js/cashflow_legs.js"),
 ]
 
 # include js, css files in header of web template

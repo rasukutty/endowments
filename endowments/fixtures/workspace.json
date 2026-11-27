@@ -1156,7 +1156,7 @@
  {
   "app": null,
   "charts": [],
-  "content": "[\n      {\"id\":\"h1\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">📁 Fund Documents Workspace</span>\",\"col\":12}},\n      {\"id\":\"sp1\",\"type\":\"spacer\",\"data\":{\"col\":12}},\n      {\"id\":\"sc1\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Upload Documents\",\"col\":2}},\n      {\"id\":\"sc2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Document Dashboard\",\"col\":2}},\n      {\"id\":\"sc3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Asset Head\",\"col\":2}},\n      {\"id\":\"sc4\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sub Head\",\"col\":2}},\n      {\"id\":\"sc5\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Asset Sub Head\",\"col\":2}},\n      {\"id\":\"sc6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Document Category\",\"col\":2}},\n      {\"id\":\"sp2\",\"type\":\"spacer\",\"data\":{\"col\":12}},\n      {\"id\":\"c1\",\"type\":\"card\",\"data\":{\"card_name\":\"Quick Actions\",\"col\":4}},\n      {\"id\":\"c2\",\"type\":\"card\",\"data\":{\"card_name\":\"Masters\",\"col\":4}},\n      {\"id\":\"c3\",\"type\":\"card\",\"data\":{\"card_name\":\"Fund Documents\",\"col\":4}}\n    ]",
+  "content": "[\n      {\"id\":\"h1\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">📁 Fund Documents Workspace</span>\",\"col\":12}},\n      {\"id\":\"sp1\",\"type\":\"spacer\",\"data\":{\"col\":12}},\n      {\"id\":\"sc1\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Upload Documents\",\"col\":2}},\n      {\"id\":\"sc2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Document Dashboard\",\"col\":2}},\n      {\"id\":\"sc5\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Asset Sub Head\",\"col\":2}},\n      {\"id\":\"sc6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Document Category\",\"col\":2}},\n      {\"id\":\"sp2\",\"type\":\"spacer\",\"data\":{\"col\":12}},\n      {\"id\":\"c1\",\"type\":\"card\",\"data\":{\"card_name\":\"Quick Actions\",\"col\":4}},\n      {\"id\":\"c2\",\"type\":\"card\",\"data\":{\"card_name\":\"Masters\",\"col\":4}},\n      {\"id\":\"c3\",\"type\":\"card\",\"data\":{\"card_name\":\"Fund Documents\",\"col\":4}}\n    ]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -1321,7 +1321,7 @@
     "type": "DocType"
    }
   ],
-  "modified": "2026-06-04 12:20:10.250444",
+  "modified": "2026-11-26 12:45:00.000000",
   "module": null,
   "name": "Fund Documents",
   "number_cards": [],
@@ -1358,34 +1358,6 @@
     "restrict_to_domain": null,
     "stats_filter": "[]",
     "type": "Page",
-    "url": null
-   },
-   {
-    "color": "Purple",
-    "doc_view": "List",
-    "format": null,
-    "icon": "layers",
-    "kanban_board": null,
-    "label": "Asset Head",
-    "link_to": "Asset Head",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Purple",
-    "doc_view": "List",
-    "format": null,
-    "icon": "git-merge",
-    "kanban_board": null,
-    "label": "Sub Head",
-    "link_to": "Sub Head",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
     "url": null
    },
    {
@@ -1623,5 +1595,114 @@
   ],
   "title": "Pipelines",
   "type": "Workspace"
+ },
+ {
+  "app": null,
+  "charts": [],
+  "custom_blocks": [],
+  "docstatus": 0,
+  "doctype": "Workspace",
+  "external_link": null,
+  "for_user": null,
+  "hide_custom": 0,
+  "icon": "chart-line",
+  "indicator_color": "green",
+  "is_hidden": 0,
+  "label": "Investments",
+  "link_to": null,
+  "link_type": "DocType",
+  "modified": "2026-11-26 13:00:00.000000",
+  "module": null,
+  "name": "Investments",
+  "number_cards": [],
+  "parent_page": null,
+  "public": 1,
+  "quick_lists": [],
+  "restrict_to_domain": null,
+  "roles": [
+   {
+    "role": "System Manager"
+   },
+   {
+    "role": "Fund Document"
+   }
+  ],
+  "sequence_id": 0.0,
+  "title": "Investments",
+  "type": "Workspace",
+  "links": [],
+  "content": "[{\"id\": \"inv-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">\\ud83d\\udcc8 Investments</span>\", \"col\": 12}}, {\"id\": \"inv-p1\", \"type\": \"paragraph\", \"data\": {\"text\": \"Investment Analysis Reports for committee meetings, built from the Fund Documents - figures read by AI, calculated by the system, approved by you.\", \"col\": 12}}, {\"id\": \"inv-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Investment Analysis\", \"col\": 4}}, {\"id\": \"inv-sc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Investment Reports\", \"col\": 4}}, {\"id\": \"inv-sc3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Document Extractions\", \"col\": 4}}, {\"id\": \"inv-sc4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Fund Documents\", \"col\": 4}}, {\"id\": \"inv-sc5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"AI Settings\", \"col\": 4}}]",
+  "shortcuts": [
+   {
+    "color": "Green",
+    "doc_view": "",
+    "format": null,
+    "icon": "chart-line",
+    "kanban_board": null,
+    "label": "Investment Analysis",
+    "link_to": "investment-analysis",
+    "report_ref_doctype": null,
+    "restrict_to_domain": null,
+    "stats_filter": "[]",
+    "type": "Page",
+    "url": null
+   },
+   {
+    "color": "Blue",
+    "doc_view": "List",
+    "format": null,
+    "icon": "file-chart-column",
+    "kanban_board": null,
+    "label": "Investment Reports",
+    "link_to": "Investment Report",
+    "report_ref_doctype": null,
+    "restrict_to_domain": null,
+    "stats_filter": "[]",
+    "type": "DocType",
+    "url": null
+   },
+   {
+    "color": "Orange",
+    "doc_view": "List",
+    "format": null,
+    "icon": "scan-text",
+    "kanban_board": null,
+    "label": "Document Extractions",
+    "link_to": "Document Extraction",
+    "report_ref_doctype": null,
+    "restrict_to_domain": null,
+    "stats_filter": "[]",
+    "type": "DocType",
+    "url": null
+   },
+   {
+    "color": "Grey",
+    "doc_view": "List",
+    "format": null,
+    "icon": "folder",
+    "kanban_board": null,
+    "label": "Fund Documents",
+    "link_to": "Fund Document",
+    "report_ref_doctype": null,
+    "restrict_to_domain": null,
+    "stats_filter": "[]",
+    "type": "DocType",
+    "url": null
+   },
+   {
+    "color": "Grey",
+    "doc_view": "",
+    "format": null,
+    "icon": "settings",
+    "kanban_board": null,
+    "label": "AI Settings",
+    "link_to": "Investment AI Settings",
+    "report_ref_doctype": null,
+    "restrict_to_domain": null,
+    "stats_filter": "[]",
+    "type": "DocType",
+    "url": null
+   }
+  ]
  }
 ]

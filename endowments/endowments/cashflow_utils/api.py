@@ -409,12 +409,16 @@ def dashboard_counts():
 
 
 @frappe.whitelist()
-def cashflow_summary(filters=None):
+def cashflow_summary(filters: str | dict | None = None):
 	"""The single call the Cashflow Summary page makes on load and whenever
 	"Apply Filters" is clicked - runs 5 separate aggregate queries (one per
 	section of the page) all sharing the same WHERE clause from
 	_build_where(), so every number on the page is always consistent with
 	the same filter selection."""
+	# These are raw-SQL aggregates (they skip Frappe's permission layer), so
+	# check Cashflow read access explicitly before returning any figures.
+	if not frappe.has_permission("Cashflow", "read"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	filters = json.loads(filters) if isinstance(filters, str) else (filters or {})
 	where, params = _build_where(filters)
 
@@ -453,13 +457,14 @@ def cashflow_summary(filters=None):
 		params, as_dict=True,
 	)
 
-	# Two-level grouping (New MIS -> Sub Category) per month, so the frontend
-	# can rebuild the same nested layout as the original APT Summary pivot
-	# (e.g. "Equity" as a bold parent row with Interest/Sell/Buy indented
-	# beneath it), rather than a flat New MIS-only row list.
+	# Three-level grouping (New MIS -> Sub Category -> Transaction Category)
+	# per month, so the frontend can rebuild the nested APT Summary pivot
+	# (e.g. "Equity" > "AIF" > Buy / Sell / Interest). The page adds the
+	# levels up itself, so New MIS and Sub Category totals are unchanged.
 	monthly = frappe.db.sql(
-		f"select period, new_mis, sub_cat, sum(total) as total "
-		f"from `tabCashflow` where {where} group by period, new_mis, sub_cat order by period",
+		f"select period, new_mis, sub_cat, transaction_category, sum(total) as total "
+		f"from `tabCashflow` where {where} "
+		f"group by period, new_mis, sub_cat, transaction_category order by period",
 		params, as_dict=True,
 	)
 
@@ -497,7 +502,7 @@ def get_cashflow_field_suggestions():
 	for field in CASHFLOW_SUGGESTION_FIELDS:
 		out[field] = frappe.db.sql_list(
 			f"""
-			select distinct `{field}` from `tabTransaction`
+			select distinct `{field}` from `tabTransactions`
 			where `{field}` is not null and `{field}` != ''
 			order by `{field}`
 			limit 500
@@ -511,7 +516,7 @@ def get_cashflow_field_suggestions():
 	pairs = frappe.db.sql(
 		"""
 		select new_mis, sub_cat, count(*) as cnt
-		from `tabTransaction`
+		from `tabTransactions`
 		where new_mis is not null and new_mis != '' and sub_cat is not null and sub_cat != ''
 		group by new_mis, sub_cat
 		order by new_mis, cnt desc

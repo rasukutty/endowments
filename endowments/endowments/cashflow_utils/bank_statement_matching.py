@@ -300,7 +300,7 @@ def lookup_transaction_by_isin(isin):
 	rows = frappe.db.sql(
 		f"""
 		select {fields_sql}
-		from `tabTransaction`
+		from `tabTransactions`
 		where isin = %s
 		order by (case when `type` is not null and `type` != '' then 1 else 0 end) desc,
 				 `transaction_date` desc
@@ -354,7 +354,7 @@ def get_known_transaction_identifiers():
 	shorter one that might also appear as its substring. Fetched once per
 	import (not per row) and passed into match_row(), since this list is
 	the same for every row being matched."""
-	values = frappe.get_all("Transaction", pluck="isin", distinct=True)
+	values = frappe.get_all("Transactions", pluck="isin", distinct=True)
 	cleaned = {
 		v.strip() for v in values
 		if v and v.strip()

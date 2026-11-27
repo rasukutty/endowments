@@ -4,25 +4,28 @@ the four workflow queues (review / duplicates / unmapped / sync), a monthly
 credit-vs-debit trend, a per-bank breakdown and the latest imports.
 
 Totals follow the same rule as the Summary page: confirmed duplicates are
-excluded (EXCLUDE_DUPLICATE_SQL).
+excluded (duplicate_status != 'Confirmed Duplicate').
 """
 import frappe
 from frappe import _
 from frappe.utils import add_months, get_first_day, getdate, nowdate
 
-from endowments.endowments.cashflow_utils.api import EXCLUDE_DUPLICATE_SQL
 from endowments.endowments.cashflow_utils.transaction_sync import sync_counts
 
 
-@frappe.whitelist()
+# Same rule as api.EXCLUDE_DUPLICATE_SQL, written into each query as a fixed
+# string (no f-strings in SQL): confirmed duplicates never count in totals.
+
+
+@frappe.whitelist(methods=["GET"])
 def cashflow_home_data():
 	if not frappe.has_permission("Cashflow", "read"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 	totals = frappe.db.sql(
-		f"""select coalesce(sum(debit_amt), 0) as debit, coalesce(sum(credit_amt), 0) as credit,
+		"""select coalesce(sum(debit_amt), 0) as debit, coalesce(sum(credit_amt), 0) as credit,
 			count(name) as cnt, max(date) as last_date
-		from `tabCashflow` where {EXCLUDE_DUPLICATE_SQL}""",
+		from `tabCashflow` where duplicate_status != 'Confirmed Duplicate'""",
 		as_dict=True,
 	)[0]
 
@@ -38,10 +41,10 @@ def cashflow_home_data():
 	end = getdate(totals.last_date or nowdate())
 	start = get_first_day(add_months(end, -5))
 	monthly_rows = frappe.db.sql(
-		f"""select date_format(date, '%%Y-%%m') as ym,
+		"""select date_format(date, '%%Y-%%m') as ym,
 			coalesce(sum(credit_amt), 0) as credit, coalesce(sum(debit_amt), 0) as debit
 		from `tabCashflow`
-		where {EXCLUDE_DUPLICATE_SQL} and date >= %(start)s and date <= %(end)s
+		where duplicate_status != 'Confirmed Duplicate' and date >= %(start)s and date <= %(end)s
 		group by ym order by ym""",
 		{"start": start, "end": end},
 		as_dict=True,
@@ -60,9 +63,9 @@ def cashflow_home_data():
 		})
 
 	banks = frappe.db.sql(
-		f"""select bank, count(name) as cnt,
+		"""select bank, count(name) as cnt,
 			coalesce(sum(credit_amt), 0) as credit, coalesce(sum(debit_amt), 0) as debit
-		from `tabCashflow` where {EXCLUDE_DUPLICATE_SQL} and ifnull(bank, '') != ''
+		from `tabCashflow` where duplicate_status != 'Confirmed Duplicate' and ifnull(bank, '') != ''
 		group by bank order by cnt desc limit 6""",
 		as_dict=True,
 	)
