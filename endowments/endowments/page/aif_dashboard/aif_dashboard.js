@@ -980,14 +980,16 @@ frappe.pages['aif_dashboard'].on_page_load = function(wrapper) {
 
     function eqDateInput(key, label) {
         const v = state[eqView][key] || '';
-        const mn = eqOptions.min_date ? `min="${esc(eqOptions.min_date)}"` : '';
-        const mx = eqOptions.max_date ? `max="${esc(eqOptions.max_date)}"` : '';
+        // No min/max bound on the picker: capping `max` at the data's latest
+        // date stopped the user scrolling past that year (e.g. 2025) and
+        // selecting 2026+. Filtering by a later End Date simply includes all
+        // data up to it, so an open range is correct and matches the other tabs.
         // data-eq-key (not data-key) so the fund-summary End Date handler,
         // which snaps to month-end, never touches these inputs.
         return `
             <div class="aif-filter">
                 <div class="flabel">${esc(label)}</div>
-                <input type="date" class="aif-eq-date" data-eq-key="${key}" value="${esc(v)}" ${mn} ${mx}>
+                <input type="date" class="aif-eq-date" data-eq-key="${key}" value="${esc(v)}">
             </div>`;
     }
 

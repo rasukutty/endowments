@@ -1159,6 +1159,8 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             letter-spacing: -0.005em !important;
         }
 
+        .endow-fund-link { color: inherit; text-decoration: none; border-bottom: 1px dashed transparent; cursor: pointer; }
+        .endow-fund-link:hover { color: var(--brand, #2563eb); border-bottom-color: currentColor; text-decoration: none; }
         .dt-group-l2 {
             font-family: var(--sans) !important;
             font-weight: 600 !important;
@@ -2903,6 +2905,47 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         return body.clientHeight || 600;
     }
 
+    // ------------------------------------------------------------
+    //  Fund Analysis links (drilldown → /app/fund-analysis)
+    // ------------------------------------------------------------
+    function fundLink(value, r) {
+        const name = (r && r.fund_name) || value;
+        if (!name) return value || "";
+        const safe = frappe.utils.escape_html(String(name));
+        return `<a class="endow-fund-link" href="${fundAnalysisHref(name)}" data-fund="${safe}"
+                   title="Open fund analysis">${value || safe}</a>`;
+    }
+
+    // Current dashboard filters, in the shape the Fund Analysis page reads.
+    function fundAnalysisOptions(fund) {
+        const asJson = (f) => JSON.stringify(f.get_value() || []);
+        return {
+            fund: fund,
+            start_date: start_date.get_value(),
+            end_date: end_date.get_value(),
+            category: asJson(category), new_mis: asJson(new_mis), sub_cat: asJson(sub_cat),
+            type: asJson(type_field), entity: asJson(entity), fund_name: asJson(fund_name),
+        };
+    }
+
+    // Real URL so Ctrl/Cmd-click or middle-click opens the analysis in a new tab.
+    function fundAnalysisHref(fund) {
+        const o = fundAnalysisOptions(fund);
+        const qs = Object.keys(o).filter(k => o[k] && o[k] !== "[]")
+            .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(o[k])}`).join("&");
+        return `/app/fund-analysis?${qs}`;
+    }
+
+    $(document).off("click.fundlink").on("click.fundlink", ".endow-fund-link", function (e) {
+        e.stopPropagation();                       // don't toggle the tree row
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;  // new tab
+        e.preventDefault();
+        const fund = $(this).attr("data-fund");
+        try { closeModal(); } catch (err) { /* noop */ }
+        frappe.route_options = fundAnalysisOptions(fund);
+        frappe.set_route("fund-analysis");
+    });
+
     function renderTable(rows) {
 
         const columns = [
@@ -2914,8 +2957,10 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                     const r = rows[row.rowIndex];
                     if (r?._is_total)   return `<span class="dt-grand-total">Σ ${value}</span>`;
                     if (r?.indent === 0) return `<span class="dt-group-l1">${value}</span>`;
-                    if (r?.indent === 1) return `<span class="dt-group-l2">${value}</span>`;
-                    return value || "";
+                    // Fund and transaction rows: the name opens Fund Analysis.
+                    const link = fundLink(value, r);
+                    if (r?.indent === 1) return `<span class="dt-group-l2">${link}</span>`;
+                    return link;
                 }
             },
             { name: "Entity",         id: "entity",                width: 50 },
