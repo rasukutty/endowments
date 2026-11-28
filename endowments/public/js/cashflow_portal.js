@@ -15,6 +15,12 @@
 // here is guarded to do nothing until the router reports a portal route.
 (function () {
 	const ICONS = {
+		landmark: '<path d="M3 21h18"/><path d="M5 21V10"/><path d="M19 21V10"/><path d="M9 21V10"/><path d="M15 21V10"/><path d="m2 10 10-6 10 6"/>',
+		search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+		pie: '<path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10Z"/>',
+		chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>',
+		users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+		cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
 		home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z"/>',
 		logo: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
 		upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
@@ -81,6 +87,13 @@
 						{ label: 'Fund Name', doctype: 'fund name', icon: 'tag' },
 					],
 				},
+				{
+					label: 'Other apps',
+					items: [
+						{ label: 'Endowment', portal_page: 'endowment-home', icon: 'landmark' },
+						{ label: 'Investments', portal_page: 'investment-analysis', icon: 'invest' },
+					],
+				},
 			],
 			// Cashflow child/helper doctypes people reach by clicking through.
 			extra_doctypes: ['Cashflow Duplicate Group', 'Cashflow Bank Statement Transaction', 'Bank Statement Import', 'new mis', 'sub category'],
@@ -123,6 +136,13 @@
 						{ label: 'AI Settings', doctype: 'Investment AI Settings', icon: 'settings' },
 					],
 				},
+				{
+					label: 'Other apps',
+					items: [
+						{ label: 'Endowment', portal_page: 'endowment-home', icon: 'landmark' },
+						{ label: 'Cashflow', portal_page: 'cashflow-home', icon: 'cash' },
+					],
+				},
 			],
 			extra_doctypes: [],
 			badges: {
@@ -133,23 +153,88 @@
 				},
 			},
 		},
+		{
+			// The whole Endowment app: dashboards, reports and data input
+			// (the live "Endowment" workspace), in the same shell as Cashflow.
+			key: 'endowment',
+			brand: 'Endowment',
+			logo: 'landmark',
+			landing: 'endowment-home',
+			workspace: 'Endowment',
+			desktop_icon: 'Endowment',
+			nav_label: 'Endowment navigation',
+			sections: [
+				{
+					label: 'Overview',
+					items: [
+						{ label: 'Home', page: 'endowment-home', icon: 'home' },
+					],
+				},
+				{
+					label: 'Dashboards',
+					items: [
+						{ label: 'Endowment Dashboard', page: 'endowment-dashboard', icon: 'chart' },
+						// Shown only where the page is installed (on main / live).
+						{ label: 'Fund Analysis', page: 'fund-analysis', icon: 'search' },
+						{ label: 'AIF Dashboard', page: 'aif_dashboard', icon: 'trend' },
+						{ label: 'MF Dashboard', page: 'mf-dashboard', icon: 'pie' },
+						{ label: 'Transaction Report', report: 'Transaction report', icon: 'report' },
+						{ label: 'Document Management', page: 'fund-document-dashboard', icon: 'folder' },
+						{ label: 'Engagement Dashboard', page: 'pipeline-dashboard', icon: 'chat' },
+						{ label: 'Cashflow Summary', portal_page: 'cashflow-summary', icon: 'cash' },
+					],
+				},
+				{
+					label: 'Data input',
+					items: [
+						{ label: 'Document Upload', page: 'fund-document-upload', icon: 'upload' },
+						{ label: 'Engagements', doctype: 'Pipeline', icon: 'users' },
+						{ label: 'Pivot Report', page: 'pivot-report', icon: 'grid' },
+					],
+				},
+				{
+					label: 'Data & masters',
+					items: [
+						{ label: 'AIF Fund Level Summary', doctype: 'AIF fund level summary', icon: 'db' },
+						{ label: 'AIF Equity Public Market', doctype: 'AIF equity public market', icon: 'db' },
+						{ label: 'MF Fund Level Summary', doctype: 'MF Fund Level Summary', icon: 'db' },
+						{ label: 'Mutual Fund Prices', doctype: 'mutual fund prices', icon: 'db' },
+						{ label: 'AIF Value', doctype: 'AIF value', icon: 'db' },
+						{ label: 'Other Investment Value', doctype: 'other investment value', icon: 'db' },
+					],
+				},
+				{
+					label: 'Other apps',
+					items: [
+						// These open their own portal (own sidebar).
+						{ label: 'Cashflow', portal_page: 'cashflow-home', icon: 'cash' },
+						{ label: 'Investments', portal_page: 'investment-analysis', icon: 'invest' },
+					],
+				},
+			],
+			extra_doctypes: ['Pipeline Details', 'Fund Document', 'fund master data', 'ISIN Ticker', 'Transaction'],
+			badges: {},
+		},
 	];
 
 	PORTALS.forEach((p) => {
 		const items = p.sections.flatMap((sec) => sec.items);
 		p.pages = new Set(items.filter((i) => i.page).map((i) => i.page));
+		p.reports = new Set(items.filter((i) => i.report).map((i) => i.report));
 		p.doctypes = new Set([...items.filter((i) => i.doctype).map((i) => i.doctype), ...p.extra_doctypes]);
 	});
 
 	function portal_for_route(route) {
 		if (!route || !route.length) return null;
 		return PORTALS.find((p) => p.pages.has(route[0])
+			|| (route[0] === 'query-report' && p.reports.has(route[1]))
 			|| (['List', 'Form', 'Report', 'Tree'].includes(route[0]) && p.doctypes.has(route[1]))) || null;
 	}
 
 	function can_see(item) {
-		if (item.page) return !!(frappe.boot.page_info && frappe.boot.page_info[item.page]);
-		if (item.workspace) return true;
+		const page = item.page || item.portal_page;
+		if (page) return !!(frappe.boot.page_info && frappe.boot.page_info[page]);
+		if (item.workspace || item.report) return true; // the report checks access itself
 		return frappe.model.can_read(item.doctype);
 	}
 
@@ -349,6 +434,22 @@
   ${S('dropzone')} { background: var(--canvas) !important; border: 1.5px dashed #d1d5db !important; border-radius: 12px !important; }
   ${S('dropzone', ':hover')} { border-color: var(--primary) !important; background: var(--primary-tint) !important; }
 
+  /* Endowment dashboards bring their own blue palette as CSS variables
+     (declared on :root or their wrap). Inside a portal, swap the accent to
+     the portal teal and the page background to the portal grey; their
+     green / red / amber status colours are left alone. */
+  body.cf-portal, body.cf-portal .aif-wrap, body.cf-portal .mf-wrap, body.cf-portal .mis-wrap {
+    --brand: #0f766e !important; --brand-2: #115e59 !important; --brand-soft: #e6f6f4 !important;
+    --bg-0: #f4f6f9 !important;
+    --pl-bg: #f4f6f9 !important; --pl-blue: #0a2540 !important; --pl-accent: #0f766e !important;
+    --blue: #0d9488 !important; --blue-md: #0f766e !important; --blue-dk: #115e59 !important;
+    --blue-lt: #e6f6f4 !important; --blue-bd: #a7e0d8 !important;
+  }
+
+  body.cf-portal .fa { --brand: #0f766e !important; --brand2: #115e59 !important; --brandSoft: #e6f6f4 !important; --bg0: #f4f6f9 !important; }
+  body.cf-portal table.pl-table tbody tr.pl-data-row.row-selected { background: #e6f6f4 !important; }
+  body.cf-portal .pl-group-action { background: #e6f6f4 !important; border-color: #a7e0d8 !important; }
+
   /* Frappe list / form views of the Cashflow doctypes */
   body.cf-portal .frappe-list, body.cf-portal .layout-main-section.frappe-card, body.cf-portal .form-page .form-section {
     background: #fff !important; border-color: var(--line) !important; }
@@ -390,6 +491,11 @@ ${design_css()}
   }
   body.cf-portal #cfp-sidebar { display: flex; }
 
+  .cfp-back { display: flex; align-items: center; gap: 6px; padding: 14px 22px 0; font-size: 12px; font-weight: 500;
+    color: var(--cfp-muted) !important; text-decoration: none !important; }
+  .cfp-back:hover { color: var(--cfp-ink) !important; }
+  .cfp-back svg { transform: rotate(-90deg); }
+  .cfp-back + .cfp-brand { padding-top: 10px; }
   .cfp-brand { display: flex; align-items: center; gap: 12px; padding: 22px 20px 18px; text-decoration: none !important; }
   .cfp-logo { width: 34px; height: 34px; border-radius: 8px; background: var(--cfp-accent); color: var(--cfp-accent-ink);
     display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -483,11 +589,15 @@ ${design_css()}
 
 	function item_key(item) {
 		if (item.page) return item.page;
+		if (item.portal_page) return `pp:${item.portal_page}`;
+		if (item.report) return `rp:${item.report}`;
 		if (item.workspace) return `ws:${item.workspace}`;
 		return `dt:${item.doctype}`;
 	}
 	function item_href(item) {
 		if (item.page) return `/desk/${item.page}`;
+		if (item.portal_page) return `/desk/${item.portal_page}`;
+		if (item.report) return `/desk/query-report/${encodeURIComponent(item.report)}`;
 		if (item.workspace) return `/desk/${frappe.router.slug(item.workspace)}`;
 		return `/desk/${frappe.router.slug(item.doctype)}`;
 	}
@@ -539,6 +649,8 @@ ${design_css()}
 
 		$sidebar = $(`
 			<aside id="cfp-sidebar" data-portal="${portal.key}" aria-label="${__(portal.nav_label)}">
+				${portal.key !== 'endowment' && can_see({ portal_page: 'endowment-home' })
+					? `<a class="cfp-back" href="/desk/endowment-home" data-key="pp:endowment-home">${icon('chevron', 12)}<span>${__('Endowment')}</span></a>` : ''}
 				<a class="cfp-brand" href="/desk/${portal.landing}">
 					<span class="cfp-logo">${icon(portal.logo, 18)}</span>
 					<span class="cfp-brand-name">${__(portal.brand)}</span>
@@ -563,13 +675,15 @@ ${design_css()}
 		$sidebar = $sidebar.filter('#cfp-sidebar');
 
 		// Route through Frappe's router so pages switch without a full reload.
-		$sidebar.on('click', '.cfp-item, .cfp-brand', function (e) {
+		$sidebar.on('click', '.cfp-item, .cfp-brand, .cfp-back', function (e) {
 			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; // allow open-in-new-tab
 			e.preventDefault();
 			const key = String($(this).data('key') || '');
 			if (!key) frappe.set_route(portal.landing);
 			else if (key.startsWith('dt:')) open_list_clean(key.slice(3));
 			else if (key.startsWith('ws:')) frappe.set_route('Workspaces', key.slice(3));
+			else if (key.startsWith('rp:')) frappe.set_route('query-report', key.slice(3));
+			else if (key.startsWith('pp:')) frappe.set_route(key.slice(3));
 			else frappe.set_route(key);
 			$('body').removeClass('cfp-open');
 		});
@@ -590,7 +704,8 @@ ${design_css()}
 
 	function set_active(route) {
 		if (!$sidebar || !current) return;
-		const key = current.pages.has(route[0]) ? route[0] : `dt:${route[1]}`;
+		const key = current.pages.has(route[0]) ? route[0]
+			: route[0] === 'query-report' ? `rp:${route[1]}` : `dt:${route[1]}`;
 		$sidebar.find('.cfp-item').removeClass('active')
 			.filter((_, el) => $(el).data('key') === key).addClass('active');
 	}

@@ -76,6 +76,7 @@
    "fieldname": "isin",
    "fieldtype": "Data",
    "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "ISIN"
   },
   {
@@ -132,15 +133,12 @@
    "description": "Copied from the source Cashflow row's own Transaction Category (e.g. Buy/Sell/Expenses/Interbank) when pushed",
    "fieldname": "transaction_category",
    "fieldtype": "Data",
-   "in_standard_filter": 1,
    "label": "Transaction Category"
   },
   {
    "description": "The Cashflow row this Transaction was pushed from - lets you trace back to the exact source record",
    "fieldname": "cashflow_reference",
    "fieldtype": "Link",
-   "in_list_view": 1,
-   "in_standard_filter": 1,
    "label": "Cashflow Reference",
    "options": "Cashflow",
    "read_only": 1,
@@ -200,23 +198,22 @@
    "label": "Fund Benchmark"
   },
   {
-   "description": "Broad asset group used by the Transaction Report and MIS dashboard: Equity, Long term Debt or Short term debt (field: new_mis1)",
    "fieldname": "new_mis1",
    "fieldtype": "Data",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Asset Group"
+   "label": "New MIS1"
   }
  ],
  "grid_page_length": 50,
  "hide_toolbar": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 15:50:00.000000",
+ "modified": "2026-11-28 15:30:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Transactions",
- "naming_rule": "By script",
+ "naming_rule": "By \"Naming Series\" field",
  "owner": "Administrator",
  "permissions": [
   {

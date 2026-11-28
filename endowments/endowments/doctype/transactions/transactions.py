@@ -3,8 +3,6 @@
 
 import frappe
 from frappe.model.document import Document
-from frappe.model.naming import make_autoname
-from frappe.utils import getdate, nowdate
 
 # Literal "no value" placeholders used in isin / fund_name / new_mis instead
 # of leaving them blank (same list as the Transaction doctype and
@@ -18,11 +16,7 @@ def _clean(value):
 
 
 class Transactions(Document):
-	def autoname(self):
-		# Readable, sortable IDs instead of random hashes: TXN-<year>-<number>,
-		# the year being the Transaction Date's (numbering restarts each year).
-		year = getdate(self.transaction_date).year if self.transaction_date else getdate(nowdate()).year
-		self.name = make_autoname(f"TXN-{year}-.#####", doc=self)
+	pass
 
 
 # Related transactions are those of the same holding: same ISIN + Entity,

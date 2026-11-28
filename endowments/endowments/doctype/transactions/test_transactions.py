@@ -100,14 +100,3 @@ class TestTransactions(IntegrationTestCase):
 				get_filter_options()
 		finally:
 			frappe.set_user("Administrator")
-
-	def test_names_are_readable_by_transaction_year(self):
-		first = self._txn("Buy", -10, isin="TESTREL0000005")
-		second = self._txn("Sell", 10, isin="TESTREL0000005")
-		older = frappe.get_doc({
-			"doctype": "Transactions", "isin": "TESTREL0000005", "transaction_type": "Buy",
-			"transaction_date": "2025-03-31", "value_at_cost": -1,
-		}).insert()
-		self.assertRegex(first.name, r"^TXN-2026-\d{5}$")
-		self.assertEqual(int(second.name[-5:]), int(first.name[-5:]) + 1)
-		self.assertRegex(older.name, r"^TXN-2025-\d{5}$")

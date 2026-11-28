@@ -317,6 +317,64 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         #pl-print-area, #pl-print-area * { visibility: visible; }
         #pl-print-area { position: absolute; top: 0; left: 0; width: 100%; }
     }
+    /* ═════════ Professional layout (overrides the rules above) ═════════ */
+    .pl-wrap { padding: 20px 24px 48px; background: var(--pl-bg); }
+    .pl-topbar { background: #fff; border: 1px solid var(--pl-border); border-radius: 12px; padding: 14px 18px; margin-bottom: 14px; }
+    .pl-head { display: flex; align-items: center; gap: 12px; }
+    .pl-head-ico { width: 38px; height: 38px; border-radius: 10px; background: #e6f6f4; color: #0f766e; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .pl-head-ico svg { width: 18px; height: 18px; }
+    .pl-head-title { font-size: 18px; font-weight: 700; color: var(--pl-text); letter-spacing: -.2px; }
+    .pl-head-sub { font-size: 12.5px; color: var(--pl-muted); margin-top: 1px; }
+    .pl-head-count:not(:empty) { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: #eef1f5; color: #475569; font-weight: 600; font-size: 11.5px; }
+    .pl-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; font-weight: 500; }
+    .pl-btn-ghost { border: 1px solid var(--pl-border); color: #334155; }
+    .pl-btn-ghost:hover { border-color: #cbd5e1; color: var(--pl-text); background: #f8fafc; }
+    .pl-btn-outline { border: 1px solid var(--pl-accent); }
+    .pl-btn-primary:hover { background: #115e59; }
+
+    .pl-filters { border-radius: 12px; padding: 14px 18px; gap: 10px 12px; }
+    .pl-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
+    .pl-fg { min-width: 0; }
+    .pl-fg label { font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; color: #475569; }
+    .pl-fg input, .pl-fg select { width: 100%; min-width: 0; height: 34px; border: 1px solid var(--pl-border); border-radius: 8px; }
+    .pl-fg input:focus, .pl-fg select:focus { box-shadow: 0 0 0 3px rgba(15, 118, 110, .12); }
+    .pl-filter-btns { justify-self: start; }
+
+    .pl-kpi-group { margin-bottom: 14px; }
+    .pl-kpi-group-title { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--pl-muted); margin: 0 0 8px 2px; }
+    .pl-kpi-row { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 0; }
+    .pl-kpi { border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(15, 27, 45, .04); }
+    .pl-kpi::before { display: none; }
+    .pl-kpi:hover { transform: none; box-shadow: 0 4px 14px rgba(15, 27, 45, .08); border-color: #cbd5e1; }
+    .pl-kpi.kpi-active { border-color: var(--pl-accent); box-shadow: 0 0 0 1px var(--pl-accent); }
+    .pl-kpi-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .pl-kpi-ico { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #eef1f5; color: #475569; }
+    .pl-kpi-ico svg { width: 15px; height: 15px; }
+    .pl-kpi.kpi-blue .pl-kpi-ico   { background: #e6f6f4; color: #0f766e; }
+    .pl-kpi.kpi-green .pl-kpi-ico  { background: var(--pl-green-bg); color: var(--pl-green); }
+    .pl-kpi.kpi-teal .pl-kpi-ico   { background: var(--pl-teal-bg); color: var(--pl-teal); }
+    .pl-kpi.kpi-amber .pl-kpi-ico  { background: var(--pl-amber-bg); color: var(--pl-amber); }
+    .pl-kpi.kpi-red .pl-kpi-ico    { background: var(--pl-red-bg); color: var(--pl-red); }
+    .pl-kpi.kpi-purple .pl-kpi-ico { background: var(--pl-purple-bg); color: var(--pl-purple); }
+    .pl-kpi.kpi-orange .pl-kpi-ico { background: #ffedd5; color: #c2410c; }
+    .pl-kpi-label { font-size: 12.5px; font-weight: 500; text-transform: none; letter-spacing: 0; margin: 0; color: #475569; }
+    .pl-kpi-value { font-size: 26px; font-weight: 700; letter-spacing: -.5px; color: var(--pl-text); font-variant-numeric: tabular-nums; }
+    .pl-kpi-sub { font-size: 12px; margin-top: 4px; }
+
+    .pl-charts-row { margin: 6px 0 16px; gap: 14px; }
+    .pl-chart-card { border-radius: 12px; padding: 16px 18px; }
+    .pl-chart-card h4 { font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--pl-text); margin-bottom: 12px; }
+
+    .pl-table-card { border-radius: 12px; }
+    .pl-table-head { background: #fff; padding: 12px 18px; }
+    .pl-table-head-title { color: var(--pl-text); font-size: 15px; font-weight: 600; }
+    .pl-search { background: #fff; color: var(--pl-text); border: 1px solid var(--pl-border); border-radius: 8px; height: 34px; }
+    .pl-search::placeholder { color: #94a3b8; }
+    .pl-tbl-btn { background: #fff; color: #334155; border: 1px solid var(--pl-border); border-radius: 8px; }
+    .pl-tbl-btn:hover { background: #f8fafc; }
+    table.pl-table thead th { background: #f8fafc; color: #64748b; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--pl-border); }
+    table.pl-table tbody tr.pl-data-row:hover { background: #f8fafc; }
+
 `).appendTo('head');
 
     // ═══════════════════════════════════════════════════════════════
@@ -340,6 +398,25 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     // ═══════════════════════════════════════════════════════════════
     // PAGE SCAFFOLD
     // ═══════════════════════════════════════════════════════════════
+    const PL_SVG = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const PL_ICON = {
+        chat: PL_SVG('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>'),
+        refresh: PL_SVG('<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>'),
+        print: PL_SVG('<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>'),
+        list: PL_SVG('<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>'),
+        download: PL_SVG('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>'),
+        funds: PL_SVG('<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>'),
+        active: PL_SVG('<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>'),
+        invested: PL_SVG('<path d="M20 6 9 17l-5-5"/>'),
+        dormant: PL_SVG('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'),
+        regret: PL_SVG('<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>'),
+        conversion: PL_SVG('<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>'),
+        stale: PL_SVG('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
+        overdue: PL_SVG('<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+        week: PL_SVG('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>'),
+        meetings: PL_SVG('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+    };
+
     const appPage = frappe.ui.make_app_page({
         parent: wrapper, title: 'Engagement Dashboard', single_column: true,
     });
@@ -349,12 +426,18 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
     <!-- TOP BAR -->
     <div class="pl-topbar">
-        <div class="pl-topbar-title"><span id="pl-record-count"></span></div>
+        <div class="pl-head">
+            <div class="pl-head-ico">${PL_ICON.chat}</div>
+            <div>
+                <div class="pl-head-title">Engagement Dashboard</div>
+                <div class="pl-head-sub">Fund pipeline, meetings and follow-ups <span class="pl-head-count" id="pl-record-count"></span></div>
+            </div>
+        </div>
         <div class="pl-actions">
-            <button class="pl-btn pl-btn-outline" id="pl-btn-export">⬇ Export CSV</button>
-            <button class="pl-btn pl-btn-ghost"   id="pl-btn-print">🖨 Print</button>
-            <button class="pl-btn pl-btn-ghost"   id="pl-btn-list">List View</button>
-            <button class="pl-btn pl-btn-ghost"   id="pl-btn-refresh" title="Reload data">↺</button>
+            <button class="pl-btn pl-btn-ghost" id="pl-btn-refresh" title="Reload data">${PL_ICON.refresh}</button>
+            <button class="pl-btn pl-btn-ghost" id="pl-btn-print">${PL_ICON.print} Print</button>
+            <button class="pl-btn pl-btn-ghost" id="pl-btn-list">${PL_ICON.list} List View</button>
+            <button class="pl-btn pl-btn-outline" id="pl-btn-export">${PL_ICON.download} Export CSV</button>
         </div>
     </div>
 
@@ -428,7 +511,14 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     </div>
 
     <!-- KPI CARDS -->
-    <div class="pl-kpi-row" id="pl-kpis"></div>
+    <div class="pl-kpi-group">
+        <div class="pl-kpi-group-title">Pipeline</div>
+        <div class="pl-kpi-row" id="pl-kpis"></div>
+    </div>
+    <div class="pl-kpi-group">
+        <div class="pl-kpi-group-title">Follow-ups</div>
+        <div class="pl-kpi-row" id="pl-kpis-fu"></div>
+    </div>
 
     <!-- CHARTS -->
     <div class="pl-charts-row pl-charts-row-2col">
@@ -1041,49 +1131,51 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
 
         const DEFS = [
             {
-                key: null, label: 'Total', color: 'kpi-blue', valColor: 'kv-blue',
+                key: null, label: 'Total', icon: 'funds', group: 'p', color: 'kpi-blue', valColor: 'kv-blue',
                 value: total, sub: 'all funds'
             },
             {
-                key: 'Active Engagement', label: 'Active', color: 'kpi-green', valColor: 'kv-green',
+                key: 'Active Engagement', label: 'Active', icon: 'active', group: 'p', color: 'kpi-green', valColor: 'kv-green',
                 value: counts['Active Engagement'] || 0, sub: 'being tracked'
             },
             {
-                key: 'Invested', label: 'Invested', color: 'kpi-teal', valColor: 'kv-teal',
+                key: 'Invested', label: 'Invested', icon: 'invested', group: 'p', color: 'kpi-teal', valColor: 'kv-teal',
                 value: invested, sub: 'committed'
             },
             {
-                key: 'Dormant Engagement', label: 'Dormant', color: 'kpi-amber', valColor: 'kv-amber',
+                key: 'Dormant Engagement', label: 'Dormant', icon: 'dormant', group: 'p', color: 'kpi-amber', valColor: 'kv-amber',
                 value: counts['Dormant Engagement'] || 0, sub: 'on hold'
             },
             {
-                key: 'Regret', label: 'Regret', color: 'kpi-red', valColor: 'kv-red',
+                key: 'Regret', label: 'Regret', icon: 'regret', group: 'p', color: 'kpi-red', valColor: 'kv-red',
                 value: counts['Regret'] || 0, sub: 'not proceeding'
             },
             {
-                key: null, label: 'Conversion', color: 'kpi-purple', valColor: 'kv-purple',
+                key: null, label: 'Conversion', icon: 'conversion', group: 'p', color: 'kpi-purple', valColor: 'kv-purple',
                 value: convRate + '%', sub: `${invested} of ${total} invested`, noFilter: true
             },
             {
-                key: 'stale', label: 'Stale Active', color: 'kpi-orange', valColor: 'kv-orange',
+                key: 'stale', label: 'Stale Active', icon: 'stale', group: 'f', color: 'kpi-orange', valColor: 'kv-orange',
                 value: staleAct, sub: `no update in ${STALE_DAYS}+ days`, staleFilter: true
             },
             {
-                key: null, label: 'Overdue Follow-ups', color: 'kpi-red', valColor: 'kv-red',
+                key: null, label: 'Overdue Follow-ups', icon: 'overdue', group: 'f', color: 'kpi-red', valColor: 'kv-red',
                 value: overdueFu, sub: 'past due date', specialFilter: 'overdue'
             },
             {
-                key: null, label: 'Due This Week', color: 'kpi-amber', valColor: 'kv-amber',
+                key: null, label: 'Due This Week', icon: 'week', group: 'f', color: 'kpi-amber', valColor: 'kv-amber',
                 value: dueWeek, sub: 'follow-up in 7 days', specialFilter: 'dueWeek'
             },
             {
-                key: null, label: 'Meetings This Month', color: 'kpi-teal', valColor: 'kv-teal',
+                key: null, label: 'Meetings This Month', icon: 'meetings', group: 'f', color: 'kpi-teal', valColor: 'kv-teal',
                 value: meetingsMo, sub: 'non-pipeline meetings', specialFilter: 'meetings'
             },
         ];
 
         const grid = document.getElementById('pl-kpis');
+        const gridFu = document.getElementById('pl-kpis-fu');
         grid.innerHTML = '';
+        if (gridFu) gridFu.innerHTML = '';
         DEFS.forEach(def => {
             const isStatusActive = !def.noFilter && !def.staleFilter && !def.specialFilter && kpiFilter === def.key;
             const isSpecialActive = def.specialFilter && kpiSpecialFilter === def.specialFilter;
@@ -1091,8 +1183,8 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             const div = document.createElement('div');
             div.className = `pl-kpi ${def.color}${isActive ? ' kpi-active' : ''}`;
             div.innerHTML = `
-            <div class="pl-kpi-label">${def.label}</div>
-            <div class="pl-kpi-value ${def.valColor}">${def.value}</div>
+            <div class="pl-kpi-top"><span class="pl-kpi-ico">${PL_ICON[def.icon] || ''}</span><span class="pl-kpi-label">${def.label}</span></div>
+            <div class="pl-kpi-value">${def.value}</div>
             <div class="pl-kpi-sub">${def.sub}</div>`;
             if (!def.noFilter) {
                 div.style.cursor = 'pointer';
@@ -1115,7 +1207,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             } else {
                 div.style.cursor = 'default';
             }
-            grid.appendChild(div);
+            (def.group === 'f' && gridFu ? gridFu : grid).appendChild(div);
         });
     }
 
