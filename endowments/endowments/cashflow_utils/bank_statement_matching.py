@@ -300,7 +300,7 @@ def lookup_transaction_by_isin(isin):
 	rows = frappe.db.sql(
 		f"""
 		select {fields_sql}
-		from `tabTransaction`
+		from `tabTransactions`
 		where isin = %s
 		order by (case when `type` is not null and `type` != '' then 1 else 0 end) desc,
 				 `transaction_date` desc
@@ -309,6 +309,19 @@ def lookup_transaction_by_isin(isin):
 		(isin,), as_dict=True,
 	)
 	return rows[0] if rows else None
+
+
+@frappe.whitelist()
+def get_transaction_match_for_isin(isin):
+	"""Live counterpart of the auto-match this same lookup already does
+	during import (match_row/_commit_bulk_excel_import) - lets the Edit
+	panel offer the same "fill from Transaction history" behaviour the
+	moment a reviewer types/changes an ISIN by hand, not just at import
+	time."""
+	isin = (isin or "").strip()
+	if not isin:
+		return None
+	return lookup_transaction_by_isin(isin)
 
 
 # A Transaction.isin value that looks like a one-time bank payment
@@ -341,7 +354,7 @@ def get_known_transaction_identifiers():
 	shorter one that might also appear as its substring. Fetched once per
 	import (not per row) and passed into match_row(), since this list is
 	the same for every row being matched."""
-	values = frappe.get_all("Transaction", pluck="isin", distinct=True)
+	values = frappe.get_all("Transactions", pluck="isin", distinct=True)
 	cleaned = {
 		v.strip() for v in values
 		if v and v.strip()
@@ -755,18 +768,9 @@ def _commit_bulk_excel_import(import_name, file_url):
 
 	created = 0
 	processed = 0
-	skipped_balance = 0
 	for raw in raw_rows:
 		processed += 1
 		if not raw.get("bank") or not raw.get("date"):
-			continue
-		# Opening/Closing Balance rows are a running cash total the bank
-		# itself prints at the top/bottom of a statement period, not a real
-		# transaction - explicitly excluded per the user's own instruction,
-		# never inserted into Cashflow at all (so there's nothing left to
-		# push to Transaction either).
-		if (raw.get("type") or "").strip() in ("Opening Balance", "Closing Balance"):
-			skipped_balance += 1
 			continue
 		bank_code = raw["bank"]
 		if bank_code not in bank_cache:
@@ -858,7 +862,7 @@ def get_import_batch_rows(import_name, only_unmapped=0, mapping_status=None, sta
 	rows = frappe.get_all(
 		"Cashflow", filters=conditions,
 		fields=["name", "bank", "date", "particulars", "reference_no", "debit_amt", "credit_amt",
-				"isin", "fund_name", "asset_nature", "category", "new_mis", "type",
+				"isin", "fund_name", "entity", "asset_nature", "category", "new_mis", "type",
 				"sub_cat", "transaction_category", "mapping_status", "map_method",
 				"matched_via", "confidence", "pushed_to_transaction", "quantity", "unit_cost"],
 		order_by="date desc",

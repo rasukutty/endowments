@@ -89,7 +89,7 @@ const page = frappe.ui.make_app_page({ parent: wrapper, title: 'New MIS Map', si
 	];
 	const lists = [
 		['Cashflow', 'Cashflow'],
-		['Transactions', 'Transaction'],
+		['Transactions', 'Transactions'],
 		['Cashflow Bank', 'Cashflow Bank'],
 		['Classification Rules', 'Cashflow Classification Rule'],
 		['Fund Name', 'fund name'],

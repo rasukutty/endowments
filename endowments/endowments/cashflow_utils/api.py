@@ -362,7 +362,7 @@ def get_available_years():
 # column name from the raw `fieldname` argument a browser sends without
 # checking it against this allowlist first (that's the only thing standing
 # between this endpoint and an arbitrary-column SQL injection).
-_FILTER_VALUE_FIELDS = {"bank", "asset_nature", "category", "new_mis", "type", "sub_cat", "transaction_category"}
+_FILTER_VALUE_FIELDS = {"bank", "asset_nature", "category", "new_mis", "type", "sub_cat", "transaction_category", "entity"}
 
 
 @frappe.whitelist()
@@ -409,12 +409,16 @@ def dashboard_counts():
 
 
 @frappe.whitelist()
-def cashflow_summary(filters=None):
+def cashflow_summary(filters: str | dict | None = None):
 	"""The single call the Cashflow Summary page makes on load and whenever
 	"Apply Filters" is clicked - runs 5 separate aggregate queries (one per
 	section of the page) all sharing the same WHERE clause from
 	_build_where(), so every number on the page is always consistent with
 	the same filter selection."""
+	# These are raw-SQL aggregates (they skip Frappe's permission layer), so
+	# check Cashflow read access explicitly before returning any figures.
+	if not frappe.has_permission("Cashflow", "read"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	filters = json.loads(filters) if isinstance(filters, str) else (filters or {})
 	where, params = _build_where(filters)
 
@@ -453,13 +457,14 @@ def cashflow_summary(filters=None):
 		params, as_dict=True,
 	)
 
-	# Two-level grouping (New MIS -> Sub Category) per month, so the frontend
-	# can rebuild the same nested layout as the original APT Summary pivot
-	# (e.g. "Equity" as a bold parent row with Interest/Sell/Buy indented
-	# beneath it), rather than a flat New MIS-only row list.
+	# Three-level grouping (New MIS -> Sub Category -> Transaction Category)
+	# per month, so the frontend can rebuild the nested APT Summary pivot
+	# (e.g. "Equity" > "AIF" > Buy / Sell / Interest). The page adds the
+	# levels up itself, so New MIS and Sub Category totals are unchanged.
 	monthly = frappe.db.sql(
-		f"select period, new_mis, sub_cat, sum(total) as total "
-		f"from `tabCashflow` where {where} group by period, new_mis, sub_cat order by period",
+		f"select period, new_mis, sub_cat, transaction_category, sum(total) as total "
+		f"from `tabCashflow` where {where} "
+		f"group by period, new_mis, sub_cat, transaction_category order by period",
 		params, as_dict=True,
 	)
 
@@ -479,3 +484,46 @@ def cashflow_summary(filters=None):
 		"mis_summary": mis_summary,
 		"monthly_summary": monthly,
 	}
+
+
+# Cashflow.fund_name/type/new_mis/sub_cat/transaction_category are plain
+# free-text fields (editing any of them doesn't need to match a real
+# Transaction record), but typing one from scratch every time invites typos
+# against the real taxonomy that already lives in Transaction - so these
+# are shown as suggestions only (Autocomplete, not Link/Select): picking
+# one or typing something brand new both just save as plain text, exactly
+# like today, with nothing enforced.
+CASHFLOW_SUGGESTION_FIELDS = ("fund_name", "type", "new_mis", "sub_cat", "transaction_category")
+
+
+@frappe.whitelist()
+def get_cashflow_field_suggestions():
+	out = {}
+	for field in CASHFLOW_SUGGESTION_FIELDS:
+		out[field] = frappe.db.sql_list(
+			f"""
+			select distinct `{field}` from `tabTransactions`
+			where `{field}` is not null and `{field}` != ''
+			order by `{field}`
+			limit 500
+			"""
+		)
+
+	# New MIS -> Sub-Cat suggestion, for auto-filling Sub-Cat the moment New
+	# MIS is picked (most-used Sub-Cat for that New MIS first, since that's
+	# the one worth defaulting to - the user can still change it). Counts
+	# rather than a plain distinct, specifically to get that ordering.
+	pairs = frappe.db.sql(
+		"""
+		select new_mis, sub_cat, count(*) as cnt
+		from `tabTransactions`
+		where new_mis is not null and new_mis != '' and sub_cat is not null and sub_cat != ''
+		group by new_mis, sub_cat
+		order by new_mis, cnt desc
+		"""
+	)
+	new_mis_sub_cat_map = {}
+	for new_mis, sub_cat, _cnt in pairs:
+		new_mis_sub_cat_map.setdefault(new_mis, []).append(sub_cat)
+	out["new_mis_sub_cat_map"] = new_mis_sub_cat_map
+	return out

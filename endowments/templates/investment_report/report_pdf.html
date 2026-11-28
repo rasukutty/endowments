@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>{{ doc.name }} · {{ doc.report_title | e }}</title>
+{#- Investment Committee meeting pack. wkhtmltopdf (old WebKit): tables, not flex/grid.
+    Charts are inline SVG from investment_report_utils/charts.py - the same ones the page shows. -#}
+<style>
+  body { font-family: Helvetica, Arial, sans-serif; color: #3c4a5d; font-size: 12.5px; line-height: 1.5; }
+  h1 { font-size: 25px; color: #0f1b2d; margin: 0 0 3px; }
+  h2 { font-size: 16px; color: #0f1b2d; margin: 22px 0 10px; padding-bottom: 5px; border-bottom: 1.5px solid #0a2540; page-break-after: avoid; }
+  h2 .num { display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 12px;
+            background: #0f766e; color: #fff; font-size: 13px; margin-right: 8px; }
+  h3 { font-size: 12.5px; color: #0f1b2d; margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .4px; page-break-after: avoid; }
+  .sub { color: #6b7a90; font-size: 12px; }
+  .hero { background: #0a2540; color: #fff; padding: 16px 18px; border-radius: 8px; }
+  .hero .eyebrow { color: #7dd3c8; font-size: 10.5px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+  .hero h1 { color: #fff; }
+  .hero .sub { color: #c8d3e0; }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-weight: bold; font-size: 11px; white-space: nowrap; }
+  .chip.good { background: #e7f7ea; color: #006c10; } .chip.warning { background: #fff4dc; color: #8a5a00; }
+  .chip.critical { background: #fdecec; color: #b42323; } .chip.nodata { background: #eef1f5; color: #5b6b80; }
+  .chip.draft { background: #fff4dc; color: #8a5a00; } .chip.approved { background: #e7f7ea; color: #006c10; }
+  table { width: 100%; border-collapse: collapse; }
+  table.data tr { page-break-inside: avoid; }
+  table.data th { background: #f4f6f9; color: #5b6b80; text-align: left; padding: 6px 7px; font-size: 10px; text-transform: uppercase; letter-spacing: .3px; border-bottom: 1px solid #dfe4ea; }
+  table.data td { padding: 6px 7px; border-bottom: 1px solid #eef1f5; vertical-align: top; font-size: 12px; }
+  table.data td.r, table.data th.r { text-align: right; }
+  table.data tr.total td { font-weight: bold; color: #0f1b2d; background: #f8fafc; border-top: 1px solid #c2c2c2; }
+  table.kpi td { width: 20%; padding: 0 4px; vertical-align: top; }
+  .kpi-box { border: 1px solid #e4e8ee; border-top: 3px solid #0f766e; border-radius: 6px; padding: 8px 10px; }
+  .kpi-lbl { font-size: 9.5px; color: #6b7a90; text-transform: uppercase; letter-spacing: .4px; font-weight: bold; }
+  .kpi-val { font-size: 21px; font-weight: bold; color: #0f1b2d; margin-top: 2px; }
+  .kpi-foot { font-size: 10.5px; color: #6b7a90; }
+  .card { border: 1px solid #e4e8ee; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+  .card.chart { page-break-inside: avoid; }
+  .summary { background: #f8fafc; }
+  .summary .note { font-size: 13.5px; color: #0f1b2d; }
+  .pair td.half { width: 50%; vertical-align: top; }
+  .pair td.half + td.half { padding-left: 8px; }
+  .appx-bar { margin-top: 26px; padding: 8px 12px; background: #0a2540; color: #fff; font-weight: bold; font-size: 13px; letter-spacing: .5px; border-radius: 5px; page-break-after: avoid; }
+  .chart svg { width: 100%; height: auto; }
+  .chart-title { font-size: 13px; font-weight: bold; color: #0f1b2d; margin-bottom: 2px; }
+  .chart-sub { font-size: 11px; color: #6b7a90; margin-bottom: 6px; }
+  .note { font-size: 12.5px; color: #3c4a5d; margin: 0 0 10px; }
+  ul, ol { margin: 3px 0 3px 16px; padding: 0; } li { margin-bottom: 3px; }
+  .two td.col { width: 50%; vertical-align: top; }
+  .two td.col:first-child { padding-right: 8px; }
+  .agenda td { padding: 3px 0; font-size: 12px; color: #c8d3e0; }
+  .agenda b { color: #fff; }
+  .decision { border-left: 3px solid #0f766e; background: #f4fbfa; padding: 6px 10px; margin-bottom: 5px; }
+  .muted { color: #94a3b8; } .warn { color: #8a5a00; }
+  .fund { border-bottom: 1px solid #eef1f5; padding: 6px 0; page-break-inside: avoid; }
+</style>
+</head>
+<body>
+{%- set n = n or {} -%}
+{%- set icons = {"good": "&#10003;", "warning": "!", "critical": "&#10005;", "nodata": "&#8211;"} -%}
+{%- set inr = s.totals.get("INR") -%}
+{%- set sc = s.get("score_counts") or {} -%}
+
+{# ── Cover ── #}
+<div class="hero">
+  <table><tr>
+    <td style="vertical-align:top">
+      <div class="eyebrow">Investment Committee · Meeting Pack</div>
+      <h1>{{ doc.report_title | e }}</h1>
+      <div class="sub">Period <b style="color:#fff">{{ s.period.label }}</b> · Funds: {{ s.period.fund_status }}
+        {% if doc.meeting_date %} · Meeting {{ fdate(doc.meeting_date) }}{% endif %} · Prepared {{ fdate(doc.generated_on) }}</div>
+    </td>
+    <td style="text-align:right; vertical-align:top; width:150px">
+      {% if doc.status == "Approved" %}<span class="chip approved">&#10003; APPROVED</span><div class="sub" style="margin-top:3px">{{ doc.approved_by }}<br>{{ fdate(doc.approved_on) }}</div>
+      {% else %}<span class="chip draft">! DRAFT - NOT APPROVED</span>{% endif %}
+    </td>
+  </tr></table>
+  <table class="agenda" style="margin-top:10px"><tr>
+    <td><b>1</b> Portfolio at a glance</td><td><b>2</b> Fund scorecard</td><td><b>3</b> Capital deployment</td><td><b>4</b> Performance</td>
+  </tr><tr>
+    <td><b>5</b> Transactions</td><td><b>6</b> Watchlist &amp; risks</td><td><b>7</b> {% if s.pipeline %}Pipeline{% else %}Pipeline (none){% endif %}</td><td><b>8</b> Decisions &amp; discussion</td>
+  </tr></table>
+</div>
+
+{# ── 1. At a glance ── #}
+<h2><span class="num">1</span>Portfolio at a glance</h2>
+{% if inr %}
+<table class="kpi"><tr>
+  <td><div class="kpi-box"><div class="kpi-lbl">Commitment (Rs Cr)</div><div class="kpi-val">{{ inr_cr(inr.commitment) }}</div><div class="kpi-foot">{{ inr.fund_count }} funds</div></div></td>
+  <td><div class="kpi-box"><div class="kpi-lbl">Paid in</div><div class="kpi-val">{{ inr_cr(inr.drawn_down) }}</div><div class="kpi-foot">{{ num(inr.drawn_pct, "%", 1) }} of commitment</div></div></td>
+  <td><div class="kpi-box"><div class="kpi-lbl">Current NAV</div><div class="kpi-val">{{ inr_cr(inr.nav) }}</div><div class="kpi-foot">Distributions {{ inr_cr(inr.distributions) }}</div></div></td>
+  <td><div class="kpi-box"><div class="kpi-lbl">TVPI / DPI (calc.)</div><div class="kpi-val">{{ num(inr.tvpi, "x") }}</div><div class="kpi-foot">DPI {{ num(inr.dpi, "x") }} · Gain {{ inr_cr(inr.gain) }}</div></div></td>
+  <td><div class="kpi-box"><div class="kpi-lbl">Undrawn (future calls)</div><div class="kpi-val">{{ inr_cr(inr.undrawn_commitment) }}</div><div class="kpi-foot">Liquidity to keep ready</div></div></td>
+</tr></table>
+{% else %}
+<p class="muted">No investment figures in this period - no statements (CAS / SOA) with position data were found.</p>
+{% endif %}
+
+<div class="card summary" style="margin-top:10px">
+  <div class="chart-title">Executive summary</div>
+  <p class="note">{{ (n.get("executive_summary") or "-") | e }}</p>
+  <table class="pair"><tr>
+    <td class="half"><h3>Highlights</h3><ul>{% for h in n.get("key_highlights") or [] %}<li>{{ h | e }}</li>{% else %}<li class="muted">-</li>{% endfor %}</ul></td>
+    <td class="half"><h3>Concerns</h3><ul>{% for c in n.get("key_concerns") or [] %}<li>{{ c | e }}</li>{% else %}<li class="muted">-</li>{% endfor %}</ul></td>
+  </tr></table>
+</div>
+{%- set vc_box -%}{% if charts.value_created %}<div class="card chart"><div class="chart-title">Value created</div>
+  <div class="chart-sub">What we paid in vs what it is worth now (distributions received + current NAV)</div>{{ charts.value_created | safe }}</div>{% endif %}{%- endset -%}
+{%- set al_box -%}{% if charts.allocation %}<div class="card chart"><div class="chart-title">Allocation by asset head</div>
+  <div class="chart-sub">Share of current NAV (INR)</div>{{ charts.allocation | safe }}</div>{% endif %}{%- endset -%}
+{% if charts.value_created and charts.allocation %}
+<table class="pair"><tr><td class="half">{{ vc_box | safe }}</td><td class="half">{{ al_box | safe }}</td></tr></table>
+{% else %}{{ vc_box | safe }}{{ al_box | safe }}{% endif %}
+
+{# ── 2. Scorecard ── #}
+<h2><span class="num">2</span>Fund scorecard</h2>
+<p class="note">
+  <span class="chip good">&#10003; On track {{ sc.get("good", 0) }}</span>
+  <span class="chip warning">! Watch {{ sc.get("warning", 0) }}</span>
+  <span class="chip critical">&#10005; Action needed {{ sc.get("critical", 0) }}</span>
+  {% if sc.get("nodata") %}<span class="chip nodata">&#8211; No data {{ sc.get("nodata") }}</span>{% endif %}
+</p>
+<table class="data">
+  <tr><th>Fund</th><th>Status</th><th class="r">Drawn %</th><th class="r">NAV (Cr)</th><th class="r">TVPI</th><th class="r">IRR (rep.)</th><th>Why</th></tr>
+  {% for f in s.funds %}
+  <tr>
+    <td><b style="color:#0f1b2d">{{ f.fund_name }}</b><div class="muted">{{ f.asset_head }}</div></td>
+    <td><span class="chip {{ f.score.status }}">{{ icons[f.score.status] | safe }} {{ f.score.label }}</span></td>
+    <td class="r">{{ num(f.metrics.drawn_pct, "%", 0) }}</td>
+    <td class="r">{{ money(f.position.nav, f.currency) }}</td>
+    <td class="r">{{ num(f.metrics.tvpi, "x") }}</td>
+    <td class="r">{{ num(f.performance.irr_pct, "%", 1) }}</td>
+    <td>{{ f.score.reasons | join("; ") }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+{# ── 3. Deployment ── #}
+<h2><span class="num">3</span>Capital deployment</h2>
+<p class="note">{{ (n.get("portfolio_commentary") or "") | e }}</p>
+{% if charts.deployment %}<div class="card chart"><div class="chart-title">Share of commitment drawn, per fund</div>
+  <div class="chart-sub">The rest of each commitment can still be called - plan liquidity for it</div>{{ charts.deployment | safe }}</div>
+{% else %}<p class="muted">No commitment / drawdown figures in this period.</p>{% endif %}
+
+{# ── 4. Performance ── #}
+<h2><span class="num">4</span>Performance</h2>
+<p class="note">{{ (n.get("performance_commentary") or "") | e }}</p>
+{% if charts.tvpi %}<div class="card chart"><div class="chart-title">TVPI by fund (calculated)</div>
+  <div class="chart-sub">(NAV + distributions) / paid in. Left of the 1.0x line = currently worth less than we paid in</div>{{ charts.tvpi | safe }}</div>{% endif %}
+{% if charts.benchmark %}<div class="card chart"><div class="chart-title">Return vs benchmark (reported)</div>
+  <div class="chart-sub">Fund period return minus its benchmark, percentage points</div>{{ charts.benchmark | safe }}</div>
+{% elif charts.irr %}<div class="card chart"><div class="chart-title">Reported IRR by fund</div>
+  <div class="chart-sub">As stated in the fund managers' documents - no benchmark figures were available</div>{{ charts.irr | safe }}</div>{% endif %}
+{% if not charts.tvpi and not charts.benchmark and not charts.irr %}<p class="muted">No performance figures in this period.</p>{% endif %}
+
+{# ── 5. Transactions ── #}
+{%- set cft = (s.get("cashflow_totals") or {}).get("INR") -%}
+<h2><span class="num">5</span>Transactions &amp; capital activity</h2>
+<p class="note">{{ (n.get("transactions_commentary") or "") | e }}</p>
+{% if s.transactions %}
+{% if cft %}
+<table class="kpi"><tr>
+  <td><div class="kpi-box"><div class="kpi-lbl">Capital called (Rs Cr)</div><div class="kpi-val">{{ inr_cr(cft.calls) }}</div><div class="kpi-foot">Paid into funds</div></div></td>
+  <td><div class="kpi-box"><div class="kpi-lbl">Distributions</div><div class="kpi-val">{{ inr_cr(cft.distributions) }}</div><div class="kpi-foot">Income paid to us</div></div></td>
+  <td><div class="kpi-box"><div class="kpi-lbl">Redemptions</div><div class="kpi-val">{{ inr_cr(cft.redemptions) }}</div><div class="kpi-foot">Capital returned</div></div></td>
+  <td><div class="kpi-box"><div class="kpi-lbl">Fees &amp; taxes</div><div class="kpi-val">{{ inr_cr(cft.fees) }}</div><div class="kpi-foot">Charged by funds</div></div></td>
+  <td><div class="kpi-box"><div class="kpi-lbl">Net cash flow</div><div class="kpi-val">{{ inr_cr(cft.net) }}</div><div class="kpi-foot">{% if cft.net >= 0 %}Net cash back to us{% else %}Net cash paid out{% endif %} · {{ cft.count | int }} entries</div></div></td>
+</tr></table>
+{% endif %}
+{% if charts.activity %}<div class="card chart" style="margin-top:10px"><div class="chart-title">Capital calls vs distributions by month</div>
+  <div class="chart-sub">From the statements in the period, Rs crore</div>{{ charts.activity | safe }}</div>{% endif %}
+<h3>Cash flows by fund</h3>
+<table class="data"><tr><th>Fund</th><th class="r">Entries</th><th class="r">Called</th><th class="r">Distributions</th><th class="r">Redemptions</th><th class="r">Fees</th><th class="r">Other / non-cash</th><th class="r">Net cash flow</th></tr>
+  {% for c in s.fund_cashflows %}<tr><td>{{ c.fund_name }}{% if c.currency != "INR" %} <span class="muted">({{ c.currency }})</span>{% endif %}<div class="muted">{{ fdate(c.first_date) }} - {{ fdate(c.last_date) }}</div></td>
+    <td class="r">{{ c.count }}</td><td class="r">{{ money(c.calls, c.currency) }}</td><td class="r">{{ money(c.distributions, c.currency) }}</td>
+    <td class="r">{{ money(c.redemptions, c.currency) }}</td><td class="r">{{ money(c.fees, c.currency) }}</td><td class="r">{{ money(c.other, c.currency) }}</td>
+    <td class="r"><b style="color:{% if c.net < 0 %}#b42323{% else %}#006c10{% endif %}">{{ money(c.net, c.currency) }}</b></td></tr>{% endfor %}
+  {% if cft and s.fund_cashflows | length > 1 %}<tr class="total"><td>Total (INR)</td><td class="r">{{ cft.count | int }}</td><td class="r">{{ inr_cr(cft.calls) }}</td><td class="r">{{ inr_cr(cft.distributions) }}</td>
+    <td class="r">{{ inr_cr(cft.redemptions) }}</td><td class="r">{{ inr_cr(cft.fees) }}</td><td class="r">{{ inr_cr(cft.other) }}</td><td class="r">{{ inr_cr(cft.net) }}</td></tr>{% endif %}
+</table>
+{%- set ts = s.get("transaction_sources") or {} -%}
+<div class="sub">Sources: {{ ts.get("books", 0) }} entries from our books (Transaction), {{ ts.get("statements", s.transactions|length) }} from fund statements - books are used where they have entries for the fund, otherwise the statement. INR in Rs crore. Net cash flow = distributions + redemptions - calls - fees &amp; taxes (positive = cash back to us). Other / non-cash = valuation or notional entries on the statement (e.g. unrealised appreciation) - listed, not counted as cash.</div>
+{% if s.get("reconciliation") %}
+<div style="page-break-inside: avoid"><h3 style="margin-top:12px">Our books vs fund statements</h3>
+<table class="data"><tr><th>Fund</th><th>Status</th><th class="r">Books entries</th><th class="r">Books net</th><th class="r">Statement entries</th><th class="r">Statement net</th><th class="r">Difference</th></tr>
+  {% for r in s.reconciliation %}<tr><td>{{ r.fund_name }}</td><td><span class="chip {{ r.status }}">{{ icons[r.status] | safe }} {{ r.label }}</span></td>
+    <td class="r">{{ r.books_count }}</td><td class="r">{{ inr_cr(r.books_net) }}</td><td class="r">{{ r.statement_count }}</td><td class="r">{{ inr_cr(r.statement_net) }}</td>
+    <td class="r">{{ inr_cr(r.difference) }}</td></tr>{% endfor %}
+</table>
+<div class="sub">Net cash flow per fund in the Transaction register vs the fund manager statements, Rs crore.</div></div>
+{% endif %}
+<div style="page-break-inside: avoid"><h3 style="margin-top:12px">Largest cash transactions in the period</h3>
+<table class="data"><tr><th>Date</th><th>Fund</th><th>Type</th><th>Description</th><th>Source</th><th class="r">Amount</th></tr>
+  {% for t in largest_tx %}<tr><td>{{ fdate(t.date) }}</td><td>{{ t.fund_name }}</td><td>{{ t.type }}</td><td>{{ t.description }}</td><td>{{ t.source_kind or "Statement" }}</td><td class="r">{{ money(t.amount, t.currency) }}</td></tr>{% endfor %}
+</table>
+<div class="sub">Full transaction register by fund: Appendix C.</div></div>
+{% else %}<p class="muted">No transactions found in our books or the fund statements for this period.</p>{% endif %}
+
+{# ── 6. Watchlist ── #}
+<h2><span class="num">6</span>Watchlist &amp; risks</h2>
+{% set watch = s.funds | selectattr("score.status", "in", ["critical", "warning"]) | sort(attribute="score.status") | list %}
+{% if watch %}
+<table class="data"><tr><th>Fund</th><th>Status</th><th>Issue</th><th>Risks noted in documents</th></tr>
+  {% for f in watch %}<tr><td><b style="color:#0f1b2d">{{ f.fund_name }}</b></td>
+    <td><span class="chip {{ f.score.status }}">{{ icons[f.score.status] | safe }} {{ f.score.label }}</span></td>
+    <td>{{ f.score.reasons | join("; ") }}</td><td>{{ (f.risks or [])[:3] | join("; ") }}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="note">No fund is on the watchlist this period.</p>{% endif %}
+
+{# ── 7. Pipeline ── #}
+<h2><span class="num">7</span>Pipeline</h2>
+{% if s.pipeline %}
+<p class="note">{{ (n.get("pipeline_commentary") or "") | e }}</p>
+<table class="data"><tr><th>Fund</th><th>Strategy</th><th class="r">Target (Cr)</th><th class="r">Fee %</th><th class="r">Carry %</th><th class="r">Hurdle %</th><th>Key risks</th></tr>
+  {% for p in s.pipeline %}<tr><td><b style="color:#0f1b2d">{{ p.fund_name }}</b></td><td>{{ p.fund_terms.strategy or "-" }}</td>
+    <td class="r">{{ inr_cr(p.fund_terms.target_size) if p.fund_terms.target_size else "-" }}</td><td class="r">{{ num(p.fund_terms.management_fee_pct) }}</td>
+    <td class="r">{{ num(p.fund_terms.carry_pct, "", 1) }}</td><td class="r">{{ num(p.fund_terms.hurdle_pct, "", 1) }}</td>
+    <td>{{ (p.risks or [])[:3] | join("; ") }}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="muted">No funds under evaluation in this period.</p>{% endif %}
+
+{# ── 8. Decisions ── #}
+<h2><span class="num">8</span>Decisions &amp; discussion</h2>
+<div style="page-break-inside: avoid"><h3>Decisions required</h3>
+{% for d in n.get("decisions_required") or [] %}<div class="decision">{{ d | e }}</div>{% else %}<p class="muted">No decisions requested this period.</p>{% endfor %}</div>
+<div style="page-break-inside: avoid"><h3 style="margin-top:12px">Questions for discussion</h3>
+<ol>{% for d in n.get("discussion_points") or [] %}<li>{{ d | e }}</li>{% else %}<li class="muted">-</li>{% endfor %}</ol></div>
+
+{# ── Appendix ── #}
+<div class="appendix">
+<div class="appx-bar">APPENDIX · Supporting figures</div>
+<h2>Appendix A · Investment position by fund</h2>
+<table class="data">
+  <tr><th>Fund</th><th>As of</th><th class="r">Commitment</th><th class="r">Drawn</th><th class="r">Undrawn</th><th class="r">Distributions</th><th class="r">NAV</th><th class="r">TVPI</th><th class="r">DPI</th></tr>
+  {% for f in s.funds %}
+  <tr><td>{{ f.fund_name }}{% if f.currency and f.currency != "INR" %} <span class="muted">({{ f.currency }})</span>{% endif %}</td><td>{{ fdate(f.as_of_date) }}</td>
+    <td class="r">{{ money(f.position.commitment, f.currency) }}</td><td class="r">{{ money(f.position.drawn_down, f.currency) }}</td>
+    <td class="r">{{ money(f.position.undrawn_commitment, f.currency) }}</td><td class="r">{{ money(f.position.distributions, f.currency) }}</td>
+    <td class="r">{{ money(f.position.nav, f.currency) }}</td><td class="r">{{ num(f.metrics.tvpi, "x") }}</td><td class="r">{{ num(f.metrics.dpi, "x") }}</td></tr>
+  {% endfor %}
+  {% if inr %}<tr class="total"><td>Total (INR)</td><td></td><td class="r">{{ inr_cr(inr.commitment) }}</td><td class="r">{{ inr_cr(inr.drawn_down) }}</td>
+    <td class="r">{{ inr_cr(inr.undrawn_commitment) }}</td><td class="r">{{ inr_cr(inr.distributions) }}</td><td class="r">{{ inr_cr(inr.nav) }}</td>
+    <td class="r">{{ num(inr.tvpi, "x") }}</td><td class="r">{{ num(inr.dpi, "x") }}</td></tr>{% endif %}
+</table>
+<div class="sub">INR amounts in Rs crore. TVPI = (NAV + distributions) / paid in, from the latest statement per fund in the period.</div>
+
+<h2>Appendix B · Performance (reported by fund managers)</h2>
+<table class="data">
+  <tr><th>Fund</th><th class="r">IRR %</th><th class="r">TVPI</th><th class="r">DPI</th><th class="r">Period return %</th><th>Benchmark</th><th class="r">Benchmark %</th><th class="r">vs Benchmark</th></tr>
+  {% for f in s.funds %}<tr><td>{{ f.fund_name }}</td><td class="r">{{ num(f.performance.irr_pct, "", 1) }}</td><td class="r">{{ num(f.performance.tvpi, "x") }}</td>
+    <td class="r">{{ num(f.performance.dpi, "x") }}</td><td class="r">{{ num(f.performance.period_return_pct, "", 1) }}</td><td>{{ f.performance.benchmark_name or "-" }}</td>
+    <td class="r">{{ num(f.performance.benchmark_return_pct, "", 1) }}</td><td class="r">{{ num(f.metrics.excess_return, " pts", 1) }}</td></tr>{% endfor %}
+</table>
+
+{% if s.transactions %}
+<h2>Appendix C · Transaction register</h2>
+<table class="data"><tr><th>Date</th><th>Type</th><th>Description</th><th>Source</th><th class="r">Amount</th></tr>
+  {% for c in s.fund_cashflows %}
+  <tr><td colspan="5" style="background:#eef6f5;color:#0f1b2d;font-weight:bold">{{ c.fund_name }}{% if c.currency != "INR" %} ({{ c.currency }}){% endif %} <span class="muted" style="font-weight:normal">· {{ c.count }} entries</span></td></tr>
+  {% for t in s.transactions if t.fund_name == c.fund_name and (t.currency or "INR") == c.currency %}<tr><td>{{ fdate(t.date) }}</td><td>{{ t.type }}</td><td>{{ t.description }}</td><td>{{ t.source_kind or "Statement" }}</td><td class="r">{{ money(t.amount, t.currency) }}</td></tr>{% endfor %}
+  <tr class="total"><td colspan="4">Net cash flow · called {{ money(c.calls, c.currency) }} · received {{ money(c.distributions + c.redemptions, c.currency) }} · fees {{ money(c.fees, c.currency) }}</td><td class="r">{{ money(c.net, c.currency) }}</td></tr>
+  {% endfor %}
+</table>
+<div class="sub">INR in Rs crore. Duplicate entries repeated across statements are counted once.</div>
+{% endif %}
+
+<h2>Appendix D · Fund notes &amp; sources</h2>
+{% set notes = {} %}{% for fnote in n.get("fund_notes") or [] %}{% set _ = notes.update({fnote.fund_name: fnote.note}) %}{% endfor %}
+{% for f in s.funds %}
+<div class="fund"><b style="color:#0f1b2d">{{ f.fund_name }}</b> <span class="chip {{ f.score.status }}">{{ icons[f.score.status] | safe }} {{ f.score.label }}</span>
+  <div>{{ (notes.get(f.fund_name) or "") | e }}</div>
+  {% for x in f.portfolio.new_investments %}<div>New investment: {{ x }}</div>{% endfor %}
+  {% for x in f.portfolio.exits %}<div>Exit: {{ x }}</div>{% endfor %}
+  {% for x in f.portfolio.write_downs %}<div>Write-down: {{ x }}</div>{% endfor %}
+  {% for w in f.warnings %}<div class="warn">! {{ w }}</div>{% endfor %}
+  <div class="sub">Sources: {% for d in f.documents %}{{ d.category or "Uncategorised" }} {{ d.quarter or "" }}{% if d.verified %} (verified){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</div>
+</div>
+{% endfor %}
+
+<h2>Appendix E · Data sources &amp; quality</h2>
+<p class="note">{{ s.coverage.documents }} documents from the Document Management System across {{ s.coverage.funds }} funds; {{ s.coverage.verified }} verified by a person.
+Figures were read from the documents by AI and calculated by the system; commentary is AI-drafted and
+{% if doc.status == "Approved" %}approved by {{ doc.approved_by }}{% else %}has not yet been approved{% endif %}.</p>
+{% if s.warnings %}<ul class="warn">{% for w in s.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+</div>
+
+</body>
+</html>

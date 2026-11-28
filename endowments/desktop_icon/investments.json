@@ -1,0 +1,24 @@
+{
+ "app": "endowments",
+ "bg_color": "green",
+ "creation": "2026-11-26 13:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_type": "App",
+ "idx": 2,
+ "label": "Investments",
+ "link": "/desk/investment-analysis",
+ "link_type": "External",
+ "logo_url": "/assets/endowments/images/investments-logo.svg",
+ "modified": "2026-11-26 13:00:00.000000",
+ "modified_by": "Administrator",
+ "name": "Investments",
+ "owner": "Administrator",
+ "restrict_removal": 0,
+ "roles": [
+  {"doctype": "Has Role", "parentfield": "roles", "role": "Fund Document"},
+  {"doctype": "Has Role", "parentfield": "roles", "role": "System Manager"}
+ ],
+ "standard": 1
+}

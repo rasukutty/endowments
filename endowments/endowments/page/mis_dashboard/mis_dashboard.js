@@ -213,7 +213,7 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
             .layout-main-section:has(.mis-wrap) { padding: 0 !important; background: var(--bg-0); }
 
             /* Filter bar */
-            .page-head .page-form, .page-form {
+            [data-page-route="mis-dashboard"] .page-head .page-form, [data-page-route="mis-dashboard"] .page-form {
                 background: #ffffff !important;
                 border: none !important;
                 border-bottom: 1px solid #e5e7eb !important;
@@ -223,14 +223,14 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 gap: 12px !important;
                 align-items: flex-end !important;
             }
-            .page-form .frappe-control {
+            [data-page-route="mis-dashboard"] .page-form .frappe-control {
                 margin: 0 !important;
                 flex: 0 1 200px;
                 min-width: 160px;
                 display: flex !important;
                 flex-direction: column !important;
             }
-            .page-form .frappe-control label {
+            [data-page-route="mis-dashboard"] .page-form .frappe-control label {
                 display: block !important;
                 font-family: 'IBM Plex Mono', monospace !important;
                 font-size: 9.5px !important;
@@ -240,8 +240,8 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 color: #64748b !important;
                 margin: 0 0 5px 0 !important;
             }
-            .page-form .frappe-control input.input-with-feedback,
-            .page-form .frappe-control .form-control {
+            [data-page-route="mis-dashboard"] .page-form .frappe-control input.input-with-feedback, 
+            [data-page-route="mis-dashboard"] .page-form .frappe-control .form-control {
                 border: 1px solid #e5e7eb !important;
                 border-radius: 4px !important;
                 background: #ffffff !important;
@@ -252,12 +252,12 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 min-height: 34px !important;
                 box-shadow: 0 1px 2px rgba(15,23,42,0.04) !important;
             }
-            .page-form .frappe-control input:focus {
+            [data-page-route="mis-dashboard"] .page-form .frappe-control input:focus {
                 border-color: #2563eb !important;
                 box-shadow: 0 0 0 3px rgba(37,99,235,0.12) !important;
                 outline: none !important;
             }
-            .page-form .btn-mis-refresh {
+            [data-page-route="mis-dashboard"] .page-form .btn-mis-refresh {
                 background: #2563eb !important;
                 color: #fff !important;
                 border: 1px solid #2563eb !important;
@@ -268,7 +268,7 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 min-height: 34px !important;
                 cursor: pointer;
             }
-            .page-form .btn-mis-refresh:hover { background: #1d4ed8 !important; }
+            [data-page-route="mis-dashboard"] .page-form .btn-mis-refresh:hover { background: #1d4ed8 !important; }
 
             /* Top bar */
             .mis-wrap .topbar {

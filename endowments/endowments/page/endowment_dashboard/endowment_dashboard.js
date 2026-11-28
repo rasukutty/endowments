@@ -54,20 +54,20 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         }
 
         /* ================= PAGE FRAME ================= */
-        .layout-main-section {
+        [data-page-route="endowment-dashboard"] .layout-main-section {
             background: var(--bg-0);
             padding: 0 !important;
             color: var(--fg-0);
             font-family: var(--sans);
         }
 
-        .page-head {
+        [data-page-route="endowment-dashboard"] .page-head {
             background: var(--bg-1) !important;
             border-bottom: 1px solid var(--line) !important;
         }
 
-        .page-head .title-area,
-        .page-head .page-title {
+        [data-page-route="endowment-dashboard"] .page-head .title-area,
+        [data-page-route="endowment-dashboard"] .page-head .page-title {
             display: none !important;
         }
 
@@ -184,8 +184,8 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
            popups (which render below their inputs). On viewports too
            narrow to fit all filters, the row overflows; the page itself
            handles horizontal scroll if needed. */
-        .page-head .page-form,
-        .page-form {
+        [data-page-route="endowment-dashboard"] .page-head .page-form,
+        [data-page-route="endowment-dashboard"] .page-form {
             background: var(--bg-1) !important;
             border: none !important;
             border-bottom: 1px solid var(--line) !important;
@@ -200,7 +200,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             overflow: visible !important;
         }
 
-        .page-form .frappe-control {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control {
             margin: 0 !important;
             flex: 0 0 135px;          /* fixed compact width — no grow, no shrink */
             min-width: 135px;
@@ -211,7 +211,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         }
 
         /* Date fields can be a touch narrower since DD-MM-YYYY is short */
-        .page-form .frappe-control[data-fieldtype="Date"] {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control[data-fieldtype="Date"] {
             flex: 0 0 120px;
             min-width: 120px;
             max-width: 120px;
@@ -222,7 +222,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
            field's wrapper. With the compact field width, the dropdown
            inherits 135px which is too narrow to read. Force a wider
            popup that breaks out of the field's bounds. */
-        .page-form .frappe-control .awesomplete > ul {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .awesomplete > ul {
             min-width: 240px !important;
             max-width: 360px !important;
             z-index: 1000 !important;
@@ -235,20 +235,20 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             padding: 4px !important;
         }
 
-        .page-form .frappe-control .awesomplete > ul > li {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .awesomplete > ul > li {
             padding: 6px 10px !important;
             border-radius: 3px !important;
             color: var(--fg-0) !important;
             cursor: pointer;
         }
 
-        .page-form .frappe-control .awesomplete > ul > li:hover,
-        .page-form .frappe-control .awesomplete > ul > li[aria-selected="true"] {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .awesomplete > ul > li:hover,
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .awesomplete > ul > li[aria-selected="true"] {
             background: var(--brand-soft) !important;
             color: var(--brand-2) !important;
         }
 
-        .page-form .frappe-control .awesomplete mark {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .awesomplete mark {
             background: transparent !important;
             color: var(--brand) !important;
             font-weight: 700 !important;
@@ -284,9 +284,9 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             background-color: #1e40af !important;
         }
 
-        .page-form .frappe-control .control-label,
-        .page-form .frappe-control [data-fieldname] > label,
-        .page-form .frappe-control label {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .control-label,
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control [data-fieldname] > label,
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control label {
             display: block !important;
             visibility: visible !important;
             opacity: 1 !important;
@@ -301,14 +301,14 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             line-height: 1.2 !important;
         }
 
-        .page-form .frappe-control .control-input,
-        .page-form .frappe-control .control-input-wrapper {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .control-input,
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .control-input-wrapper {
             width: 100% !important;
         }
 
-        .page-form .frappe-control input.input-with-feedback,
-        .page-form .frappe-control .form-control,
-        .page-form .frappe-control .awesomplete > input {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control input.input-with-feedback,
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .form-control,
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .awesomplete > input {
             border: 1px solid var(--line) !important;
             border-radius: 4px !important;
             background: var(--bg-1) !important;
@@ -323,16 +323,16 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             transition: border-color .12s, box-shadow .12s;
         }
 
-        .page-form .frappe-control input.input-with-feedback:focus,
-        .page-form .frappe-control .form-control:focus,
-        .page-form .frappe-control .awesomplete > input:focus {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control input.input-with-feedback:focus,
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .form-control:focus,
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .awesomplete > input:focus {
             border-color: var(--brand) !important;
             background: var(--bg-1) !important;
             box-shadow: 0 0 0 3px rgba(37,99,235,0.12) !important;
             outline: none !important;
         }
 
-        .page-form .frappe-control .form-tagsinput {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .form-tagsinput {
             border: 1px solid var(--line) !important;
             background: var(--bg-1) !important;
             border-radius: 4px !important;
@@ -341,7 +341,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             box-shadow: var(--shadow-sm) !important;
         }
 
-        .page-form .frappe-control .form-tagsinput .tagsinput-tag {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control .form-tagsinput .tagsinput-tag {
             background: var(--brand-soft) !important;
             color: var(--brand-2) !important;
             border: 1px solid rgba(37,99,235,0.2) !important;
@@ -352,12 +352,12 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             padding: 2px 6px !important;
         }
 
-        .page-form .frappe-control[data-fieldtype="Button"] {
+        [data-page-route="endowment-dashboard"] .page-form .frappe-control[data-fieldtype="Button"] {
             flex: 0 0 auto;
             min-width: 0;
         }
 
-        .page-form .btn-refresh {
+        [data-page-route="endowment-dashboard"] .page-form .btn-refresh {
             background: var(--brand) !important;
             color: #fff !important;
             border: 1px solid var(--brand) !important;
@@ -375,12 +375,12 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             transition: background .12s, transform .1s;
         }
 
-        .page-form .btn-refresh:hover {
+        [data-page-route="endowment-dashboard"] .page-form .btn-refresh:hover {
             background: var(--brand-2) !important;
             border-color: var(--brand-2) !important;
         }
 
-        .page-form .btn-refresh:active { transform: translateY(1px); }
+        [data-page-route="endowment-dashboard"] .page-form .btn-refresh:active { transform: translateY(1px); }
 
         /* ================= MAIN GRID ================= */
         .endow-content {

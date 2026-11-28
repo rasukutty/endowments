@@ -124,7 +124,7 @@ def create_workspace():
 	shortcut("Cashflow Summary", "Page", "cashflow-summary", color="#0d9488", icon="dashboard")
 
 	shortcut("Cashflow", "DocType", "Cashflow", doc_view="List", color="#16a34a", icon="table")
-	shortcut("Transactions", "DocType", "Transaction", doc_view="List", color="#6b7280", icon="database")
+	shortcut("Transactions", "DocType", "Transactions", doc_view="List", color="#6b7280", icon="database")
 	shortcut("Cashflow Bank", "DocType", "Cashflow Bank", doc_view="List", color="#6b7280", icon="landmark")
 	shortcut("Classification Rules", "DocType", "Cashflow Classification Rule", doc_view="List", color="#6b7280", icon="filter")
 	shortcut("New MIS Map", "Page", "new-mis-map", color="#2563eb", icon="grid")

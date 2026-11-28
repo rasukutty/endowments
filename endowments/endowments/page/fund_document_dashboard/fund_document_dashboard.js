@@ -65,7 +65,7 @@ $('<style id="fdd-styles">').text(`
     --sh-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
     --sh:    0 4px 12px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.05);
     --sh-md: 0 8px 24px rgba(0,0,0,.09), 0 2px 6px rgba(0,0,0,.05);
-    --gap:   24px;
+    --gap:   14px;
   }
 
   /* ═══════════════════════════════════════════════════════
@@ -86,7 +86,7 @@ $('<style id="fdd-styles">').text(`
   .fdd-wrap {
     width: 100%;
     box-sizing: border-box;
-    padding: 24px 32px 64px;
+    padding: 14px 24px 32px;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color: var(--gray-900);
     background: var(--gray-50);
@@ -99,11 +99,11 @@ $('<style id="fdd-styles">').text(`
   ═══════════════════════════════════════════════════════ */
   .fdd-page-header {
     display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
-    padding-bottom: 20px; border-bottom: 1px solid var(--gray-200);
+    margin-bottom: 14px; flex-wrap: wrap; gap: 12px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--gray-200);
   }
   .fdd-page-title {
-    font-size: 24px; font-weight: 800; color: var(--gray-900);
+    font-size: 20px; font-weight: 800; color: var(--gray-900);
     letter-spacing: -.4px; margin: 0 0 3px; line-height: 1.2;
   }
   .fdd-page-sub { font-size: 13px; color: var(--gray-500); margin: 0; }
@@ -122,7 +122,7 @@ $('<style id="fdd-styles">').text(`
     background: #fff;
     border: 1px solid var(--gray-200);
     border-radius: var(--r-lg);
-    padding: 20px 22px 18px;
+    padding: 12px 14px 10px;
     box-shadow: var(--sh-sm);
     border-top: 3px solid transparent;
     transition: box-shadow .2s, transform .2s;
@@ -136,11 +136,11 @@ $('<style id="fdd-styles">').text(`
   .fdd-kpi-card.c-amber  { border-top-color: var(--amber); }
   .fdd-kpi-card.c-green  { border-top-color: var(--green); }
   .fdd-kpi-card-top {
-    display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px;
+    display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px;
   }
   .fdd-kpi-icon {
-    width: 40px; height: 40px; border-radius: 10px;
-    display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;
+    width: 30px; height: 30px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;
   }
   .c-blue   .fdd-kpi-icon { background: var(--blue-lt);   }
   .c-teal   .fdd-kpi-icon { background: var(--teal-lt);   }
@@ -151,11 +151,11 @@ $('<style id="fdd-styles">').text(`
     font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 20px;
   }
   .fdd-kpi-val {
-    font-size: 32px; font-weight: 800; line-height: 1;
-    color: var(--gray-900); margin-bottom: 5px; display: block;
+    font-size: 23px; font-weight: 800; line-height: 1;
+    color: var(--gray-900); margin-bottom: 3px; display: block;
     letter-spacing: -.5px;
   }
-  .fdd-kpi-val.sm { font-size: 20px; letter-spacing: 0; padding-top: 4px; }
+  .fdd-kpi-val.sm { font-size: 17px; letter-spacing: 0; padding-top: 2px; }
   .fdd-kpi-lbl {
     font-size: 12px; font-weight: 600; color: var(--gray-500);
     text-transform: uppercase; letter-spacing: .6px;
@@ -189,12 +189,12 @@ $('<style id="fdd-styles">').text(`
     border: 1.5px solid var(--gray-200);
     border-radius: var(--r-lg);
     padding: 4px;
-    margin-bottom: 24px;
+    margin-bottom: 14px;
     width: fit-content;
     box-shadow: var(--sh-xs);
   }
   .fdd-tab {
-    padding: 9px 18px;
+    padding: 6px 16px;
     font-size: 13px; font-weight: 600;
     cursor: pointer; color: var(--gray-500);
     border-radius: var(--r-sm);
@@ -232,7 +232,7 @@ $('<style id="fdd-styles">').text(`
   ═══════════════════════════════════════════════════════ */
   .fdd-filter-card {
     background: #fff; border: 1px solid var(--gray-200);
-    border-radius: var(--r-lg); padding: 16px 20px;
+    border-radius: var(--r-lg); padding: 10px 16px;
     margin-bottom: var(--gap); box-shadow: var(--sh-sm);
     width: 100%; box-sizing: border-box;
   }
@@ -244,7 +244,7 @@ $('<style id="fdd-styles">').text(`
   }
   .fdd-filter-btns-row {
     display: flex; gap: 8px; align-items: center;
-    margin-top: 12px; padding-top: 12px;
+    margin-top: 8px; padding-top: 8px;
     border-top: 1px solid var(--gray-100);
   }
   .fdd-filter-group {
@@ -331,12 +331,12 @@ $('<style id="fdd-styles">').text(`
   }
   .fdd-chart-card {
     background: #fff; border: 1px solid var(--gray-200);
-    border-radius: var(--r-lg); padding: 20px 22px;
-    box-shadow: var(--sh-sm); min-height: 200px;
+    border-radius: var(--r-lg); padding: 14px 16px;
+    box-shadow: var(--sh-sm); min-height: 140px;
   }
   .fdd-chart-head {
     display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
   }
   .fdd-chart-title {
     font-size: 13px; font-weight: 700; color: var(--gray-800);
@@ -346,7 +346,7 @@ $('<style id="fdd-styles">').text(`
     font-size: 11px; font-weight: 600; color: var(--gray-400);
     background: var(--gray-100); border-radius: 20px; padding: 2px 8px;
   }
-  .fdd-bar-group { display: flex; flex-direction: column; gap: 10px; }
+  .fdd-bar-group { display: flex; flex-direction: column; gap: 7px; }
   .fdd-bar-row { display: flex; align-items: center; gap: 10px; }
   .fdd-bar-label {
     font-size: 12px; color: var(--gray-600); font-weight: 500;
@@ -354,7 +354,7 @@ $('<style id="fdd-styles">').text(`
   }
   .fdd-bar-track {
     flex: 1; background: var(--gray-100); border-radius: 6px;
-    height: 12px; overflow: hidden; min-width: 0;
+    height: 9px; overflow: hidden; min-width: 0;
   }
   .fdd-bar-fill {
     height: 100%; border-radius: 6px;
@@ -380,7 +380,7 @@ $('<style id="fdd-styles">').text(`
   }
   .fdd-table-header {
     display: flex; justify-content: space-between; align-items: center;
-    padding: 16px 22px; border-bottom: 1.5px solid var(--gray-100);
+    padding: 10px 16px; border-bottom: 1.5px solid var(--gray-100);
     flex-wrap: wrap; gap: 12px;
   }
   .fdd-table-title {

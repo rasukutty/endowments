@@ -7,6 +7,7 @@ if (!document.getElementById('stt-poppins-font')) {
 }
 
 const ICONS = {
+	eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/>',
 	refresh: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
 	upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
 	check: '<path d="M20 6 9 17l-5-5"/>',
@@ -85,6 +86,7 @@ $('<style id="stt-styles">').text(`
   table.stt-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); color: var(--ink-700); vertical-align: top; }
   table.stt-tbl tbody tr:hover td { background: var(--canvas-alt) !important; }
   .stt-txn-cell { min-width: 260px; max-width: 380px; white-space: normal; word-break: break-word; }
+  .stt-missing { color: var(--amber, #b45309); font-weight: 600; }
 
   input[type="checkbox"].stt-row-check, #stt-check-all { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
 
@@ -126,7 +128,7 @@ const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Sync to Transact
 	];
 	const lists = [
 		['Cashflow', 'Cashflow'],
-		['Transactions', 'Transaction'],
+		['Transactions', 'Transactions'],
 		['Cashflow Bank', 'Cashflow Bank'],
 		['Classification Rules', 'Cashflow Classification Rule'],
 		['Fund Name', 'fund name'],
@@ -181,6 +183,7 @@ page.main.html(`
       <span class="stt-selected-count" id="stt-selected-count">0 selected</span>
       <button class="stt-btn stt-btn-primary" id="stt-push-selected" disabled>${icon('upload', 14)} Push Selected</button>
       <span style="flex:1"></span>
+      <button class="stt-btn" id="stt-preview" title="${__('See the Transactions the push will create')}">${icon('eye', 14)} ${__('Preview Transactions')}</button>
       <button class="stt-btn" id="stt-refresh">${icon('refresh', 14)} Refresh</button>
       <button class="stt-btn stt-btn-primary" id="stt-push-all">${icon('upload', 14)} Push All Pending</button>
     </div>
@@ -190,7 +193,7 @@ page.main.html(`
           <thead><tr>
             <th><input type="checkbox" id="stt-check-all"></th>
             <th>ID</th><th>Bank</th><th>Date</th><th>Particulars</th>
-            <th>Debit</th><th>Credit</th><th>ISIN</th><th>New MIS / Sub-Cat</th>
+            <th>Debit</th><th>Credit</th><th>ISIN</th><th>New MIS / Sub-Cat</th><th>Transaction Category</th>
           </tr></thead>
           <tbody id="stt-tbody"></tbody>
         </table>
@@ -300,6 +303,7 @@ async function renderRows(rows) {
 			<td>${fmt(row.credit_amt)}</td>
 			<td>${row.isin || '—'}</td>
 			<td>${row.new_mis || '—'}${row.sub_cat ? ` / ${frappe.utils.escape_html(row.sub_cat)}` : ''}</td>
+			<td>${row.transaction_category ? frappe.utils.escape_html(row.transaction_category) : '<span class="stt-missing">' + __('Missing') + '</span>'}</td>
 		</tr>
 	`).join(''));
 
@@ -338,6 +342,20 @@ function updateToolbar() {
 
 $(wrapper).find('#stt-refresh').on('click', () => { loadStats(); loadRows(); });
 
+// Preview the Transactions (2 per investment, 1 per expense) before pushing:
+// the selected rows, or every row currently listed when none are selected.
+$(wrapper).find('#stt-preview').on('click', () => {
+	const names = selected.size ? [...selected] : Object.keys(rowsByName);
+	if (!names.length) { frappe.msgprint(__('No pending rows to preview.')); return; }
+	const d = new frappe.ui.Dialog({
+		title: selected.size ? __('Transactions for {0} selected row(s)', [names.length]) : __('Transactions for the {0} listed row(s)', [names.length]),
+		size: 'extra-large',
+		fields: [{ fieldname: 'legs', fieldtype: 'HTML' }],
+	});
+	d.show();
+	cashflowLegs.load(d.fields_dict.legs.$wrapper, { names });
+});
+
 $(wrapper).find('#stt-push-selected').on('click', () => {
 	const names = Array.from(selected);
 	if (!names.length) return;
@@ -349,7 +367,10 @@ $(wrapper).find('#stt-push-selected').on('click', () => {
 			callback: (r) => {
 				frappe.dom.unfreeze();
 				const res = r.message || {};
-				frappe.show_alert({ message: __('{0} created, {1} failed', [res.created, res.failed]), indicator: res.failed ? 'orange' : 'green' });
+				const parts = [__('{0} row(s) pushed as {1} Transactions', [res.created || 0, res.transactions_created || 0])];
+				if (res.incomplete) parts.push(__('{0} need attention (not pushed)', [res.incomplete]));
+				if (res.failed) parts.push(__('{0} failed', [res.failed]));
+				frappe.show_alert({ message: parts.join(' · '), indicator: (res.failed || res.incomplete) ? 'orange' : 'green' }, 8);
 				loadStats();
 				loadRows();
 			},

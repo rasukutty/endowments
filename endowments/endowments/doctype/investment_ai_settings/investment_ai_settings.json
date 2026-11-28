@@ -1,0 +1,164 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 00:00:00.000000",
+ "modified": "2026-11-26 14:50:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "endowments",
+ "name": "Investment AI Settings",
+ "custom": 0,
+ "field_order": [
+  "sec_api",
+  "enabled",
+  "openrouter_api_key",
+  "col_api",
+  "extraction_model",
+  "narrative_model",
+  "sec_limits",
+  "max_pages",
+  "request_timeout",
+  "col_limits",
+  "deny_data_collection",
+  "sec_speed",
+  "parallel_reads",
+  "col_speed",
+  "extraction_reasoning",
+  "sec_usage",
+  "total_cost_usd",
+  "col_usage",
+  "total_calls"
+ ],
+ "fields": [
+  {
+   "fieldname": "sec_api",
+   "fieldtype": "Section Break",
+   "label": "OpenRouter"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1"
+  },
+  {
+   "fieldname": "openrouter_api_key",
+   "fieldtype": "Password",
+   "label": "OpenRouter API Key",
+   "length": 300,
+   "description": "Create a key at openrouter.ai/keys. Stored encrypted."
+  },
+  {
+   "fieldname": "col_api",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "extraction_model",
+   "fieldtype": "Data",
+   "label": "Extraction Model",
+   "default": "google/gemini-3.8-flash",
+   "description": "Reads each Fund Document PDF. Model IDs: openrouter.ai/models - if your OpenRouter account requires ZDR, pick a model listed at openrouter.ai/api/v1/endpoints/zdr"
+  },
+  {
+   "fieldname": "narrative_model",
+   "fieldtype": "Data",
+   "label": "Narrative Model",
+   "default": "google/gemini-3.1-pro-preview",
+   "description": "Writes the report commentary from the extracted figures."
+  },
+  {
+   "fieldname": "sec_limits",
+   "fieldtype": "Section Break",
+   "label": "Limits & Privacy"
+  },
+  {
+   "fieldname": "max_pages",
+   "fieldtype": "Int",
+   "label": "Max PDF Pages Sent",
+   "default": "40",
+   "description": "Longer PDFs are trimmed to the first N pages before sending."
+  },
+  {
+   "fieldname": "request_timeout",
+   "fieldtype": "Int",
+   "label": "Request Timeout (seconds)",
+   "default": "300"
+  },
+  {
+   "fieldname": "col_limits",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "deny_data_collection",
+   "fieldtype": "Check",
+   "label": "Only Use Providers That Do Not Store/Train On Data",
+   "default": "1",
+   "description": "Sends provider.data_collection = deny to OpenRouter."
+  },
+  {
+   "fieldname": "sec_speed",
+   "fieldtype": "Section Break",
+   "label": "Speed"
+  },
+  {
+   "fieldname": "parallel_reads",
+   "fieldtype": "Int",
+   "label": "Documents Read at the Same Time",
+   "default": "4",
+   "description": "How many PDFs are sent to the model in parallel (1-8). Higher = faster reports; lower if OpenRouter rate-limits you."
+  },
+  {
+   "fieldname": "col_speed",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "extraction_reasoning",
+   "fieldtype": "Select",
+   "label": "Reasoning Effort When Reading Documents",
+   "options": "low\nmedium\nhigh\ndefault",
+   "default": "low",
+   "description": "Copying figures from a statement needs little reasoning. 'low' is ~2-5x faster and cheaper than the model default."
+  },
+  {
+   "fieldname": "sec_usage",
+   "fieldtype": "Section Break",
+   "label": "Usage"
+  },
+  {
+   "fieldname": "total_cost_usd",
+   "fieldtype": "Float",
+   "label": "Total Cost So Far (USD)",
+   "read_only": 1,
+   "precision": "4"
+  },
+  {
+   "fieldname": "col_usage",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_calls",
+   "fieldtype": "Int",
+   "label": "Total AI Calls",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1
+}
