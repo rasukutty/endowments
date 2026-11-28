@@ -257,7 +257,7 @@
     --ink: #0f1b2d; --ink-700: #3c4a5d; --ink-500: #6b7a90; --accent-dk: #0b2e55;
     --line: #e4e8ee; --line-soft: #eef1f5;
     --surface: #ffffff; --canvas: #f4f6f9; --canvas-alt: #f8fafc;
-    --primary: #1d6fb8; --primary-dk: #155a96; --primary-tint: #e8f1fb; --primary-line: #b9d4f0;
+    --primary: #468ddc; --primary-dk: #2f74c0; --primary-tint: #ecf3fc; --primary-line: #bcd6f3;
     --amber: #b45309; --amber-tint: #fff7ea; --amber-line: #fbe3bd;
     --green: #15803d; --green-tint: #effaf3; --green-line: #cdebd8;
     --red: #b91c1c; --red-tint: #fdf0f0; --red-line: #f5d0d0;
@@ -270,7 +270,7 @@
     --bg-color: #f4f6f9; --fg-color: #ffffff; --card-bg: #ffffff; --navbar-bg: #ffffff;
     --surface-white: #ffffff; --surface-gray-1: #f8fafc; --control-bg: #ffffff;
     --border-color: #e4e8ee; --subtle-fg: #f8fafc; --subtle-accent: #eef1f5;
-    --text-color: #3c4a5d; --heading-color: #0f1b2d; --btn-primary: #1d6fb8;
+    --text-color: #3c4a5d; --heading-color: #0f1b2d; --btn-primary: #468ddc;
     background: #f4f6f9 !important;
   }
   body.cf-portal .main-section, body.cf-portal .page-container, body.cf-portal .page-body,
@@ -439,16 +439,16 @@
      the portal teal and the page background to the portal grey; their
      green / red / amber status colours are left alone. */
   body.cf-portal, body.cf-portal .aif-wrap, body.cf-portal .mf-wrap, body.cf-portal .mis-wrap {
-    --brand: #1d6fb8 !important; --brand-2: #155a96 !important; --brand-soft: #e8f1fb !important;
+    --brand: #468ddc !important; --brand-2: #2f74c0 !important; --brand-soft: #ecf3fc !important;
     --bg-0: #f4f6f9 !important;
-    --pl-bg: #f4f6f9 !important; --pl-blue: #0b2e55 !important; --pl-accent: #1d6fb8 !important;
-    --blue: #2a7fcf !important; --blue-md: #1d6fb8 !important; --blue-dk: #155a96 !important;
-    --blue-lt: #e8f1fb !important; --blue-bd: #b9d4f0 !important;
+    --pl-bg: #f4f6f9 !important; --pl-blue: #0b2e55 !important; --pl-accent: #468ddc !important;
+    --blue: #3a80cf !important; --blue-md: #468ddc !important; --blue-dk: #2f74c0 !important;
+    --blue-lt: #ecf3fc !important; --blue-bd: #bcd6f3 !important;
   }
 
-  body.cf-portal .fa { --brand: #1d6fb8 !important; --brand2: #155a96 !important; --brandSoft: #e8f1fb !important; --bg0: #f4f6f9 !important; }
-  body.cf-portal table.pl-table tbody tr.pl-data-row.row-selected { background: #e8f1fb !important; }
-  body.cf-portal .pl-group-action { background: #e8f1fb !important; border-color: #b9d4f0 !important; }
+  body.cf-portal .fa { --brand: #468ddc !important; --brand2: #2f74c0 !important; --brandSoft: #ecf3fc !important; --bg0: #f4f6f9 !important; }
+  body.cf-portal table.pl-table tbody tr.pl-data-row.row-selected { background: #ecf3fc !important; }
+  body.cf-portal .pl-group-action { background: #ecf3fc !important; border-color: #bcd6f3 !important; }
 
   /* Frappe list / form views of the Cashflow doctypes */
   body.cf-portal .frappe-list, body.cf-portal .layout-main-section.frappe-card, body.cf-portal .form-page .form-section {
@@ -468,14 +468,14 @@
 		}
 		$('<style id="cfp-styles">').text(`
   :root {
-    --cfp-bg: #0b2e55; --cfp-line: rgba(255, 255, 255, .10); --cfp-ink: #ffffff; --cfp-ink-2: rgba(255, 255, 255, .78);
-    --cfp-muted: rgba(255, 255, 255, .48); --cfp-hover: rgba(255, 255, 255, .07); --cfp-active-bg: rgba(255, 255, 255, .13);
-    --cfp-accent: #4a90d9; --cfp-accent-ink: #ffffff; --cfp-menu-bg: #164274; --cfp-width: 248px;
+    --cfp-bg: #468ddc; --cfp-line: rgba(255, 255, 255, .18); --cfp-ink: #ffffff; --cfp-ink-2: rgba(255, 255, 255, .95);
+    --cfp-muted: rgba(255, 255, 255, .82); --cfp-hover: rgba(255, 255, 255, .12); --cfp-active-bg: rgba(255, 255, 255, .22);
+    --cfp-accent: #ffffff; --cfp-accent-ink: #468ddc; --cfp-menu-bg: #3a7fcc; --cfp-width: 248px;
   }
   [data-theme="dark"] {
-    --cfp-bg: #08223f; --cfp-line: rgba(255, 255, 255, .10); --cfp-ink: #ffffff; --cfp-ink-2: rgba(255, 255, 255, .78);
-    --cfp-muted: rgba(255, 255, 255, .48); --cfp-hover: rgba(255, 255, 255, .07); --cfp-active-bg: rgba(255, 255, 255, .13);
-    --cfp-accent: #4a90d9; --cfp-accent-ink: #ffffff; --cfp-menu-bg: #12385f;
+    --cfp-bg: #2f6fb5; --cfp-line: rgba(255, 255, 255, .16); --cfp-ink: #ffffff; --cfp-ink-2: rgba(255, 255, 255, .92);
+    --cfp-muted: rgba(255, 255, 255, .75); --cfp-hover: rgba(255, 255, 255, .10); --cfp-active-bg: rgba(255, 255, 255, .18);
+    --cfp-accent: #ffffff; --cfp-accent-ink: #2f6fb5; --cfp-menu-bg: #2a64a5;
   }
 
   body.cf-portal .body-sidebar-container { display: none !important; }
@@ -564,7 +564,7 @@ ${design_css()}
     background: #fff !important; border: 1px solid #e4e8ee; border-radius: 99px; box-shadow: 0 8px 24px rgba(15, 27, 45, .12);
   }
   body.cf-portal #freeze .freeze-message::before {
-    content: ''; width: 15px; height: 15px; border-radius: 50%; border: 2px solid #cdeee9; border-top-color: #1d6fb8;
+    content: ''; width: 15px; height: 15px; border-radius: 50%; border: 2px solid #cdeee9; border-top-color: #468ddc;
     animation: cfp-spin .7s linear infinite; flex-shrink: 0;
   }
   @keyframes cfp-spin { to { transform: rotate(360deg); } }

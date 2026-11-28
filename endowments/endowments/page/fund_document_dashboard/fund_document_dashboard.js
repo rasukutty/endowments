@@ -33,7 +33,7 @@ $('<style id="fdd-styles">').text(`
     --blue-dk:   #1d4ed8;
     --blue-lt:   #eff6ff;
     --blue-bd:   #bfdbfe;
-    --teal:      #2a7fcf;
+    --teal:      #3a80cf;
     --teal-lt:   #f0fdfa;
     --teal-bd:   #99f6e4;
     --violet:    #7c3aed;
@@ -361,7 +361,7 @@ $('<style id="fdd-styles">').text(`
     transition: width .6s cubic-bezier(.4,0,.2,1);
   }
   .fdd-bar-fill.blue   { background: linear-gradient(90deg,#2563eb,#60a5fa); }
-  .fdd-bar-fill.teal   { background: linear-gradient(90deg,#2a7fcf,#f39200); }
+  .fdd-bar-fill.teal   { background: linear-gradient(90deg,#3a80cf,#f39200); }
   .fdd-bar-fill.violet { background: linear-gradient(90deg,#7c3aed,#a78bfa); }
   .fdd-bar-count {
     font-size: 12px; font-weight: 700; color: var(--gray-700); min-width: 28px; text-align: right;
@@ -859,7 +859,7 @@ $('<style id="fdd-styles">').text(`
     cursor: pointer; border: none; background: var(--teal); color: #fff;
     white-space: nowrap; transition: all .12s; margin-right: 3px;
   }
-  .fdd-main-row-save:hover   { background: var(--teal-md, #1d6fb8); }
+  .fdd-main-row-save:hover   { background: var(--teal-md, #468ddc); }
   .fdd-main-row-cancel {
     padding: 3px 7px; border-radius: 4px; font-size: 11px; font-weight: 700;
     cursor: pointer; border: 1.5px solid var(--gray-300);
