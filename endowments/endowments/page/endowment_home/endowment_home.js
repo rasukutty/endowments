@@ -190,16 +190,16 @@ class EndowmentHome {
   .eh-wrap button { font: inherit; }
   .eh-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
     padding: 26px 30px; border-radius: 16px; margin-bottom: 22px; color: #fff;
-    background: radial-gradient(120% 140% at 100% 0%, rgba(45, 212, 191, .28) 0%, rgba(45, 212, 191, 0) 55%),
-      linear-gradient(135deg, #0a2540 0%, #12345a 100%); box-shadow: 0 10px 30px rgba(10, 37, 64, .18); }
-  .eh-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #7dd3c8; margin-bottom: 8px; }
+    background: radial-gradient(120% 140% at 100% 0%, rgba(74, 144, 217, .28) 0%, rgba(74, 144, 217, 0) 55%),
+      linear-gradient(135deg, #0b2e55 0%, #164274 100%); box-shadow: inset 0 -4px 0 #2b8a7e, 0 10px 30px rgba(11, 46, 85, .18); }
+  .eh-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #ffb547; margin-bottom: 8px; }
   .eh-hello { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin: 0 0 6px; color: #fff; }
   .eh-lede { margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; }
   .eh-hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
   .eh-btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px; cursor: pointer;
     font-size: 13.5px; font-weight: 600; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); color: #fff; }
   .eh-btn:hover { background: rgba(255, 255, 255, .18); }
-  .eh-btn-primary { background: #2dd4bf; border-color: #2dd4bf; color: #04223a; } .eh-btn-primary:hover { background: #5eead4; }
+  .eh-btn-primary { background: #f39200; border-color: #f39200; color: #062342; } .eh-btn-primary:hover { background: #ffa826; }
   .eh-section-head { display: flex; align-items: baseline; gap: 12px; margin: 6px 0 12px; flex-wrap: wrap; }
   .eh-section-head h2 { font-size: 16px; font-weight: 650; color: var(--ink, #0f1b2d); margin: 0; }
   .eh-section-head span { font-size: 13px; color: var(--ink-500, #6b7a90); }
@@ -208,7 +208,7 @@ class EndowmentHome {
   .eh-kpi { background: #fff; border: 1px solid var(--line, #e4e8ee); border-radius: 14px; padding: 18px 20px; min-height: 130px;
     box-shadow: 0 1px 2px rgba(15, 27, 45, .04); }
   .eh-kpi-top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .eh-kpi-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #e6f6f4; color: #0f766e; }
+  .eh-kpi-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #e8f1fb; color: #1d6fb8; }
   .eh-kpi-lbl { font-size: 13px; font-weight: 500; color: var(--ink-500, #6b7a90); }
   .eh-kpi-val { font-size: 28px; font-weight: 700; letter-spacing: -.6px; color: var(--ink, #0f1b2d); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .eh-kpi-val small { font-size: 14px; font-weight: 600; color: var(--ink-500, #6b7a90); margin-left: 2px; }
@@ -217,22 +217,22 @@ class EndowmentHome {
   .eh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-bottom: 26px; }
   .eh-card { display: flex; align-items: flex-start; gap: 14px; text-align: left; padding: 16px; border-radius: 12px; cursor: pointer;
     border: 1px solid var(--line, #e4e8ee); background: #fff; transition: border-color .15s, box-shadow .15s, background .15s; }
-  .eh-card:hover { border-color: #0f766e; background: #f6fbfa; box-shadow: 0 4px 14px rgba(15, 27, 45, .06); }
-  .eh-card-ico { width: 40px; height: 40px; border-radius: 11px; background: #e6f6f4; color: #0f766e; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .eh-card:hover { border-color: #1d6fb8; background: #f5f9fd; box-shadow: 0 4px 14px rgba(15, 27, 45, .06); }
+  .eh-card-ico { width: 40px; height: 40px; border-radius: 11px; background: #e8f1fb; color: #1d6fb8; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .eh-card-text { display: flex; flex-direction: column; min-width: 0; }
   .eh-card-label { font-size: 14px; font-weight: 600; color: var(--ink, #0f1b2d); }
   .eh-card-desc { font-size: 12.5px; color: var(--ink-500, #6b7a90); margin-top: 3px; line-height: 1.45; }
   .eh-kpi[data-go] { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-  .eh-kpi[data-go]:hover { border-color: #0f766e; box-shadow: 0 4px 14px rgba(15, 27, 45, .06); }
+  .eh-kpi[data-go]:hover { border-color: #1d6fb8; box-shadow: 0 4px 14px rgba(15, 27, 45, .06); }
   .eh-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin-bottom: 26px; }
   .eh-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 10px; cursor: pointer; text-align: left;
     border: 1px solid var(--line, #e4e8ee); background: #fff; transition: border-color .15s, background .15s; }
-  .eh-row:hover { border-color: #0f766e; background: #f6fbfa; }
+  .eh-row:hover { border-color: #1d6fb8; background: #f5f9fd; }
   .eh-row-ico { width: 28px; height: 28px; border-radius: 8px; background: #eef1f5; color: #334155; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .eh-row-label { flex: 1; font-size: 13.5px; font-weight: 600; color: var(--ink, #0f1b2d); }
   .eh-row-go { color: var(--ink-500, #6b7a90); font-size: 18px; line-height: 1; }
   .eh-empty { grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--ink-500, #6b7a90); background: #fff; border: 1px solid var(--line, #e4e8ee); border-radius: 14px; }
-  .eh-empty a { color: #0f766e; font-weight: 600; cursor: pointer; }
+  .eh-empty a { color: #1d6fb8; font-weight: 600; cursor: pointer; }
   .eh-skel { background: linear-gradient(90deg, #eef1f5 0%, #f6f8fa 50%, #eef1f5 100%); background-size: 200% 100%;
     animation: eh-shimmer 1.2s infinite linear; border: 0 !important; }
   @keyframes eh-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }

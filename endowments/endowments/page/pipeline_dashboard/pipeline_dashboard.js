@@ -8,7 +8,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         --pl-bg:        #f0f4f8;
         --pl-card:      #ffffff;
         --pl-border:    #dce3eb;
-        --pl-blue:      #1a3a5c;
+        --pl-blue:      #164274;
         --pl-accent:    #2563eb;
         --pl-green:     #15803d;
         --pl-green-bg:  #dcfce7;
@@ -321,7 +321,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-wrap { padding: 20px 24px 48px; background: var(--pl-bg); }
     .pl-topbar { background: #fff; border: 1px solid var(--pl-border); border-radius: 12px; padding: 14px 18px; margin-bottom: 14px; }
     .pl-head { display: flex; align-items: center; gap: 12px; }
-    .pl-head-ico { width: 38px; height: 38px; border-radius: 10px; background: #e6f6f4; color: #0f766e; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .pl-head-ico { width: 38px; height: 38px; border-radius: 10px; background: #e8f1fb; color: #1d6fb8; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .pl-head-ico svg { width: 18px; height: 18px; }
     .pl-head-title { font-size: 18px; font-weight: 700; color: var(--pl-text); letter-spacing: -.2px; }
     .pl-head-sub { font-size: 12.5px; color: var(--pl-muted); margin-top: 1px; }
@@ -330,7 +330,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-btn-ghost { border: 1px solid var(--pl-border); color: #334155; }
     .pl-btn-ghost:hover { border-color: #cbd5e1; color: var(--pl-text); background: #f8fafc; }
     .pl-btn-outline { border: 1px solid var(--pl-accent); }
-    .pl-btn-primary:hover { background: #115e59; }
+    .pl-btn-primary:hover { background: #155a96; }
 
     .pl-filters { border-radius: 12px; padding: 14px 18px; gap: 10px 12px; }
     .pl-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
@@ -350,7 +350,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-kpi-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
     .pl-kpi-ico { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #eef1f5; color: #475569; }
     .pl-kpi-ico svg { width: 15px; height: 15px; }
-    .pl-kpi.kpi-blue .pl-kpi-ico   { background: #e6f6f4; color: #0f766e; }
+    .pl-kpi.kpi-blue .pl-kpi-ico   { background: #e8f1fb; color: #1d6fb8; }
     .pl-kpi.kpi-green .pl-kpi-ico  { background: var(--pl-green-bg); color: var(--pl-green); }
     .pl-kpi.kpi-teal .pl-kpi-ico   { background: var(--pl-teal-bg); color: var(--pl-teal); }
     .pl-kpi.kpi-amber .pl-kpi-ico  { background: var(--pl-amber-bg); color: var(--pl-amber); }
@@ -1619,10 +1619,10 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font: 12px/1.5 Arial, sans-serif; color: #111; padding: 20px; }
-        h2 { font-size: 18px; margin-bottom: 4px; color: #1a3a5c; }
+        h2 { font-size: 18px; margin-bottom: 4px; color: #164274; }
         .sub { font-size: 12px; color: #666; margin-bottom: 16px; }
         table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        th { background: #1a3a5c; color: #fff; padding: 7px 9px; text-align: left; white-space: nowrap; }
+        th { background: #164274; color: #fff; padding: 7px 9px; text-align: left; white-space: nowrap; }
         td { padding: 6px 9px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
         tr:nth-child(even) td { background: #f8fafc; }
         td:nth-child(5) { font-size: 11px; color: #444; word-break: break-word; }
