@@ -72,29 +72,9 @@ class CashflowHome {
 	}
 	num(v) { return (Number(v) || 0).toLocaleString('en-IN'); }
 
-	greeting() {
-		const h = new Date().getHours();
-		const part = h < 12 ? __('Good morning') : h < 17 ? __('Good afternoon') : __('Good evening');
-		const name = (frappe.session.user_fullname || '').split(' ')[0] || __('there');
-		return `${part}, ${this.esc(name)}`;
-	}
-
 	// ── layout ──────────────────────────────────────────────────────────────
 	render_skeleton() {
-		const today = frappe.datetime.str_to_user(frappe.datetime.get_today());
 		this.$root.html(`
-			<section class="cfh-hero">
-				<div>
-					<div class="cfh-eyebrow">${__('Cashflow')} · ${this.esc(today)}</div>
-					<h1 class="cfh-hello">${this.greeting()}</h1>
-					<p class="cfh-lede">${__("Here's where your cashflow pipeline stands today.")}</p>
-				</div>
-				<div class="cfh-hero-actions">
-					<button class="cfh-btn" data-route="cashflow-summary">${this.icon('chart', 16)}${__('View summary')}</button>
-					<button class="cfh-btn cfh-btn-primary" data-route="bank-statement-upload">${this.icon('upload', 16)}${__('Upload statement')}</button>
-				</div>
-			</section>
-
 			<section class="cfh-kpis" id="cfh-kpis">${[1, 2, 3, 4].map(() => '<div class="cfh-kpi cfh-skel"></div>').join('')}</section>
 
 			<section class="cfh-card">
@@ -374,18 +354,6 @@ class CashflowHome {
     --cfh-in: #3a80cf; --cfh-out: #eb6834; }
   .cfh-wrap button { font: inherit; }
 
-  .cfh-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
-    padding: 28px 32px; border-radius: 16px; margin-bottom: 20px; color: #fff;
-    background: radial-gradient(120% 140% at 100% 0%, rgba(74, 144, 217, .28) 0%, rgba(74, 144, 217, 0) 55%),
-      linear-gradient(135deg, #468ddc 0%, #2f74c0 100%); box-shadow: 0 10px 30px rgba(70, 141, 220, .25); }
-  .cfh-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #ffb547; margin-bottom: 8px; }
-  .cfh-hello { font-size: 28px; font-weight: 700; letter-spacing: -.5px; margin: 0 0 6px; color: #fff; }
-  .cfh-lede { margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; }
-  .cfh-hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-  .cfh-hero .cfh-btn { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .22); color: #fff; }
-  .cfh-hero .cfh-btn:hover { background: rgba(255, 255, 255, .18); }
-  .cfh-hero .cfh-btn-primary { background: #f39200; border-color: #f39200; color: #062342; }
-  .cfh-hero .cfh-btn-primary:hover { background: #ffa826; border-color: #ffa826; }
   .cfh-btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px;
     border: 1px solid var(--line, #e4e8ee); background: #fff; color: var(--ink, #0f1b2d); font-size: 13.5px; font-weight: 600; cursor: pointer;
     transition: background .15s, border-color .15s; }
@@ -509,7 +477,7 @@ class CashflowHome {
   @media (max-width: 1200px) { .cfh-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cfh-step::after { display: none; } }
   @media (max-width: 1100px) { .cfh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cfh-split { grid-template-columns: 1fr; } }
   @media (max-width: 640px) {
-    .cfh-wrap { padding: 16px 16px 48px; } .cfh-hero { padding: 22px; } .cfh-hello { font-size: 22px; }
+    .cfh-wrap { padding: 16px 16px 48px; }
     .cfh-kpis, .cfh-flow { grid-template-columns: 1fr; } .cfh-actions { grid-template-columns: 1fr; }
   }
 `).appendTo('head');

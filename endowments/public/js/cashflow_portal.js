@@ -497,7 +497,7 @@ ${design_css()}
   .cfp-back svg { transform: rotate(-90deg); }
   .cfp-back + .cfp-brand { padding-top: 10px; }
   .cfp-brand { display: flex; align-items: center; gap: 12px; padding: 22px 20px 18px; text-decoration: none !important; }
-  .cfp-logo { width: 34px; height: 34px; border-radius: 8px; background: var(--cfp-accent); color: var(--cfp-accent-ink);
+  .cfp-logo { width: 34px; height: 34px; border-radius: 8px; background: #f39200; color: #ffffff;  /* logo orange */
     display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .cfp-brand-name { font-size: 17px; font-weight: 700; letter-spacing: -.2px; color: var(--cfp-ink); }
 
@@ -695,7 +695,7 @@ ${design_css()}
 			const action = $(this).data('action');
 			$menu.removeClass('open');
 			if (action === 'settings') frappe.set_route('Form', 'User', frappe.session.user);
-			else if (action === 'desk') frappe.set_route('Workspaces');
+			else if (action === 'desk') frappe.set_route('/desk'); // v16 Desk home (desktop icons); bare 'Workspaces' renders an empty page
 			else if (action === 'logout') frappe.app.logout();
 		});
 

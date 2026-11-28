@@ -247,6 +247,7 @@ $('<style id="bsu-styles">').text(`
   .bsu-progress-count { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--ink-700); white-space: nowrap; }
   .bsu-progress-bar-track { margin-top: 14px; height: 6px; border-radius: 3px; background: var(--canvas-alt); overflow: hidden; }
   .bsu-progress-bar-fill { height: 100%; background: var(--primary); border-radius: 3px; transition: width .3s ease; width: 0%; }
+  .bsu-progress-inline { margin: 14px 0 0; box-shadow: none; padding: 14px 16px; }
   @keyframes bsu-spin { to { transform: rotate(360deg); } }
 
   .bsu-panel-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.35); z-index: 1060; opacity: 0; transition: opacity .18s ease; display: flex; justify-content: flex-end; }
@@ -480,14 +481,6 @@ page.main.html(`
   <!-- Tab 5: Push to Transactions -->
   <div class="bsu-panel" id="bsu-panel-5">
     <div class="bsu-stat-row" id="bsu-push-stat-row"></div>
-    <div class="bsu-progress" id="bsu-push-progress" style="display:none">
-      <div class="bsu-progress-top">
-        <div class="bsu-progress-spin"></div>
-        <div id="bsu-push-progress-label">Pushing to Transaction...</div>
-        <div class="bsu-progress-count" id="bsu-push-progress-count"></div>
-      </div>
-      <div class="bsu-progress-bar-track"><div class="bsu-progress-bar-fill" id="bsu-push-progress-bar"></div></div>
-    </div>
     <div class="bsu-card" id="bsu-legs-card">
       <div class="bsu-card-header collapsible" id="bsu-legs-toggle" role="button" tabindex="0" aria-expanded="true" title="${__('Show / hide')}">
         <div class="bsu-card-header-left">
@@ -505,6 +498,14 @@ page.main.html(`
       </div>
       <div class="bsu-card-body">
         <button class="bsu-btn bsu-btn-primary" id="bsu-push-batch">${icon('upload', 14)} Push This Batch to Transactions</button>
+        <div class="bsu-progress bsu-progress-inline" id="bsu-push-progress" style="display:none">
+          <div class="bsu-progress-top">
+            <div class="bsu-progress-spin"></div>
+            <div id="bsu-push-progress-label">Pushing to Transaction...</div>
+            <div class="bsu-progress-count" id="bsu-push-progress-count"></div>
+          </div>
+          <div class="bsu-progress-bar-track"><div class="bsu-progress-bar-fill" id="bsu-push-progress-bar"></div></div>
+        </div>
       </div>
     </div>
     <div class="bsu-card" id="bsu-push-dup-card" style="display:none">
@@ -1839,7 +1840,8 @@ function showPushResult() {
 }
 
 function runBatchPush(mappedOnly, excludeDuplicates) {
-	$(wrapper).find('#bsu-push-progress').show();
+	const $prog = $(wrapper).find('#bsu-push-progress').show();
+	$prog.get(0).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 	$(wrapper).find('#bsu-push-batch').prop('disabled', true);
 	pushInProgress = true;
 	frappe.call({

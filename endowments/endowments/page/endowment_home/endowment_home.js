@@ -120,9 +120,6 @@ class EndowmentHome {
 	}
 
 	render() {
-		const name = (frappe.session.user_fullname || '').split(' ')[0] || __('there');
-		const h = new Date().getHours();
-		const hello = h < 12 ? __('Good morning') : h < 17 ? __('Good afternoon') : __('Good evening');
 		const tile = (i) => `
 			<button class="eh-card" data-go="${this.esc(i.go)}" type="button">
 				<span class="eh-card-ico">${this.icon(i.icon)}</span>
@@ -137,18 +134,6 @@ class EndowmentHome {
 			<div class="eh-section-head"><h2>${this.esc(sec.title)}</h2><span>${this.esc(sec.hint)}</span></div>
 			<section class="${sec.style === 'list' ? 'eh-list' : 'eh-grid'}">${sec.items.map(sec.style === 'list' ? row : tile).join('')}</section>`).join('');
 		this.$root.html(`
-			<section class="eh-hero">
-				<div>
-					<div class="eh-eyebrow">${__('Endowment')} · ${this.esc(frappe.datetime.str_to_user(frappe.datetime.get_today()))}</div>
-					<h1 class="eh-hello">${this.esc(hello)}, ${this.esc(name)}</h1>
-					<p class="eh-lede">${__('Portfolio overview, dashboards and data input in one place.')}</p>
-				</div>
-				<div class="eh-hero-actions">
-					<button class="eh-btn" data-go="pg:fund-document-upload">${this.icon('upload', 16)}${__('Upload document')}</button>
-					<button class="eh-btn eh-btn-primary" data-go="pg:endowment-dashboard">${this.icon('chart', 16)}${__('Open dashboard')}</button>
-				</div>
-			</section>
-
 			<div class="eh-section-head"><h2>${__('Portfolio overview')}</h2><span class="eh-period" id="eh-period"></span></div>
 			<section class="eh-kpis" id="eh-kpis">${[1, 2, 3].map(() => '<div class="eh-kpi eh-skel"></div>').join('')}</section>
 			${sections}
@@ -188,18 +173,6 @@ class EndowmentHome {
   .eh-host { background: transparent !important; box-shadow: none !important; border: 0 !important; }
   .eh-wrap { padding: 24px 28px 64px; max-width: 1440px; margin: 0 auto; color: var(--ink-700, #3c4a5d); }
   .eh-wrap button { font: inherit; }
-  .eh-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
-    padding: 26px 30px; border-radius: 16px; margin-bottom: 22px; color: #fff;
-    background: radial-gradient(120% 140% at 100% 0%, rgba(74, 144, 217, .28) 0%, rgba(74, 144, 217, 0) 55%),
-      linear-gradient(135deg, #468ddc 0%, #2f74c0 100%); box-shadow: 0 10px 30px rgba(70, 141, 220, .25); }
-  .eh-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #ffb547; margin-bottom: 8px; }
-  .eh-hello { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin: 0 0 6px; color: #fff; }
-  .eh-lede { margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; }
-  .eh-hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-  .eh-btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px; cursor: pointer;
-    font-size: 13.5px; font-weight: 600; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); color: #fff; }
-  .eh-btn:hover { background: rgba(255, 255, 255, .18); }
-  .eh-btn-primary { background: #f39200; border-color: #f39200; color: #062342; } .eh-btn-primary:hover { background: #ffa826; }
   .eh-section-head { display: flex; align-items: baseline; gap: 12px; margin: 6px 0 12px; flex-wrap: wrap; }
   .eh-section-head h2 { font-size: 16px; font-weight: 650; color: var(--ink, #0f1b2d); margin: 0; }
   .eh-section-head span { font-size: 13px; color: var(--ink-500, #6b7a90); }
