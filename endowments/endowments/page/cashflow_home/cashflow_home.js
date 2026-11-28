@@ -371,13 +371,13 @@ class CashflowHome {
 		$('<style id="cfh-styles">').text(`
   .cfh-host { background: transparent !important; box-shadow: none !important; border: 0 !important; }
   .cfh-wrap { padding: 28px 32px 64px; max-width: 1440px; margin: 0 auto; color: var(--ink-700, #3c4a5d);
-    --cfh-in: #2a7fcf; --cfh-out: #eb6834; }
+    --cfh-in: #3a80cf; --cfh-out: #eb6834; }
   .cfh-wrap button { font: inherit; }
 
   .cfh-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
     padding: 28px 32px; border-radius: 16px; margin-bottom: 20px; color: #fff;
     background: radial-gradient(120% 140% at 100% 0%, rgba(74, 144, 217, .28) 0%, rgba(74, 144, 217, 0) 55%),
-      linear-gradient(135deg, #0b2e55 0%, #164274 100%); box-shadow: inset 0 -4px 0 #2b8a7e, 0 10px 30px rgba(11, 46, 85, .18); }
+      linear-gradient(135deg, #468ddc 0%, #2f74c0 100%); box-shadow: 0 10px 30px rgba(70, 141, 220, .25); }
   .cfh-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #ffb547; margin-bottom: 8px; }
   .cfh-hello { font-size: 28px; font-weight: 700; letter-spacing: -.5px; margin: 0 0 6px; color: #fff; }
   .cfh-lede { margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; }
@@ -395,8 +395,8 @@ class CashflowHome {
     box-shadow: 0 1px 2px rgba(15, 27, 45, .04); }
   .cfh-kpi-top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   .cfh-kpi-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
-  .cfh-kpi.is-net .cfh-kpi-ico { background: #e8f1fb; color: #1d6fb8; }
-  .cfh-kpi.is-in .cfh-kpi-ico { background: #e7f7f5; color: #2a7fcf; }
+  .cfh-kpi.is-net .cfh-kpi-ico { background: #ecf3fc; color: #468ddc; }
+  .cfh-kpi.is-in .cfh-kpi-ico { background: #e7f7f5; color: #3a80cf; }
   .cfh-kpi.is-out .cfh-kpi-ico { background: #fdf0ea; color: #c2410c; }
   .cfh-kpi.is-count .cfh-kpi-ico { background: #eef2f7; color: #334155; }
   .cfh-kpi-lbl { font-size: 13px; font-weight: 500; color: var(--ink-500, #6b7a90); }
@@ -410,9 +410,9 @@ class CashflowHome {
   .cfh-card-head h2 { font-size: 16px; font-weight: 650; letter-spacing: -.2px; color: var(--ink, #0f1b2d); margin: 0 0 3px; }
   .cfh-card-head p { font-size: 13px; color: var(--ink-500, #6b7a90); margin: 0; }
   .cfh-card-body { padding: 18px 22px 22px; }
-  .cfh-link-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--primary, #1d6fb8);
+  .cfh-link-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--primary, #468ddc);
     font-size: 13px; font-weight: 600; cursor: pointer; padding: 6px 8px; border-radius: 8px; white-space: nowrap; }
-  .cfh-link-btn:hover { background: var(--primary-tint, #e8f1fb); }
+  .cfh-link-btn:hover { background: var(--primary-tint, #ecf3fc); }
 
   .cfh-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding: 18px 22px 22px; }
   .cfh-step { position: relative; text-align: left; border: 1px solid var(--line, #e4e8ee); background: #fff; border-radius: 12px;
@@ -432,7 +432,7 @@ class CashflowHome {
   .tone-amber { --tone: #b45309; --tint: #fef4e2; }
   .tone-red { --tone: #c2410c; --tint: #fdeee6; }
   .tone-violet { --tone: #6d28d9; --tint: #f1ebfd; }
-  .tone-teal { --tone: #1d6fb8; --tint: #e8f1fb; }
+  .tone-teal { --tone: #468ddc; --tint: #ecf3fc; }
   .tone-navy { --tone: #164274; --tint: #e8eef6; }
   .tone-slate { --tone: #475569; --tint: #eef1f5; }
 
@@ -458,7 +458,7 @@ class CashflowHome {
 
   .cfh-bank { padding: 12px 0; border-bottom: 1px solid #eef1f5; cursor: pointer; }
   .cfh-bank:first-child { padding-top: 0; } .cfh-bank:last-child { border-bottom: 0; padding-bottom: 0; }
-  .cfh-bank:hover .cfh-bank-name { color: var(--primary, #1d6fb8); }
+  .cfh-bank:hover .cfh-bank-name { color: var(--primary, #468ddc); }
   .cfh-bank-row { display: flex; align-items: center; gap: 10px; }
   .cfh-bank-ico { width: 30px; height: 30px; border-radius: 9px; background: #eef1f5; color: #334155; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .cfh-bank-name { font-size: 13.5px; font-weight: 600; color: var(--ink, #0f1b2d); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -466,7 +466,7 @@ class CashflowHome {
   .cfh-bank-net.pos { color: #15803d; } .cfh-bank-net.neg { color: #b91c1c; }
   .cfh-bank-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-500, #6b7a90); margin: 8px 0 6px 40px; }
   .cfh-meter { height: 6px; border-radius: 99px; background: #eef1f5; margin-left: 40px; overflow: hidden; }
-  .cfh-meter span { display: block; height: 100%; border-radius: 99px; background: var(--primary, #1d6fb8); }
+  .cfh-meter span { display: block; height: 100%; border-radius: 99px; background: var(--primary, #468ddc); }
 
   .cfh-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
   .cfh-action { display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px; border-radius: 12px;
@@ -497,11 +497,11 @@ class CashflowHome {
   .cfh-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
   .cfh-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 6px; }
   .cfh-pill.good { background: #e9f7ee; color: #15803d; } .cfh-pill.warn { background: #fef4e2; color: #b45309; }
-  .cfh-pill.info { background: #e8f1fb; color: #1d6fb8; } .cfh-pill.bad { background: #fdecec; color: #b91c1c; }
+  .cfh-pill.info { background: #ecf3fc; color: #468ddc; } .cfh-pill.bad { background: #fdecec; color: #b91c1c; }
   .cfh-pill.muted { background: #eef1f5; color: #475569; }
 
   .cfh-empty { padding: 28px; text-align: center; color: var(--ink-500, #6b7a90); font-size: 13.5px; }
-  .cfh-empty a { color: var(--primary, #1d6fb8); cursor: pointer; font-weight: 600; }
+  .cfh-empty a { color: var(--primary, #468ddc); cursor: pointer; font-weight: 600; }
   .cfh-skel { background: linear-gradient(90deg, #eef1f5 0%, #f6f8fa 50%, #eef1f5 100%); background-size: 200% 100%;
     animation: cfh-shimmer 1.2s infinite linear; border-radius: 12px; border: 0 !important; min-height: 100px; }
   @keyframes cfh-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }

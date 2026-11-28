@@ -62,7 +62,7 @@ $('<style id="iar-styles">').text(`
   :root {
     --ink: #0f1b2d; --ink-700: #3c4a5d; --ink-500: #6b7a90; --accent-dk: #0b2e55;
     --line: #e4e8ee; --line-soft: #eef1f5; --surface: #ffffff; --canvas: #f4f6f9; --canvas-alt: #f8fafc;
-    --primary: #1d6fb8; --primary-dk: #155a96; --primary-tint: #e8f1fb; --primary-line: #b9d4f0;
+    --primary: #468ddc; --primary-dk: #2f74c0; --primary-tint: #ecf3fc; --primary-line: #bcd6f3;
     --amber: #b45309; --amber-tint: #fff7ea; --amber-line: #fbe3bd;
     --green: #15803d; --green-tint: #effaf3; --green-line: #cdebd8;
     --red: #b91c1c; --red-tint: #fdf0f0; --red-line: #f5d0d0;
@@ -85,7 +85,7 @@ $('<style id="iar-styles">').text(`
   .iar-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
     padding: 28px 32px; border-radius: 16px; margin-bottom: 20px; color: #fff;
     background: radial-gradient(120% 140% at 100% 0%, rgba(74, 144, 217, .28) 0%, rgba(74, 144, 217, 0) 55%),
-      linear-gradient(135deg, #0b2e55 0%, #164274 100%); box-shadow: 0 10px 30px rgba(11, 46, 85, .18); }
+      linear-gradient(135deg, #468ddc 0%, #2f74c0 100%); box-shadow: 0 10px 30px rgba(70, 141, 220, .25); }
   .iar-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #ffb547; margin-bottom: 8px; }
   .iar-hello { font-size: 28px; font-weight: 700; letter-spacing: -.5px; margin: 0 0 6px; color: #fff; }
   .iar-lede { margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; max-width: 720px; }

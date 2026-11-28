@@ -321,7 +321,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-wrap { padding: 20px 24px 48px; background: var(--pl-bg); }
     .pl-topbar { background: #fff; border: 1px solid var(--pl-border); border-radius: 12px; padding: 14px 18px; margin-bottom: 14px; }
     .pl-head { display: flex; align-items: center; gap: 12px; }
-    .pl-head-ico { width: 38px; height: 38px; border-radius: 10px; background: #e8f1fb; color: #1d6fb8; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .pl-head-ico { width: 38px; height: 38px; border-radius: 10px; background: #ecf3fc; color: #468ddc; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .pl-head-ico svg { width: 18px; height: 18px; }
     .pl-head-title { font-size: 18px; font-weight: 700; color: var(--pl-text); letter-spacing: -.2px; }
     .pl-head-sub { font-size: 12.5px; color: var(--pl-muted); margin-top: 1px; }
@@ -330,7 +330,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-btn-ghost { border: 1px solid var(--pl-border); color: #334155; }
     .pl-btn-ghost:hover { border-color: #cbd5e1; color: var(--pl-text); background: #f8fafc; }
     .pl-btn-outline { border: 1px solid var(--pl-accent); }
-    .pl-btn-primary:hover { background: #155a96; }
+    .pl-btn-primary:hover { background: #2f74c0; }
 
     .pl-filters { border-radius: 12px; padding: 14px 18px; gap: 10px 12px; }
     .pl-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
@@ -350,7 +350,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-kpi-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
     .pl-kpi-ico { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #eef1f5; color: #475569; }
     .pl-kpi-ico svg { width: 15px; height: 15px; }
-    .pl-kpi.kpi-blue .pl-kpi-ico   { background: #e8f1fb; color: #1d6fb8; }
+    .pl-kpi.kpi-blue .pl-kpi-ico   { background: #ecf3fc; color: #468ddc; }
     .pl-kpi.kpi-green .pl-kpi-ico  { background: var(--pl-green-bg); color: var(--pl-green); }
     .pl-kpi.kpi-teal .pl-kpi-ico   { background: var(--pl-teal-bg); color: var(--pl-teal); }
     .pl-kpi.kpi-amber .pl-kpi-ico  { background: var(--pl-amber-bg); color: var(--pl-amber); }
