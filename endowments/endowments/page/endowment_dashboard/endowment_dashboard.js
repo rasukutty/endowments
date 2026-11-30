@@ -1056,7 +1056,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             flex: 1 1 auto !important;
             overflow: auto !important;
             min-height: 0 !important;
-            scrollbar-gutter: stable both-edges;
+            scrollbar-gutter: stable; /* end edge only: 'both-edges' shifted body columns right of the header */
             background: var(--bg-1) !important;
         }
 
@@ -1098,15 +1098,17 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             bottom: 0 !important;
             z-index: 5 !important;
         }
-        .dt-row.endow-total-row,
+        /* Colour the cells, not the row: the row is wider than its cells, so a
+           row-level background/border ran past the last column. */
+        .dt-row.endow-total-row { background: transparent !important; }
         .dt-row.endow-total-row .dt-cell,
         .dt-row.endow-total-row .dt-cell__content {
             background: var(--brand-soft, #eff6ff) !important;
             color: var(--brand-2, #1d4ed8) !important;
             font-family: var(--mono) !important;
             font-weight: 700 !important;
-            border-top: 2px solid var(--brand, #2563eb) !important;
         }
+        .dt-row.endow-total-row .dt-cell { border-top: 2px solid var(--brand, #2563eb) !important; }
         .dt-row.endow-total-row:hover,
         .dt-row.endow-total-row:hover .dt-cell {
             background: var(--brand-soft, #eff6ff) !important;
@@ -1151,6 +1153,13 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
         .dt-row { height: 32px !important; }
 
+        /* The numeric-column rule above also matches header cells; keep every
+           header label the same size and baseline. */
+        .dt-header .dt-cell .dt-cell__content {
+            font-size: 9.5px !important;
+            letter-spacing: 0.12em !important;
+        }
+
         .dt-group-l1 {
             font-family: var(--sans) !important;
             font-weight: 600 !important;
@@ -1168,7 +1177,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             font-size: 12.5px !important;
         }
 
-        .dt-row-filter,
+        .dt-row-filter { background: transparent !important; }
         .dt-row-filter .dt-cell {
             background: var(--bg-2) !important;
         }
@@ -2963,7 +2972,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                     return link;
                 }
             },
-            { name: "Entity",         id: "entity",                width: 50 },
+            { name: "Entity",         id: "entity",                width: 110 },
             {
                 name: "Closing",      id: "closing_value",         width: 180, align: "right",
                 format: v => formatMoney(v)
@@ -2973,21 +2982,21 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 format: v => formatMoney(v)
             },
             {
-                name: "XIRR %",       id: "xirr_percent",          width: 80, align: "right",
+                name: "XIRR %",       id: "xirr_percent",          width: 105, align: "right",
                 format: v => v ? `${parseFloat(v).toFixed(2)} %` : ""
             },
             {
-                name: "Pre-Tax %",    id: "pre_tax_return_pct",    width: 80, align: "right",
+                name: "Pre-Tax %",    id: "pre_tax_return_pct",    width: 110, align: "right",
                 format: v => v ? `${parseFloat(v).toFixed(2)} %` : ""
             },
             { name: "Date",           id: "transaction_date",      width: 100 },
             { name: "Type",           id: "transaction_type",      width: 100 },
             {
-                name: "Quantity",     id: "quantity_with_sign",    width: 150, align: "right",
+                name: "Quantity",     id: "quantity_with_sign",    width: 190, align: "right",
                 format: v => v ? formatNumber(v) : ""
             },
             {
-                name: "Signed Transaction value", id: "value_with_sign",     width: 200, align: "right",
+                name: "Signed Transaction value", id: "value_with_sign",     width: 240, align: "right",
                 format: v => formatMoney(v)
             }
         ];
@@ -3004,6 +3013,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             data: rows,
             treeView: true,
             layout: "fixed",
+            serialNoColumn: false, // the raw row index (e.g. "3031") was truncated and meaningless
             inlineFilters: true,
             noDataMessage: "No Data"
         });
