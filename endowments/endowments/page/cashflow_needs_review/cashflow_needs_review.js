@@ -223,7 +223,7 @@ $('<style id="cfr-styles">').text(`
   .cfr-panel-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); background: var(--canvas-alt); }
 `).appendTo('head');
 
-const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Needs Review', single_column: true });
+const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Cashflow Needs Review', single_column: true });
 // Cashflow navigation - the same Actions menu on every Cashflow page
 // (bank-statement-upload, cashflow-needs-review, cashflow-duplicate-review,
 // sync-to-transactions, cashflow-summary, new-mis-map). Keep the lists
@@ -259,7 +259,7 @@ page.main.html(`
   <div class="cfr-page-header">
     <div class="cfr-page-header-icon">${icon('alert', 19)}</div>
     <div>
-      <h1 class="cfr-page-title">Needs Review</h1>
+      <h1 class="cfr-page-title">Cashflow Needs Review</h1>
       <p class="cfr-page-sub">Missing classification, reconciliation mismatches, or soft duplicate flags - approve, reject, mark not-an-issue, or delete, in bulk.</p>
     </div>
   </div>

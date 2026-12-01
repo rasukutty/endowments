@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 1,
- "modified": "2026-09-21 00:00:00.000000",
+ "modified": "2026-12-01 15:51:58.258469",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "cashflow-duplicate-review",
@@ -15,5 +15,5 @@
  "standard": "Yes",
  "style": null,
  "system_page": 1,
- "title": "Duplicate Review"
+ "title": "Cashflow Duplicate Review"
 }

@@ -91,8 +91,8 @@ class EndowmentHome {
 				{ label: __('Document Upload'), desc: __('Upload new fund documents'), go: 'pg:fund-document-upload', icon: 'upload' },
 				{ label: __('Engagements'), desc: __('Log meetings, updates and follow-ups'), go: 'nw:Pipeline', icon: 'users' },
 				{ label: __('Bank Statement Upload'), desc: __('Upload bank statements - parsed, matched by ISIN, and inserted into Cashflow'), go: 'pg:bank-statement-upload', icon: 'upload' },
-				{ label: __('Needs Review'), desc: __('Review and classify unmatched or flagged cashflows'), go: 'pg:cashflow-needs-review', icon: 'check' },
-				{ label: __('Duplicate Review'), desc: __('Resolve possible duplicate bank transactions'), go: 'pg:cashflow-duplicate-review', icon: 'copy' },
+				{ label: __('Cashflow Needs Review'), desc: __('Review and classify unmatched or flagged cashflows'), go: 'pg:cashflow-needs-review', icon: 'check' },
+				{ label: __('Cashflow Duplicate Review'), desc: __('Resolve possible duplicate bank transactions'), go: 'pg:cashflow-duplicate-review', icon: 'copy' },
 				{ label: __('Sync to Transactions'), desc: __('Push mapped Cashflow rows into the Transaction master'), go: 'pg:sync-to-transactions', icon: 'refresh' },
 				{ label: __('Pivot Report'), desc: __('Reconcile value with sign by date and transaction type'), go: 'pg:pivot-report', icon: 'grid' },
 			] },
@@ -167,42 +167,42 @@ class EndowmentHome {
 		if (document.getElementById('eh-styles')) return;
 		$('<style id="eh-styles">').text(`
   .eh-host { background: transparent !important; box-shadow: none !important; border: 0 !important; }
-  .eh-wrap { padding: 24px 28px 64px; max-width: 1440px; margin: 0 auto; color: var(--ink-700, #3c4a5d); }
+  .eh-wrap { padding: 24px 28px 64px; max-width: 1440px; margin: 0 auto; color: var(--ink-700, #3D4859); }
   .eh-wrap button { font: inherit; }
   .eh-section-head { display: flex; align-items: baseline; gap: 12px; margin: 6px 0 12px; flex-wrap: wrap; }
-  .eh-section-head h2 { font-size: 16px; font-weight: 650; color: var(--ink, #0f1b2d); margin: 0; }
-  .eh-section-head span { font-size: 13px; color: var(--ink-500, #6b7a90); }
+  .eh-section-head h2 { font-size: 16px; font-weight: 650; color: var(--ink, #162132); margin: 0; }
+  .eh-section-head span { font-size: 13px; color: var(--ink-500, #6B7689); }
   .eh-period { margin-left: auto; font-variant-numeric: tabular-nums; }
   .eh-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
-  .eh-kpi { background: #fff; border: 1px solid var(--line, #e4e8ee); border-radius: 14px; padding: 18px 20px; min-height: 130px;
+  .eh-kpi { background: #fff; border: 1px solid var(--line, #D9DEE6); border-radius: 14px; padding: 18px 20px; min-height: 130px;
     box-shadow: 0 1px 2px rgba(15, 27, 45, .04); }
   .eh-kpi-top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .eh-kpi-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #ecf3fc; color: #468ddc; }
-  .eh-kpi-lbl { font-size: 13px; font-weight: 500; color: var(--ink-500, #6b7a90); }
-  .eh-kpi-val { font-size: 28px; font-weight: 700; letter-spacing: -.6px; color: var(--ink, #0f1b2d); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .eh-kpi-val small { font-size: 14px; font-weight: 600; color: var(--ink-500, #6b7a90); margin-left: 2px; }
-  .eh-kpi-foot { font-size: 12.5px; color: var(--ink-500, #6b7a90); margin-top: 6px; }
+  .eh-kpi-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #E5EBFF; color: #335FFF; }
+  .eh-kpi-lbl { font-size: 13px; font-weight: 500; color: var(--ink-500, #6B7689); }
+  .eh-kpi-val { font-size: 28px; font-weight: 700; letter-spacing: -.6px; color: var(--ink, #162132); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .eh-kpi-val small { font-size: 14px; font-weight: 600; color: var(--ink-500, #6B7689); margin-left: 2px; }
+  .eh-kpi-foot { font-size: 12.5px; color: var(--ink-500, #6B7689); margin-top: 6px; }
   .eh-kpi-foot b.pos { color: #15803d; } .eh-kpi-foot b.neg { color: #b91c1c; }
   .eh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-bottom: 26px; }
   .eh-card { display: flex; align-items: flex-start; gap: 14px; text-align: left; padding: 16px; border-radius: 12px; cursor: pointer;
-    border: 1px solid var(--line, #e4e8ee); background: #fff; transition: border-color .15s, box-shadow .15s, background .15s; }
-  .eh-card:hover { border-color: #468ddc; background: #f5f9fd; box-shadow: 0 4px 14px rgba(15, 27, 45, .06); }
-  .eh-card-ico { width: 40px; height: 40px; border-radius: 11px; background: #ecf3fc; color: #468ddc; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    border: 1px solid var(--line, #D9DEE6); background: #fff; transition: border-color .15s, box-shadow .15s, background .15s; }
+  .eh-card:hover { border-color: #335FFF; background: #F7F8FA; box-shadow: 0 4px 14px rgba(15, 27, 45, .06); }
+  .eh-card-ico { width: 40px; height: 40px; border-radius: 11px; background: #E5EBFF; color: #335FFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .eh-card-text { display: flex; flex-direction: column; min-width: 0; }
-  .eh-card-label { font-size: 14px; font-weight: 600; color: var(--ink, #0f1b2d); }
-  .eh-card-desc { font-size: 12.5px; color: var(--ink-500, #6b7a90); margin-top: 3px; line-height: 1.45; }
+  .eh-card-label { font-size: 14px; font-weight: 600; color: var(--ink, #162132); }
+  .eh-card-desc { font-size: 12.5px; color: var(--ink-500, #6B7689); margin-top: 3px; line-height: 1.45; }
   .eh-kpi[data-go] { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-  .eh-kpi[data-go]:hover { border-color: #468ddc; box-shadow: 0 4px 14px rgba(15, 27, 45, .06); }
+  .eh-kpi[data-go]:hover { border-color: #335FFF; box-shadow: 0 4px 14px rgba(15, 27, 45, .06); }
   .eh-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin-bottom: 26px; }
   .eh-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 10px; cursor: pointer; text-align: left;
-    border: 1px solid var(--line, #e4e8ee); background: #fff; transition: border-color .15s, background .15s; }
-  .eh-row:hover { border-color: #468ddc; background: #f5f9fd; }
-  .eh-row-ico { width: 28px; height: 28px; border-radius: 8px; background: #eef1f5; color: #334155; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .eh-row-label { flex: 1; font-size: 13.5px; font-weight: 600; color: var(--ink, #0f1b2d); }
-  .eh-row-go { color: var(--ink-500, #6b7a90); font-size: 18px; line-height: 1; }
-  .eh-empty { grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--ink-500, #6b7a90); background: #fff; border: 1px solid var(--line, #e4e8ee); border-radius: 14px; }
-  .eh-empty a { color: #468ddc; font-weight: 600; cursor: pointer; }
-  .eh-skel { background: linear-gradient(90deg, #eef1f5 0%, #f6f8fa 50%, #eef1f5 100%); background-size: 200% 100%;
+    border: 1px solid var(--line, #D9DEE6); background: #fff; transition: border-color .15s, background .15s; }
+  .eh-row:hover { border-color: #335FFF; background: #F7F8FA; }
+  .eh-row-ico { width: 28px; height: 28px; border-radius: 8px; background: #E8ECF1; color: #334155; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .eh-row-label { flex: 1; font-size: 13.5px; font-weight: 600; color: var(--ink, #162132); }
+  .eh-row-go { color: var(--ink-500, #6B7689); font-size: 18px; line-height: 1; }
+  .eh-empty { grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--ink-500, #6B7689); background: #fff; border: 1px solid var(--line, #D9DEE6); border-radius: 14px; }
+  .eh-empty a { color: #335FFF; font-weight: 600; cursor: pointer; }
+  .eh-skel { background: linear-gradient(90deg, #E8ECF1 0%, #f6f8fa 50%, #E8ECF1 100%); background-size: 200% 100%;
     animation: eh-shimmer 1.2s infinite linear; border: 0 !important; }
   @keyframes eh-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   @media (max-width: 900px) { .eh-kpis { grid-template-columns: 1fr; } .eh-wrap { padding: 16px 16px 48px; } }

@@ -60,9 +60,9 @@ $('<style id="iar-styles">').text(`
      public/js/cashflow_portal.js) the portal's own tokens win, so this page
      gets the same teal/navy theme as the Cashflow pages. */
   :root {
-    --ink: #0f1b2d; --ink-700: #3c4a5d; --ink-500: #6b7a90; --accent-dk: #0b2e55;
-    --line: #e4e8ee; --line-soft: #eef1f5; --surface: #ffffff; --canvas: #f4f6f9; --canvas-alt: #f8fafc;
-    --primary: #468ddc; --primary-dk: #2f74c0; --primary-tint: #ecf3fc; --primary-line: #bcd6f3;
+    --ink: #162132; --ink-700: #3D4859; --ink-500: #6B7689; --accent-dk: #0b2e55;
+    --line: #D9DEE6; --line-soft: #E8ECF1; --surface: #ffffff; --canvas: #F2F4F7; --canvas-alt: #F7F8FA;
+    --primary: #335FFF; --primary-dk: #2448DB; --primary-tint: #E5EBFF; --primary-line: #C7D3FF;
     --amber: #b45309; --amber-tint: #fff7ea; --amber-line: #fbe3bd;
     --green: #15803d; --green-tint: #effaf3; --green-line: #cdebd8;
     --red: #b91c1c; --red-tint: #fdf0f0; --red-line: #f5d0d0;
@@ -85,16 +85,16 @@ $('<style id="iar-styles">').text(`
   .iar-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
     padding: 28px 32px; border-radius: 16px; margin-bottom: 20px; color: #fff;
     background: radial-gradient(120% 140% at 100% 0%, rgba(74, 144, 217, .28) 0%, rgba(74, 144, 217, 0) 55%),
-      linear-gradient(135deg, #468ddc 0%, #2f74c0 100%); box-shadow: 0 10px 30px rgba(70, 141, 220, .25); }
-  .iar-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #ffb547; margin-bottom: 8px; }
+      linear-gradient(135deg, #335FFF 0%, #2448DB 100%); box-shadow: 0 10px 30px rgba(51, 95, 255, .25); }
+  .iar-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #F5AB00; margin-bottom: 8px; }
   .iar-hello { font-size: 28px; font-weight: 700; letter-spacing: -.5px; margin: 0 0 6px; color: #fff; }
   .iar-lede { margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; max-width: 720px; }
   .iar-hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
   .iar-hero-btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px; cursor: pointer;
     font-size: 13.5px; font-weight: 600; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); color: #fff; transition: background .15s; }
   .iar-hero-btn:hover { background: rgba(255, 255, 255, .18); }
-  .iar-hero-btn.primary { background: #f39200; border-color: #f39200; color: #062342; }
-  .iar-hero-btn.primary:hover { background: #ffa826; border-color: #ffa826; }
+  .iar-hero-btn.primary { background: #F5AB00; border-color: #F5AB00; color: #062342; }
+  .iar-hero-btn.primary:hover { background: #FFC23D; border-color: #FFC23D; }
 
   /* Inside the portal: summary tiles use a coloured top rule like Cashflow Summary */
   body.cf-portal .iar-stat { display: block !important; border-top: 3px solid var(--line) !important; padding-top: 10px !important; }

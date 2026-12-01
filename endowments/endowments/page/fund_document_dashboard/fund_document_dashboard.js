@@ -33,7 +33,7 @@ $('<style id="fdd-styles">').text(`
     --blue-dk:   #1d4ed8;
     --blue-lt:   #eff6ff;
     --blue-bd:   #bfdbfe;
-    --teal:      #3a80cf;
+    --teal:      #335FFF;
     --teal-lt:   #f0fdfa;
     --teal-bd:   #99f6e4;
     --violet:    #7c3aed;
@@ -361,7 +361,7 @@ $('<style id="fdd-styles">').text(`
     transition: width .6s cubic-bezier(.4,0,.2,1);
   }
   .fdd-bar-fill.blue   { background: linear-gradient(90deg,#2563eb,#60a5fa); }
-  .fdd-bar-fill.teal   { background: linear-gradient(90deg,#3a80cf,#f39200); }
+  .fdd-bar-fill.teal   { background: linear-gradient(90deg,#335FFF,#F5AB00); }
   .fdd-bar-fill.violet { background: linear-gradient(90deg,#7c3aed,#a78bfa); }
   .fdd-bar-count {
     font-size: 12px; font-weight: 700; color: var(--gray-700); min-width: 28px; text-align: right;
@@ -859,7 +859,7 @@ $('<style id="fdd-styles">').text(`
     cursor: pointer; border: none; background: var(--teal); color: #fff;
     white-space: nowrap; transition: all .12s; margin-right: 3px;
   }
-  .fdd-main-row-save:hover   { background: var(--teal-md, #468ddc); }
+  .fdd-main-row-save:hover   { background: var(--teal-md, #335FFF); }
   .fdd-main-row-cancel {
     padding: 3px 7px; border-radius: 4px; font-size: 11px; font-weight: 700;
     cursor: pointer; border: 1.5px solid var(--gray-300);
@@ -1415,6 +1415,33 @@ $('<style id="fdd-styles">').text(`
   .fdd-dup-btn.warning { background: var(--amber);    color: #fff; }
   .fdd-dup-btn.ghost   { background: var(--gray-100); color: var(--gray-700); border: 1px solid var(--gray-200); }
   .fdd-dup-hint { font-size: 11px; color: var(--gray-400); line-height: 1.5; }
+
+  /* ═══════════════════════════════════════════════════════
+     COMPACT LAYOUT - keeps the documents table near the top
+  ═══════════════════════════════════════════════════════ */
+  .fdd-page-header { margin-bottom: 10px; padding-bottom: 8px; }
+  /* KPI cards: one slim row - icon, number and label side by side */
+  .fdd-kpi-grid { gap: 12px; margin-bottom: 12px; }
+  .fdd-kpi-card { flex-direction: row; align-items: center; gap: 10px; padding: 8px 12px; border-top-width: 2px; }
+  .fdd-kpi-card:hover { transform: none; }
+  .fdd-kpi-card-top { margin: 0; }
+  .fdd-kpi-icon { width: 28px; height: 28px; font-size: 14px; }
+  .fdd-kpi-val, .fdd-kpi-val.sm { font-size: 20px !important; margin: 0; }
+  .fdd-kpi-lbl { font-size: 11px; letter-spacing: .4px; line-height: 1.25; }
+  .fdd-tabs-bar { margin-bottom: 10px; }
+  .fdd-filter-card { padding: 8px 14px; margin-bottom: 12px; }
+  .fdd-filter-group { gap: 3px; }
+  .fdd-filter-btns-row { margin-top: 6px; padding-top: 6px; }
+  /* Charts sit behind a one-line toggle (closed by default) */
+  .fdd-charts-toggle { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 12px;
+    padding: 7px 14px; background: #fff; border: 1px solid var(--gray-200); border-radius: var(--r-lg);
+    font-size: 12.5px; font-weight: 600; color: var(--gray-700); cursor: pointer; text-align: left; }
+  .fdd-charts-toggle:hover { background: var(--gray-50); }
+  .fdd-charts-toggle .fdd-charts-chev { margin-left: auto; transition: transform .15s; }
+  .fdd-charts-toggle[aria-expanded="true"] .fdd-charts-chev { transform: rotate(180deg); }
+  .fdd-chart-row.fdd-charts-closed { display: none !important; }
+  .fdd-chart-card { min-height: 0; padding: 10px 14px; }
+  .fdd-bar-group { gap: 5px; }
 `).appendTo('head');
 
 /* ── Force parent wrappers to be full-width via JS ── */
@@ -1928,8 +1955,13 @@ page.main.html(`
     <button class="fdd-btn-mbulk clear"  id="btn-main-clear-sel">✕ Clear</button>
   </div>
 
-  <!-- CHART STRIP -->
-  <div class="fdd-chart-row" id="fdd-charts" style="display:none">
+  <!-- CHART STRIP (behind a toggle so the table stays near the top) -->
+  <button type="button" class="fdd-charts-toggle" id="fdd-charts-toggle" style="display:none" aria-expanded="false" aria-controls="fdd-charts">
+    📊 <span id="fdd-charts-toggle-label">Show charts</span>
+    <span style="font-weight:500;color:var(--gray-400)">By Quarter · Top Funds · By Category</span>
+    <span class="fdd-charts-chev">▾</span>
+  </button>
+  <div class="fdd-chart-row fdd-charts-closed" id="fdd-charts" style="display:none">
     <div class="fdd-chart-card">
       <div class="fdd-chart-head">
         <div class="fdd-chart-title">📊 By Quarter</div>
@@ -2377,6 +2409,7 @@ function switchTab() {
     document.getElementById('fdd-main-bulk').style.display         = (isData && mainSelected.size) ? 'flex' : 'none';
     document.getElementById('fdd-results-panel').style.display     = isData ? '' : 'none';
     document.getElementById('fdd-charts').style.display            = isData && filteredRows.length ? 'grid' : 'none';
+    document.getElementById('fdd-charts-toggle').style.display     = isData && filteredRows.length ? 'flex' : 'none';
     document.getElementById('fdd-review-panel').style.display      = isReview ? '' : 'none';
     document.getElementById('fdd-compliance-panel').style.display  = isCompliance ? '' : 'none';
     document.getElementById('fdd-email-panel').style.display       = isEmail ? '' : 'none';
@@ -2819,7 +2852,29 @@ function updateResultsHeader() {
         n === src.length ? (currentTab === 'clean' ? 'Clean Documents' : 'All Documents') : 'Filtered Results';
     document.getElementById('fdd-count-chip').textContent = n.toLocaleString('en-IN');
     document.getElementById('fdd-charts').style.display   = n ? 'grid' : 'none';
+    document.getElementById('fdd-charts-toggle').style.display = n ? 'flex' : 'none';
 }
+
+// Charts toggle: closed by default; this browser remembers the choice.
+(function setupChartsToggle() {
+    const KEY = 'fdd-charts-open';
+    const btn = document.getElementById('fdd-charts-toggle');
+    const box = document.getElementById('fdd-charts');
+    if (!btn || !box) return;
+    const apply = (open) => {
+        box.classList.toggle('fdd-charts-closed', !open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.getElementById('fdd-charts-toggle-label').textContent = open ? 'Hide charts' : 'Show charts';
+    };
+    let open = false;
+    try { open = localStorage.getItem(KEY) === '1'; } catch (e) { /* storage blocked */ }
+    apply(open);
+    btn.addEventListener('click', () => {
+        open = !open;
+        apply(open);
+        try { localStorage.setItem(KEY, open ? '1' : '0'); } catch (e) { /* storage blocked */ }
+    });
+})();
 
 // ── CHARTS ────────────────────────────────────────────────────────────────────
 function renderCharts() {

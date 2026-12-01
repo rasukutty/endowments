@@ -170,7 +170,7 @@ $('<style id="cfd-styles">').text(`
   @media (max-width: 600px) { .cfd-wrap { padding: 14px 16px 40px; } .cfd-filter-grid { grid-template-columns: 1fr; } .cfd-stat-row { grid-template-columns: 1fr; } }
 `).appendTo('head');
 
-const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Duplicate Review', single_column: true });
+const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Cashflow Duplicate Review', single_column: true });
 // Cashflow navigation - the same Actions menu on every Cashflow page
 // (bank-statement-upload, cashflow-needs-review, cashflow-duplicate-review,
 // sync-to-transactions, cashflow-summary, new-mis-map). Keep the lists
@@ -206,7 +206,7 @@ page.main.html(`
   <div class="cfd-page-header">
     <div class="cfd-page-header-icon">${icon('copy', 19)}</div>
     <div>
-      <h1 class="cfd-page-title">Duplicate Review</h1>
+      <h1 class="cfd-page-title">Cashflow Duplicate Review</h1>
       <p class="cfd-page-sub">Confirmed duplicates (exact reference/row match) and potential duplicates (same bank/date/amount, similar wording) - confirm, clear, or delete, in bulk.</p>
     </div>
   </div>

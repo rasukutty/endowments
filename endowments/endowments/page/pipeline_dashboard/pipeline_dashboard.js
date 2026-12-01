@@ -62,7 +62,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         background: #fff; outline: none; min-width: 140px; font-family: var(--pl-sans);
     }
     .pl-fg input:focus, .pl-fg select:focus { border-color: var(--pl-accent); }
-    .pl-fg select:disabled { background: var(--pl-bg,#f8fafc); color: #aaa; cursor: not-allowed; border-style: dashed; }
+    .pl-fg select:disabled { background: var(--pl-bg,#F7F8FA); color: #aaa; cursor: not-allowed; border-style: dashed; }
     .pl-filter-btns { display: flex; gap: 8px; align-self: flex-end; }
 
     /* ── BULK BAR ── */
@@ -175,7 +175,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-table-empty { text-align: center; padding: 40px; color: var(--pl-muted); font-size: 14px; }
 
     /* ── EXPAND ROW ── */
-    tr.pl-expand-row { display: none; background: #f8fafc; border-bottom: 2px solid var(--pl-border); }
+    tr.pl-expand-row { display: none; background: #F7F8FA; border-bottom: 2px solid var(--pl-border); }
     tr.pl-expand-row.open { display: table-row; }
     .pl-expand-cell { padding: 0 !important; }
     .pl-expand-inner {
@@ -321,16 +321,16 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-wrap { padding: 20px 24px 48px; background: var(--pl-bg); }
     .pl-topbar { background: #fff; border: 1px solid var(--pl-border); border-radius: 12px; padding: 14px 18px; margin-bottom: 14px; }
     .pl-head { display: flex; align-items: center; gap: 12px; }
-    .pl-head-ico { width: 38px; height: 38px; border-radius: 10px; background: #ecf3fc; color: #468ddc; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .pl-head-ico { width: 38px; height: 38px; border-radius: 10px; background: #E5EBFF; color: #335FFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .pl-head-ico svg { width: 18px; height: 18px; }
     .pl-head-title { font-size: 18px; font-weight: 700; color: var(--pl-text); letter-spacing: -.2px; }
     .pl-head-sub { font-size: 12.5px; color: var(--pl-muted); margin-top: 1px; }
-    .pl-head-count:not(:empty) { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: #eef1f5; color: #475569; font-weight: 600; font-size: 11.5px; }
+    .pl-head-count:not(:empty) { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: #E8ECF1; color: #475569; font-weight: 600; font-size: 11.5px; }
     .pl-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; font-weight: 500; }
     .pl-btn-ghost { border: 1px solid var(--pl-border); color: #334155; }
-    .pl-btn-ghost:hover { border-color: #cbd5e1; color: var(--pl-text); background: #f8fafc; }
+    .pl-btn-ghost:hover { border-color: #cbd5e1; color: var(--pl-text); background: #F7F8FA; }
     .pl-btn-outline { border: 1px solid var(--pl-accent); }
-    .pl-btn-primary:hover { background: #2f74c0; }
+    .pl-btn-primary:hover { background: #2448DB; }
 
     .pl-filters { border-radius: 12px; padding: 14px 18px; gap: 10px 12px; }
     .pl-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
@@ -348,9 +348,9 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-kpi:hover { transform: none; box-shadow: 0 4px 14px rgba(15, 27, 45, .08); border-color: #cbd5e1; }
     .pl-kpi.kpi-active { border-color: var(--pl-accent); box-shadow: 0 0 0 1px var(--pl-accent); }
     .pl-kpi-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .pl-kpi-ico { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #eef1f5; color: #475569; }
+    .pl-kpi-ico { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #E8ECF1; color: #475569; }
     .pl-kpi-ico svg { width: 15px; height: 15px; }
-    .pl-kpi.kpi-blue .pl-kpi-ico   { background: #ecf3fc; color: #468ddc; }
+    .pl-kpi.kpi-blue .pl-kpi-ico   { background: #E5EBFF; color: #335FFF; }
     .pl-kpi.kpi-green .pl-kpi-ico  { background: var(--pl-green-bg); color: var(--pl-green); }
     .pl-kpi.kpi-teal .pl-kpi-ico   { background: var(--pl-teal-bg); color: var(--pl-teal); }
     .pl-kpi.kpi-amber .pl-kpi-ico  { background: var(--pl-amber-bg); color: var(--pl-amber); }
@@ -371,9 +371,9 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
     .pl-search { background: #fff; color: var(--pl-text); border: 1px solid var(--pl-border); border-radius: 8px; height: 34px; }
     .pl-search::placeholder { color: #94a3b8; }
     .pl-tbl-btn { background: #fff; color: #334155; border: 1px solid var(--pl-border); border-radius: 8px; }
-    .pl-tbl-btn:hover { background: #f8fafc; }
-    table.pl-table thead th { background: #f8fafc; color: #64748b; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--pl-border); }
-    table.pl-table tbody tr.pl-data-row:hover { background: #f8fafc; }
+    .pl-tbl-btn:hover { background: #F7F8FA; }
+    table.pl-table thead th { background: #F7F8FA; color: #64748b; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--pl-border); }
+    table.pl-table tbody tr.pl-data-row:hover { background: #F7F8FA; }
 
 `).appendTo('head');
 
@@ -1624,7 +1624,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
         table { width: 100%; border-collapse: collapse; font-size: 12px; }
         th { background: #164274; color: #fff; padding: 7px 9px; text-align: left; white-space: nowrap; }
         td { padding: 6px 9px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-        tr:nth-child(even) td { background: #f8fafc; }
+        tr:nth-child(even) td { background: #F7F8FA; }
         td:nth-child(5) { font-size: 11px; color: #444; word-break: break-word; }
     </style></head><body>
     <h2>Engagement Dashboard Report</h2>

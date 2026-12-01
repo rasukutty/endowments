@@ -193,7 +193,9 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             padding: 12px 24px !important;
             margin: 0 !important;
             display: flex !important;
-            flex-wrap: nowrap !important;
+            /* wrap: with the portal sidebar the fixed-width filters are wider
+               than the row, and nowrap pushed Apply off the right edge */
+            flex-wrap: wrap !important;
             gap: 10px !important;
             align-items: flex-end !important;
             box-shadow: none !important;
@@ -1140,18 +1142,27 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             padding: 9px 12px !important;
         }
 
-        .dt-cell--col-2 .dt-cell__content,
+        /* col-0 is the serial-number column, so the money / % / quantity
+           columns are 3, 4, 5, 6, 9 and 10 */
         .dt-cell--col-3 .dt-cell__content,
         .dt-cell--col-4 .dt-cell__content,
         .dt-cell--col-5 .dt-cell__content,
-        .dt-cell--col-8 .dt-cell__content,
-        .dt-cell--col-9 .dt-cell__content {
+        .dt-cell--col-6 .dt-cell__content,
+        .dt-cell--col-9 .dt-cell__content,
+        .dt-cell--col-10 .dt-cell__content {
             font-family: var(--mono) !important;
             font-size: 12px !important;
             font-variant-numeric: tabular-nums;
         }
 
         .dt-row { height: 32px !important; }
+
+        /* Serial-number column: wide enough for 4-5 digit row numbers
+           (they were cut to "150..."). Same width on header and body cells,
+           so the columns stay aligned. */
+        #dt .dt-cell--col-0 { width: 88px !important; min-width: 88px !important; max-width: 88px !important; }
+        #dt .dt-cell--col-0 .dt-cell__content { text-align: right; padding: 9px 10px 9px 6px !important;
+            font-variant-numeric: tabular-nums; color: var(--fg-2) !important; }
 
         /* The numeric-column rule above also matches header cells; keep every
            header label the same size and baseline. */
@@ -1182,15 +1193,29 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             background: var(--bg-2) !important;
         }
 
+        /* Column filter boxes: the row-height rule above (32px) squeezed them
+           to ~10px, so typed text was clipped. Give the filter row its own
+           height and the boxes a readable size. */
+        #dt .dt-row.dt-row-filter, #dt .dt-row-filter .dt-cell { height: auto !important; }
+        #dt .dt-header .dt-row-filter .dt-cell__content { padding: 6px 8px !important; overflow: visible !important; }
         .dt-row-filter .dt-cell__content input {
             background: var(--bg-1) !important;
             border: 1px solid var(--line) !important;
             color: var(--fg-0) !important;
-            font-family: var(--mono) !important;
-            font-size: 11px !important;
-            border-radius: 3px !important;
-            padding: 4px 6px !important;
+            font-family: var(--sans) !important;
+            font-size: 12px !important;
+            letter-spacing: 0 !important;
+            text-transform: none !important;
+            border-radius: 6px !important;
+            padding: 4px 8px !important;
+            height: 28px !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+            line-height: normal !important;
         }
+        .dt-row-filter .dt-cell__content input::placeholder { color: var(--fg-3, #9aa3af) !important; }
+        /* the serial column can't be filtered - don't show an empty, disabled box */
+        #dt .dt-row-filter .dt-cell--col-0 input { display: none !important; }
 
         .dt-row-filter .dt-cell__content input:focus {
             border-color: var(--brand) !important;
@@ -3013,7 +3038,6 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             data: rows,
             treeView: true,
             layout: "fixed",
-            serialNoColumn: false, // the raw row index (e.g. "3031") was truncated and meaningless
             inlineFilters: true,
             noDataMessage: "No Data"
         });
@@ -3031,6 +3055,19 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             // visible .dt-row elements no longer line up 1:1 with `rows`.
             // Instead, find the row in the DOM whose source data has
             // _is_total === 1.
+            // Say what the filter boxes take: text everywhere, and on number
+            // columns also comparisons (frappe DataTable supports > < = !=).
+            const numericCols = new Set(["closing_value", "avg_investment", "xirr_percent",
+                "pre_tax_return_pct", "quantity_with_sign", "value_with_sign"]);
+            $("#dt .dt-filter:not([disabled])").each(function () {
+                const col = columns[(parseInt($(this).attr("data-col-index"), 10) || 0) - 1];
+                const numeric = col && numericCols.has(col.id);
+                $(this).attr("placeholder", numeric ? __("e.g. >100") : __("Filter…"))
+                    .attr("title", numeric
+                        ? __("Type a value, or compare: >100, <5, =0, !=0")
+                        : __("Type to show matching rows"));
+            });
+
             const totalIdx = rows.findIndex(r => r && r._is_total);
             if (totalIdx >= 0) {
                 // DataTable adds data-row-index attribute matching the
