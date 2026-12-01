@@ -202,6 +202,15 @@ $('<style id="bsu-styles">').text(`
   .bsu-history-modal .modal-dialog { max-width: 98vw !important; width: 98vw !important; margin-left: auto !important; margin-right: auto !important; }
   .bsu-guide-modal .modal-dialog { max-width: 82vw !important; width: 82vw !important; margin-left: auto !important; margin-right: auto !important; }
   .bsu-history-modal .modal-content, .bsu-guide-modal .modal-content { max-height: 88vh; }
+  /* The table must use the dialog's full width. Older Frappe (live) caps the
+     form containers inside dialogs, which squeezed the table into the middle
+     and pushed the Edit & Push column behind a scrollbar. */
+  .bsu-history-modal .form-layout, .bsu-history-modal .form-page, .bsu-history-modal .form-section,
+  .bsu-history-modal .section-body, .bsu-history-modal .form-column, .bsu-history-modal .frappe-control,
+  .bsu-history-modal .bsu-tbl-scroll, .bsu-history-modal .dataTables_wrapper {
+    max-width: none !important; width: 100% !important; margin-left: 0 !important; margin-right: 0 !important;
+    flex: 1 1 100% !important; }
+  .bsu-history-modal .form-section { padding-left: 0 !important; padding-right: 0 !important; }
   .bsu-history-modal .modal-body, .bsu-guide-modal .modal-body { max-height: calc(88vh - 130px); overflow-y: auto; }
 
   .bsu-view-btn {

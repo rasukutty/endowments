@@ -175,7 +175,15 @@ $('<style id="cfs-styles">').text(`
      narration can't stretch the whole table (and the modal) past its box. */
   table.cfs-drill-tbl td, table.cfs-drill-tbl th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   table.cfs-drill-tbl td.cfs-particulars-cell { max-width: 260px; cursor: help; }
-  .modal-dialog.modal-xl, .modal-dialog.modal-lg { max-width: min(1200px, 92vw); }
+  /* Only this page's drill-down dialog (was an unscoped rule that capped
+     every large dialog on the site once this page had loaded). */
+  .cfs-drill-modal .modal-dialog { max-width: min(1500px, 96vw) !important; width: min(1500px, 96vw) !important; }
+  .cfs-drill-modal .form-layout, .cfs-drill-modal .form-page, .cfs-drill-modal .form-section, .cfs-drill-modal .section-body,
+  .cfs-drill-modal .form-column, .cfs-drill-modal .frappe-control { max-width: none !important; width: 100% !important; }
+  /* Fixed column widths that fit the values; the wrapper scrolls sideways
+     on a narrow screen instead of cutting dates and amounts to "...". */
+  table.cfs-drill-tbl { min-width: 1180px; }
+  table.cfs-drill-tbl td.cfs-num, table.cfs-drill-tbl th.cfs-num { text-align: right; font-variant-numeric: tabular-nums; }
   .modal-content { background: #fff !important; }
 
   .cfs-drill-totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
@@ -590,22 +598,28 @@ function showDrillDownDialog(rows, listFilters) {
 		},
 	});
 
+	// Pixel widths sized to the values (DD-MM-YYYY, crore amounts); Particulars
+	// takes the rest. See table.cfs-drill-tbl min-width.
+	const NUM = ['debit_amt', 'credit_amt', 'total'];
 	const cols = [
-		{ key: 'date', label: 'Date', width: '9%' }, { key: 'bank', label: 'Bank', width: '13%' },
-		{ key: 'particulars', label: 'Particulars', width: '28%' },
-		{ key: 'debit_amt', label: 'Debit', width: '10%' }, { key: 'credit_amt', label: 'Credit', width: '10%' }, { key: 'total', label: 'Total', width: '10%' },
-		{ key: 'asset_nature', label: 'Asset Nature', width: '8%' }, { key: 'category', label: 'Category', width: '7%' },
+		{ key: 'date', label: 'Date', width: '104px' }, { key: 'bank', label: 'Bank', width: '150px' },
+		{ key: 'particulars', label: 'Particulars', width: 'auto' },
+		{ key: 'debit_amt', label: 'Debit', width: '140px' }, { key: 'credit_amt', label: 'Credit', width: '140px' }, { key: 'total', label: 'Total', width: '140px' },
+		{ key: 'asset_nature', label: 'Asset Nature', width: '120px' }, { key: 'category', label: 'Category', width: '140px' },
 	];
-	const head = cols.map((c) => `<th style="width:${c.width}">${c.label}</th>`).join('') + `<th style="width:5%"></th>`;
+	const head = cols.map((c) => `<th${NUM.includes(c.key) ? ' class="cfs-num"' : ''} style="width:${c.width}">${c.label}</th>`).join('') + `<th style="width:44px"></th>`;
 	const body = rows.map((row) => {
 		const cells = cols.map((c) => {
 			let v = row[c.key];
-			if (['debit_amt', 'credit_amt', 'total'].includes(c.key)) v = fmt(v);
+			if (NUM.includes(c.key)) return `<td class="cfs-num">${fmt(v)}</td>`;
+			// shown DD-MM-YYYY, sorted by the ISO date (DataTables reads data-order)
+			if (c.key === 'date') return `<td data-order="${frappe.utils.escape_html(v || '')}">${v ? frappe.datetime.str_to_user(v) : ''}</td>`;
 			if (c.key === 'particulars') {
 				const full = frappe.utils.escape_html(v || '');
 				return `<td class="cfs-particulars-cell" title="${full}">${full}</td>`;
 			}
-			return `<td>${v != null ? v : ''}</td>`;
+			const text = frappe.utils.escape_html(v != null ? String(v) : '');
+			return `<td title="${text}">${text}</td>`;
 		}).join('');
 		// target="_blank" + rel="noopener" opens the record in a new tab,
 		// never navigating away from this dialog/page.
@@ -639,6 +653,7 @@ function showDrillDownDialog(rows, listFilters) {
 			</table>
 		</div>`
 	);
+	d.$wrapper.addClass('cfs-drill-modal');
 	d.show();
 	applyDataTable(tableId, { pageLength: 10, order: [[0, 'desc']], scrollX: false, autoWidth: false });
 }
@@ -803,7 +818,7 @@ function renderMonthlyPivot(rows) {
 			</div>
 		</div>
 		<div class="cfs-tbl-scroll"><table class="cfs-tbl cfs-pivot" id="cf-monthly-summary-tbl" style="width:100%"><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot>${footer}</tfoot></table></div>
-		${misKeys.includes(UNCLASSIFIED) ? `<div class="cfs-pivot-note">${__('<b>Not classified yet</b> = Cashflow rows with no New MIS. Classify them in <a href="/desk/cashflow-needs-review">Needs Review</a> or Bank Statement Upload (step 3) and they move into their category here.')}</div>` : ''}`);
+		${misKeys.includes(UNCLASSIFIED) ? `<div class="cfs-pivot-note">${__('<b>Not classified yet</b> = Cashflow rows with no New MIS. Classify them in <a href="{0}">Cashflow Needs Review</a> or Bank Statement Upload (step 3) and they move into their category here.', [frappe.router.make_url(['cashflow-needs-review'])])}</div>` : ''}`);
 
 	// No paging: with groups collapsed the table is short, and paging would
 	// split a group's rows across pages.

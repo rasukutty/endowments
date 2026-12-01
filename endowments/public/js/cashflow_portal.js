@@ -590,12 +590,18 @@ ${design_css()}
 		if (item.workspace) return `ws:${item.workspace}`;
 		return `dt:${item.doctype}`;
 	}
+	// Desk URL prefix of the running Frappe: "/desk" on v16, "/app" on older
+	// versions (live). Hardcoded "/desk/..." gave "Page desk not found" there.
+	function desk_base() {
+		return (frappe.router && frappe.router.make_url && frappe.router.make_url([])) || '/app';
+	}
 	function item_href(item) {
-		if (item.page) return `/desk/${item.page}`;
-		if (item.portal_page) return `/desk/${item.portal_page}`;
-		if (item.report) return `/desk/query-report/${encodeURIComponent(item.report)}`;
-		if (item.workspace) return `/desk/${frappe.router.slug(item.workspace)}`;
-		return `/desk/${frappe.router.slug(item.doctype)}`;
+		const base = desk_base();
+		if (item.page) return `${base}/${item.page}`;
+		if (item.portal_page) return `${base}/${item.portal_page}`;
+		if (item.report) return `${base}/query-report/${encodeURIComponent(item.report)}`;
+		if (item.workspace) return `${base}/${frappe.router.slug(item.workspace)}`;
+		return `${base}/${frappe.router.slug(item.doctype)}`;
 	}
 
 	// Frappe re-applies a list's last filters (saved per user) every time it
@@ -646,8 +652,8 @@ ${design_css()}
 		$sidebar = $(`
 			<aside id="cfp-sidebar" data-portal="${portal.key}" aria-label="${__(portal.nav_label)}">
 				${portal.key !== 'endowment' && can_see({ portal_page: 'endowment-home' })
-					? `<a class="cfp-back" href="/desk/endowment-home" data-key="pp:endowment-home">${icon('chevron', 12)}<span>${__('Endowment')}</span></a>` : ''}
-				<a class="cfp-brand" href="/desk/${portal.landing}">
+					? `<a class="cfp-back" href="${desk_base()}/endowment-home" data-key="pp:endowment-home">${icon('chevron', 12)}<span>${__('Endowment')}</span></a>` : ''}
+				<a class="cfp-brand" href="${desk_base()}/${portal.landing}">
 					<span class="cfp-logo">${icon(portal.logo, 18)}</span>
 					<span class="cfp-brand-name">${__(portal.brand)}</span>
 				</a>
@@ -691,7 +697,9 @@ ${design_css()}
 			const action = $(this).data('action');
 			$menu.removeClass('open');
 			if (action === 'settings') frappe.set_route('Form', 'User', frappe.session.user);
-			else if (action === 'desk') frappe.set_route('/desk'); // v16 Desk home (desktop icons); bare 'Workspaces' renders an empty page
+			// Desk home (v16: desktop icons, older: home workspace). A bare
+			// 'Workspaces' route renders an empty page on v16.
+			else if (action === 'desk') window.location.assign(desk_base());
 			else if (action === 'logout') frappe.app.logout();
 		});
 
@@ -797,7 +805,7 @@ ${design_css()}
 		const ws_portal = ws && PORTALS.find((p) => p.workspace === ws || (p.also_workspaces || {})[ws]);
 		if (ws_portal) {
 			const target = ws_portal.workspace === ws ? ws_portal.landing : ws_portal.also_workspaces[ws];
-			window.history.replaceState(null, '', `/desk/${target}`);
+			window.history.replaceState(null, '', `${desk_base()}/${target}`);
 			frappe.router.route();
 			return;
 		}

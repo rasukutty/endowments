@@ -808,7 +808,7 @@ frappe.pages['pipeline-dashboard'].on_page_load = function (wrapper) {
             field('Fund Members Present', r.fund_members_present_in_the_meeting),
             r.endowment_team ? field('Endowment Team Present', r.endowment_team) : '',
             (r.meeting_docs && r.meeting_docs.length)
-                ? `<div class="pl-gue-field"><span class="pl-gue-fl">Meeting Documents</span><span class="pl-gue-fv">${r.meeting_docs.map(d => `<a href="/desk/fund-document/${encodeURIComponent(d)}" target="_blank" style="display:inline-block;margin-right:6px;margin-bottom:2px">${esc(d)}</a>`).join('')}</span></div>`
+                ? `<div class="pl-gue-field"><span class="pl-gue-fl">Meeting Documents</span><span class="pl-gue-fv">${r.meeting_docs.map(d => `<a href="${frappe.utils.get_form_link('Fund Document', d)}" target="_blank" style="display:inline-block;margin-right:6px;margin-bottom:2px">${esc(d)}</a>`).join('')}</span></div>`
                 : '',
             field('Follow-up?', r.is_there_any_followup),
             r.is_there_any_followup === 'Yes' ? field('Follow-up Date', fmtDate(r.if_yes)) : '',
