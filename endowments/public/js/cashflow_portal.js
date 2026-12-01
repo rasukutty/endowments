@@ -52,61 +52,6 @@
 	// Keep Cashflow's sections in step with the Actions menu on each Cashflow page.
 	const PORTALS = [
 		{
-			key: 'cashflow',
-			brand: 'Cashflow',
-			logo: 'logo',
-			landing: 'cashflow-home',
-			workspace: 'Cashflow Management',
-			desktop_icon: 'Cashflow',
-			nav_label: 'Cashflow navigation',
-			sections: [
-				{
-					label: 'Overview',
-					items: [
-						{ label: 'Home', page: 'cashflow-home', icon: 'home' },
-					],
-				},
-				{
-					label: 'Workflow',
-					items: [
-						{ label: 'Bank Statement Upload', page: 'bank-statement-upload', icon: 'upload' },
-						{ label: 'Needs Review', page: 'cashflow-needs-review', icon: 'alert', badge: 'needs_review' },
-						{ label: 'Duplicate Review', page: 'cashflow-duplicate-review', icon: 'copy' },
-						{ label: 'Sync to Transactions', page: 'sync-to-transactions', icon: 'refresh' },
-						{ label: 'Cashflow Summary', page: 'cashflow-summary', icon: 'chart' },
-						{ label: 'New MIS Map', page: 'new-mis-map', icon: 'grid' },
-					],
-				},
-				{
-					label: 'Data & Masters',
-					items: [
-						{ label: 'Cashflow', doctype: 'Cashflow', icon: 'table' },
-						{ label: 'Transactions', doctype: 'Transactions', icon: 'db' },
-						{ label: 'Cashflow Bank', doctype: 'Cashflow Bank', icon: 'bank' },
-						{ label: 'Classification Rules', doctype: 'Cashflow Classification Rule', icon: 'filter' },
-						{ label: 'Fund Name', doctype: 'fund name', icon: 'tag' },
-					],
-				},
-				{
-					label: 'Other apps',
-					items: [
-						{ label: 'Endowment', portal_page: 'endowment-home', icon: 'landmark' },
-						{ label: 'Investments', portal_page: 'investment-analysis', icon: 'invest' },
-					],
-				},
-			],
-			// Cashflow child/helper doctypes people reach by clicking through.
-			extra_doctypes: ['Cashflow Duplicate Group', 'Cashflow Bank Statement Transaction', 'Bank Statement Import', 'new mis', 'sub category'],
-			badges: {
-				needs_review: {
-					method: 'endowments.endowments.cashflow_utils.api.needs_review_counts',
-					value: (c) => (c && c.pending) || 0,
-					// The review page changes the count - always re-fetch there.
-					refresh_on: ['cashflow-needs-review'],
-				},
-			},
-		},
-		{
 			key: 'investments',
 			brand: 'Investments',
 			logo: 'invest',
@@ -140,7 +85,6 @@
 					label: 'Other apps',
 					items: [
 						{ label: 'Endowment', portal_page: 'endowment-home', icon: 'landmark' },
-						{ label: 'Cashflow', portal_page: 'cashflow-home', icon: 'cash' },
 					],
 				},
 			],
@@ -181,7 +125,8 @@
 						{ label: 'Transaction Report', report: 'Transaction report', icon: 'report' },
 						{ label: 'Document Management', page: 'fund-document-dashboard', icon: 'folder' },
 						{ label: 'Engagement Dashboard', page: 'pipeline-dashboard', icon: 'chat' },
-						{ label: 'Cashflow Summary', portal_page: 'cashflow-summary', icon: 'cash' },
+						{ label: 'Cashflow Overview', page: 'cashflow-home', icon: 'cash' },
+						{ label: 'Cashflow Summary', page: 'cashflow-summary', icon: 'chart' },
 					],
 				},
 				{
@@ -189,6 +134,10 @@
 					items: [
 						{ label: 'Document Upload', page: 'fund-document-upload', icon: 'upload' },
 						{ label: 'Engagements', doctype: 'Pipeline', icon: 'users' },
+						{ label: 'Bank Statement Upload', page: 'bank-statement-upload', icon: 'upload' },
+						{ label: 'Cashflow Review', page: 'cashflow-needs-review', icon: 'alert', badge: 'needs_review' },
+						{ label: 'Cashflow Duplicates', page: 'cashflow-duplicate-review', icon: 'copy' },
+						{ label: 'Sync to Transactions', page: 'sync-to-transactions', icon: 'refresh' },
 						{ label: 'Pivot Report', page: 'pivot-report', icon: 'grid' },
 					],
 				},
@@ -201,19 +150,37 @@
 						{ label: 'Mutual Fund Prices', doctype: 'mutual fund prices', icon: 'db' },
 						{ label: 'AIF Value', doctype: 'AIF value', icon: 'db' },
 						{ label: 'Other Investment Value', doctype: 'other investment value', icon: 'db' },
+						{ label: 'Cashflow', doctype: 'Cashflow', icon: 'table' },
+						{ label: 'Transactions', doctype: 'Transactions', icon: 'db' },
+						{ label: 'Cashflow Bank', doctype: 'Cashflow Bank', icon: 'bank' },
+						{ label: 'Classification Rules', doctype: 'Cashflow Classification Rule', icon: 'filter' },
+						{ label: 'Fund Name', doctype: 'fund name', icon: 'tag' },
+						{ label: 'New MIS Map', page: 'new-mis-map', icon: 'grid' },
 					],
 				},
 				{
 					label: 'Other apps',
 					items: [
-						// These open their own portal (own sidebar).
-						{ label: 'Cashflow', portal_page: 'cashflow-home', icon: 'cash' },
+						// Opens its own portal (own sidebar).
 						{ label: 'Investments', portal_page: 'investment-analysis', icon: 'invest' },
 					],
 				},
 			],
-			extra_doctypes: ['Pipeline Details', 'Fund Document', 'fund master data', 'ISIN Ticker', 'Transaction'],
-			badges: {},
+			// Cashflow used to be its own portal; its old workspace and desk
+			// icon now open here.
+			also_workspaces: { 'Cashflow Management': 'cashflow-home' },
+			also_desktop_icons: { Cashflow: 'cashflow-home' },
+			extra_doctypes: ['Pipeline Details', 'Fund Document', 'fund master data', 'ISIN Ticker', 'Transaction',
+				// Cashflow child/helper doctypes people reach by clicking through.
+				'Cashflow Duplicate Group', 'Cashflow Bank Statement Transaction', 'Bank Statement Import', 'new mis', 'sub category'],
+			badges: {
+				needs_review: {
+					method: 'endowments.endowments.cashflow_utils.api.needs_review_counts',
+					value: (c) => (c && c.pending) || 0,
+					// The review page changes the count - always re-fetch there.
+					refresh_on: ['cashflow-needs-review'],
+				},
+			},
 		},
 	];
 
@@ -254,43 +221,59 @@
   /* Tokens - redefining each page's own :root variables on body wins for
      everything inside the page. */
   body.cf-portal {
-    --ink: #0f1b2d; --ink-700: #3c4a5d; --ink-500: #6b7a90; --accent-dk: #0b2e55;
-    --line: #e4e8ee; --line-soft: #eef1f5;
-    --surface: #ffffff; --canvas: #f4f6f9; --canvas-alt: #f8fafc;
-    --primary: #468ddc; --primary-dk: #2f74c0; --primary-tint: #ecf3fc; --primary-line: #bcd6f3;
+    --ink: #162132; --ink-700: #3D4859; --ink-500: #6B7689; --accent-dk: #0b2e55;
+    --line: #D9DEE6; --line-soft: #E8ECF1;
+    --surface: #ffffff; --canvas: #F2F4F7; --canvas-alt: #F7F8FA;
+    --primary: #335FFF; --primary-dk: #2448DB; --primary-tint: #E5EBFF; --primary-line: #C7D3FF;
     --amber: #b45309; --amber-tint: #fff7ea; --amber-line: #fbe3bd;
     --green: #15803d; --green-tint: #effaf3; --green-line: #cdebd8;
     --red: #b91c1c; --red-tint: #fdf0f0; --red-line: #f5d0d0;
-    --slate: #475569; --slate-tint: #eef1f5; --slate-line: #e4e8ee;
+    --slate: #475569; --slate-tint: #E8ECF1; --slate-line: #D9DEE6;
     --r-sm: 7px; --r: 10px; --r-lg: 12px;
     --sh-sm: 0 1px 2px rgba(15, 27, 45, .04);
     --sh: 0 8px 24px rgba(15, 27, 45, .08);
     --gap: 20px;
 
-    --bg-color: #f4f6f9; --fg-color: #ffffff; --card-bg: #ffffff; --navbar-bg: #ffffff;
-    --surface-white: #ffffff; --surface-gray-1: #f8fafc; --control-bg: #ffffff;
-    --border-color: #e4e8ee; --subtle-fg: #f8fafc; --subtle-accent: #eef1f5;
-    --text-color: #3c4a5d; --heading-color: #0f1b2d; --btn-primary: #468ddc;
-    background: #f4f6f9 !important;
+    --bg-color: #F2F4F7; --fg-color: #ffffff; --card-bg: #ffffff; --navbar-bg: #ffffff;
+    --surface-white: #ffffff; --surface-gray-1: #F7F8FA; --control-bg: #ffffff;
+    --border-color: #D9DEE6; --subtle-fg: #F7F8FA; --subtle-accent: #E8ECF1;
+    --text-color: #3D4859; --heading-color: #162132; --btn-primary: #335FFF;
+    background: #F2F4F7 !important;
   }
   body.cf-portal .main-section, body.cf-portal .page-container, body.cf-portal .page-body,
-  body.cf-portal .layout-main-section-wrapper { background: #f4f6f9 !important; }
+  body.cf-portal .layout-main-section-wrapper { background: #F2F4F7 !important; }
 
   /* Typography */
-  body.cf-portal, body.cf-portal * { font-family: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif !important; }
+  body.cf-portal, body.cf-portal *:not(code):not(pre):not(kbd) { font-family: var(--cfp-font) !important; }
   body.cf-portal { letter-spacing: normal !important; }
   ${S('type-btn', '.active')}, ${S('type-btn', '.selected')} { border-color: var(--primary) !important; background: var(--primary-tint) !important; }
 
-  /* Frappe page bar: quiet breadcrumb strip; the page header below is the title */
-  body.cf-portal .page-head { background: #fff !important;
-    border-bottom: 1px solid var(--line) !important; }
-  body.cf-portal .page-head .title-text { font-size: 15px !important; font-weight: 600 !important; color: var(--ink) !important; }
+  /* Frappe page bar: Timetabling's blue top bar with a thin amber line under it */
+  body.cf-portal { --cfp-top: #2F57EB; --cfp-top-hover: #2850E0; --cfp-top-line: rgba(255, 255, 255, .35); }
+  [data-theme="dark"] body.cf-portal { --cfp-top: #0B1230; --cfp-top-hover: #141D43; --cfp-top-line: rgba(255, 255, 255, .2); }
+  body.cf-portal .page-head { background: var(--cfp-top) !important; color: #fff !important;
+    border-bottom: 3px solid var(--cfp-brand-2, #F5AB00) !important; }
+  body.cf-portal .page-head .title-text, body.cf-portal .page-head .page-title,
+  body.cf-portal .page-head .title-area, body.cf-portal .page-head .title-area a,
+  body.cf-portal .page-head .title-area svg, body.cf-portal .page-head .breadcrumb-container,
+  body.cf-portal .page-head .breadcrumb-container a, body.cf-portal .page-head .breadcrumb-container svg {
+    color: #fff !important; stroke: currentColor; }
+  body.cf-portal .page-head .title-text { font-size: 15px !important; font-weight: 700 !important; }
   body.cf-portal .page-head .btn { height: 32px; border-radius: 8px !important; font-size: 13px !important; font-weight: 500 !important; box-shadow: none !important; }
+  /* On the blue bar: outline buttons in white, the primary action as a white button */
   body.cf-portal .page-head .btn-default, body.cf-portal .page-head .btn-secondary,
   body.cf-portal .page-head .actions-btn-group > .btn {
-    background: #fff !important; color: var(--ink-700) !important; border: 1px solid var(--line) !important;
+    background: rgba(255, 255, 255, .1) !important; color: #fff !important; border: 1px solid var(--cfp-top-line) !important;
   }
-  body.cf-portal .page-head .btn-default:hover, body.cf-portal .page-head .actions-btn-group > .btn:hover { background: var(--canvas-alt) !important; }
+  body.cf-portal .page-head .btn-default svg, body.cf-portal .page-head .btn-secondary svg,
+  body.cf-portal .page-head .actions-btn-group > .btn svg { color: #fff !important; stroke: currentColor; }
+  body.cf-portal .page-head .btn-default:hover, body.cf-portal .page-head .btn-secondary:hover,
+  body.cf-portal .page-head .actions-btn-group > .btn:hover { background: rgba(255, 255, 255, .2) !important; }
+  body.cf-portal .page-head .btn-primary { background: #fff !important; color: var(--cfp-top) !important; border: 1px solid #fff !important; }
+  body.cf-portal .page-head .btn-primary:hover { background: #E6EBFF !important; }
+  /* status pill ("Not Saved" ...): readable on blue; Frappe leaves an empty one in place on pages */
+  body.cf-portal .page-head .indicator-pill:not(:empty) { background: rgba(255, 255, 255, .9) !important; }
+  body.cf-portal .page-head .indicator-pill:empty { display: none !important; }
 
   /* Page frame + header: a white title card with a tinted icon badge */
   ${S('wrap')} { background: transparent !important; padding: 24px 28px 64px !important; }
@@ -302,6 +285,9 @@
   ${S('page-header-icon', ' svg')} { width: 22px; height: 22px; }
   ${S('page-title')} { font-size: 22px !important; font-weight: 700 !important; letter-spacing: -.35px !important;
     color: var(--ink) !important; line-height: 1.25 !important; margin: 0 0 3px !important; }
+  /* Timetabling's second brand colour: a short amber underline under the title */
+  ${S('page-title', '::after')} { content: ''; display: block; width: 44px; height: 4px; margin-top: 8px;
+    border-radius: 99px; background: var(--cfp-brand-2, #F5AB00); }
   ${S('page-sub')} { font-size: 13px !important; color: var(--ink-500) !important; line-height: 1.5; margin: 0 !important; }
 
   /* Cards */
@@ -439,16 +425,16 @@
      the portal teal and the page background to the portal grey; their
      green / red / amber status colours are left alone. */
   body.cf-portal, body.cf-portal .aif-wrap, body.cf-portal .mf-wrap, body.cf-portal .mis-wrap {
-    --brand: #468ddc !important; --brand-2: #2f74c0 !important; --brand-soft: #ecf3fc !important;
-    --bg-0: #f4f6f9 !important;
-    --pl-bg: #f4f6f9 !important; --pl-blue: #0b2e55 !important; --pl-accent: #468ddc !important;
-    --blue: #3a80cf !important; --blue-md: #468ddc !important; --blue-dk: #2f74c0 !important;
-    --blue-lt: #ecf3fc !important; --blue-bd: #bcd6f3 !important;
+    --brand: #335FFF !important; --brand-2: #2448DB !important; --brand-soft: #E5EBFF !important;
+    --bg-0: #F2F4F7 !important;
+    --pl-bg: #F2F4F7 !important; --pl-blue: #0b2e55 !important; --pl-accent: #335FFF !important;
+    --blue: #335FFF !important; --blue-md: #335FFF !important; --blue-dk: #2448DB !important;
+    --blue-lt: #E5EBFF !important; --blue-bd: #C7D3FF !important;
   }
 
-  body.cf-portal .fa { --brand: #468ddc !important; --brand2: #2f74c0 !important; --brandSoft: #ecf3fc !important; --bg0: #f4f6f9 !important; }
-  body.cf-portal table.pl-table tbody tr.pl-data-row.row-selected { background: #ecf3fc !important; }
-  body.cf-portal .pl-group-action { background: #ecf3fc !important; border-color: #bcd6f3 !important; }
+  body.cf-portal .fa { --brand: #335FFF !important; --brand2: #2448DB !important; --brandSoft: #E5EBFF !important; --bg0: #F2F4F7 !important; }
+  body.cf-portal table.pl-table tbody tr.pl-data-row.row-selected { background: #E5EBFF !important; }
+  body.cf-portal .pl-group-action { background: #E5EBFF !important; border-color: #C7D3FF !important; }
 
   /* Frappe list / form views of the Cashflow doctypes */
   body.cf-portal .frappe-list, body.cf-portal .layout-main-section.frappe-card, body.cf-portal .form-page .form-section {
@@ -463,19 +449,23 @@
 		if (document.getElementById('cfp-styles')) return;
 		if (!document.getElementById('cfp-fonts')) {
 			$('<link id="cfp-fonts" rel="stylesheet">')
-				.attr('href', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap')
+				.attr('href', 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Merriweather:wght@300;400;700;900&display=swap')
 				.appendTo('head');
 		}
 		$('<style id="cfp-styles">').text(`
+  /* Same palette and type as the Timetabling app: white sidebar, blue
+     accent, amber as the second brand colour, Merriweather. */
   :root {
-    --cfp-bg: #468ddc; --cfp-line: rgba(255, 255, 255, .18); --cfp-ink: #ffffff; --cfp-ink-2: rgba(255, 255, 255, .95);
-    --cfp-muted: rgba(255, 255, 255, .82); --cfp-hover: rgba(255, 255, 255, .12); --cfp-active-bg: rgba(255, 255, 255, .22);
-    --cfp-accent: #ffffff; --cfp-accent-ink: #468ddc; --cfp-menu-bg: #3a7fcc; --cfp-width: 248px;
+    --cfp-bg: #FFFFFF; --cfp-line: #D9DEE6; --cfp-ink: #162132; --cfp-ink-2: #162132;
+    --cfp-muted: #566175; --cfp-hover: #F7F8FA; --cfp-active-bg: #E5EBFF; --cfp-active-ink: #335FFF;
+    --cfp-accent: #E5EBFF; --cfp-accent-ink: #2448DB; --cfp-brand-2: #F5AB00; --cfp-on-brand-2: #2A1A00;
+    --cfp-menu-bg: #FFFFFF; --cfp-width: 248px;
+    --cfp-font: 'Merriweather', Georgia, 'Times New Roman', serif;
   }
   [data-theme="dark"] {
-    --cfp-bg: #2f6fb5; --cfp-line: rgba(255, 255, 255, .16); --cfp-ink: #ffffff; --cfp-ink-2: rgba(255, 255, 255, .92);
-    --cfp-muted: rgba(255, 255, 255, .75); --cfp-hover: rgba(255, 255, 255, .10); --cfp-active-bg: rgba(255, 255, 255, .18);
-    --cfp-accent: #ffffff; --cfp-accent-ink: #2f6fb5; --cfp-menu-bg: #2a64a5;
+    --cfp-bg: #151F2B; --cfp-line: #2B3848; --cfp-ink: #E3E9F0; --cfp-ink-2: #E3E9F0;
+    --cfp-muted: #A3AFC0; --cfp-hover: #1A2633; --cfp-active-bg: #1E2A57; --cfp-active-ink: #93A9FF;
+    --cfp-accent: #1E2A57; --cfp-accent-ink: #93A9FF; --cfp-menu-bg: #151F2B;
   }
 
   body.cf-portal .body-sidebar-container { display: none !important; }
@@ -486,34 +476,40 @@ ${design_css()}
     display: none; flex: 0 0 var(--cfp-width); width: var(--cfp-width);
     position: sticky; top: 0; height: 100vh; z-index: 1021;
     background: var(--cfp-bg); border-right: 1px solid var(--cfp-line);
-    flex-direction: column; font-family: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+    flex-direction: column; font-family: var(--cfp-font);
     letter-spacing: 0;
   }
   body.cf-portal #cfp-sidebar { display: flex; }
 
-  .cfp-back { display: flex; align-items: center; gap: 6px; padding: 14px 22px 0; font-size: 12px; font-weight: 500;
+  /* The brand row continues the blue top bar (same height, same amber
+     line), like Timetabling's full-width header; the back link sits just
+     below it so the two bands line up on every page. */
+  #cfp-sidebar > .cfp-brand { order: 0; } #cfp-sidebar > .cfp-back { order: 1; }
+  #cfp-sidebar > .cfp-nav { order: 2; } #cfp-sidebar > .cfp-footer { order: 3; }
+  .cfp-back { display: flex; align-items: center; gap: 6px; padding: 12px 22px 0; font-size: 12px; font-weight: 500;
     color: var(--cfp-muted) !important; text-decoration: none !important; }
   .cfp-back:hover { color: var(--cfp-ink) !important; }
   .cfp-back svg { transform: rotate(-90deg); }
-  .cfp-back + .cfp-brand { padding-top: 10px; }
-  .cfp-brand { display: flex; align-items: center; gap: 12px; padding: 22px 20px 18px; text-decoration: none !important; }
-  .cfp-logo { width: 34px; height: 34px; border-radius: 8px; background: #f39200; color: #ffffff;  /* logo orange */
+  .cfp-brand { display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 48px; flex: 0 0 48px;
+    padding: 0 18px; text-decoration: none !important; background: var(--cfp-top, #2F57EB);
+    border-bottom: 3px solid var(--cfp-brand-2, #F5AB00); }
+  .cfp-logo { width: 30px; height: 30px; border-radius: 8px; background: var(--cfp-brand-2); color: var(--cfp-on-brand-2);
     display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .cfp-brand-name { font-size: 17px; font-weight: 700; letter-spacing: -.2px; color: var(--cfp-ink); }
+  .cfp-brand-name { font-size: 17px; font-weight: 700; letter-spacing: -.2px; color: #fff; }
 
   .cfp-nav { flex: 1 1 auto; overflow-y: auto; padding: 4px 12px 16px; }
-  .cfp-section-label { font-size: 10.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase;
+  .cfp-section-label { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
     color: var(--cfp-muted); padding: 18px 10px 8px; }
-  .cfp-item { display: flex; align-items: center; gap: 11px; padding: 8px 10px; margin: 1px 0; border-radius: 7px;
-    color: var(--cfp-ink-2) !important; font-size: 13px; font-weight: 450; text-decoration: none !important;
+  .cfp-item { display: flex; align-items: center; gap: 11px; padding: 8px 10px; margin: 1px 0; border-radius: 8px;
+    color: var(--cfp-ink-2) !important; font-size: 13.5px; font-weight: 400; text-decoration: none !important;
     cursor: pointer; transition: background .12s; }
   .cfp-item:hover { background: var(--cfp-hover); }
-  .cfp-item svg { flex-shrink: 0; opacity: .85; }
-  .cfp-item.active { background: var(--cfp-active-bg); color: var(--cfp-ink) !important; font-weight: 600;
-    box-shadow: inset 3px 0 0 #f39200; }
-  .cfp-item.active svg { color: #ffa826; opacity: 1; }
+  .cfp-item svg { flex-shrink: 0; opacity: .8; }
+  .cfp-item.active { background: var(--cfp-active-bg); color: var(--cfp-active-ink) !important; font-weight: 700;
+    box-shadow: inset 4px 0 0 var(--cfp-brand-2); }
+  .cfp-item.active svg { color: var(--cfp-active-ink); opacity: 1; }
   .cfp-label { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cfp-badge { background: #f59e0b; color: #1f2937; font-size: 10.5px; font-weight: 600;
+  .cfp-badge { background: var(--cfp-brand-2); color: var(--cfp-on-brand-2); font-size: 11px; font-weight: 600;
     line-height: 1; padding: 3px 7px; border-radius: 999px; min-width: 20px; text-align: center; }
   .cfp-badge:empty { display: none; }
 
@@ -527,7 +523,7 @@ ${design_css()}
   .cfp-user > svg { color: var(--cfp-muted); }
   .cfp-menu { display: none; position: absolute; left: 12px; right: 12px; bottom: calc(100% - 4px);
     background: var(--cfp-menu-bg); border: 1px solid var(--cfp-line); border-radius: 8px; padding: 5px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .14); }
   .cfp-menu.open { display: block; }
   .cfp-menu a { display: block; padding: 7px 10px; border-radius: 5px; font-size: 13px; color: var(--cfp-ink-2) !important;
     text-decoration: none !important; cursor: pointer; }
@@ -547,7 +543,7 @@ ${design_css()}
   }
   body.cf-portal #freeze::before {
     content: ''; position: absolute; top: 0; left: 0; height: 3px; width: 40%;
-    background: linear-gradient(90deg, rgba(243, 146, 0, 0), #f39200, rgba(243, 146, 0, 0));
+    background: linear-gradient(90deg, rgba(245, 171, 0, 0), #F5AB00, rgba(245, 171, 0, 0));
     animation: cfp-bar 1s ease-in-out infinite;
   }
   @keyframes cfp-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
@@ -561,15 +557,15 @@ ${design_css()}
   @keyframes cfp-fade-in { to { opacity: 1; } }
   body.cf-portal #freeze .freeze-message {
     display: inline-flex !important; align-items: center; gap: 10px; margin: 0 !important; padding: 9px 16px 9px 12px !important;
-    background: #fff !important; border: 1px solid #e4e8ee; border-radius: 99px; box-shadow: 0 8px 24px rgba(15, 27, 45, .12);
+    background: #fff !important; border: 1px solid #D9DEE6; border-radius: 99px; box-shadow: 0 8px 24px rgba(15, 27, 45, .12);
   }
   body.cf-portal #freeze .freeze-message::before {
-    content: ''; width: 15px; height: 15px; border-radius: 50%; border: 2px solid #cdeee9; border-top-color: #468ddc;
+    content: ''; width: 15px; height: 15px; border-radius: 50%; border: 2px solid #cdeee9; border-top-color: #335FFF;
     animation: cfp-spin .7s linear infinite; flex-shrink: 0;
   }
   @keyframes cfp-spin { to { transform: rotate(360deg); } }
   body.cf-portal #freeze .freeze-message .lead { margin: 0 !important; font-size: 13px !important; font-weight: 500 !important;
-    color: #0f1b2d !important; line-height: 1.2 !important; }
+    color: #162132 !important; line-height: 1.2 !important; }
 
   #cfp-toggle { display: none; }
   @media (max-width: 991px) {
@@ -797,9 +793,11 @@ ${design_css()}
 
 		// A portal's workspace opens the portal instead. replaceState keeps
 		// the Back button from bouncing between the two.
-		const ws_portal = route[0] === 'Workspaces' && PORTALS.find((p) => p.workspace === route[route.length - 1]);
+		const ws = route[0] === 'Workspaces' && route[route.length - 1];
+		const ws_portal = ws && PORTALS.find((p) => p.workspace === ws || (p.also_workspaces || {})[ws]);
 		if (ws_portal) {
-			window.history.replaceState(null, '', `/desk/${ws_portal.landing}`);
+			const target = ws_portal.workspace === ws ? ws_portal.landing : ws_portal.also_workspaces[ws];
+			window.history.replaceState(null, '', `/desk/${target}`);
 			frappe.router.route();
 			return;
 		}
@@ -822,12 +820,17 @@ ${design_css()}
 		// Each portal's Desktop Icon (desktop_icon/*.json) is an External
 		// link, which Frappe opens in a new browser tab - open the portal in
 		// the same tab instead (Ctrl/Cmd-click still opens a new one).
+		const icon_routes = {};
 		PORTALS.forEach((p) => {
-			$(document).on('click', `.desktop-icon[data-id="${p.desktop_icon}"]`, (e) => {
+			icon_routes[p.desktop_icon] = p.landing;
+			Object.assign(icon_routes, p.also_desktop_icons || {});
+		});
+		Object.entries(icon_routes).forEach(([icon_id, route]) => {
+			$(document).on('click', `.desktop-icon[data-id="${icon_id}"]`, (e) => {
 				if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
 				if ($(e.currentTarget).closest('[data-mode="edit"], .edit-mode').length) return;
 				e.preventDefault();
-				frappe.set_route(p.landing);
+				frappe.set_route(route);
 			});
 		});
 		// Covers a hard refresh straight onto a portal URL, in case the first

@@ -16,6 +16,8 @@ import re
 import frappe
 from frappe import _
 
+from endowments.endowments.doctype.transactions.transactions import unit_cost_for
+
 # A Cashflow row only qualifies for sync if it actually has SOMETHING to
 # contribute to the Transaction master (an ISIN, New MIS, or Type) - a row
 # that was never classified has nothing worth recording, and creating a
@@ -230,7 +232,9 @@ def build_transaction_legs(cf, bank_accounts, rates=None):
 		"gain_tax_rate": cf.get("gain_tax_rate"),
 		"entity_max_tax_rate": cf.get("entity_max_tax_rate"),
 		"quantity": cf.get("quantity"),
-		"unit_cost": cf.get("unit_cost"),
+		# Worked out, never entered: Total Cost / Quantity (Transactions
+		# recomputes the same on save).
+		"unit_cost": unit_cost_for(amount, cf.get("quantity")),
 		"transaction_type": security_type,
 		# Interest is income on the holding, not a change in its cost.
 		"value_at_cost": 0 if ttype == "Interest" else -signed,

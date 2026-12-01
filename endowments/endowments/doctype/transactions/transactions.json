@@ -101,6 +101,7 @@
    "precision": "3"
   },
   {
+   "description": "Worked out as Total Cost \u00f7 Quantity when the record is created, when blank, or when Quantity or Total Cost changes.",
    "fieldname": "unit_cost",
    "fieldtype": "Float",
    "in_list_view": 1,
@@ -209,7 +210,7 @@
  "hide_toolbar": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-28 15:30:00.000000",
+ "modified": "2026-12-01 15:16:12.541363",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Transactions",

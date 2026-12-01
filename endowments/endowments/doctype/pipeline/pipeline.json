@@ -24,6 +24,7 @@
  "fields": [
   {
    "fieldname": "fund",
+   "in_standard_filter": 1,
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Fund",
@@ -60,6 +61,7 @@
   {
    "depends_on": "eval:doc.nature_of_the_engagement==\"Pipeline\"",
    "fieldname": "status",
+   "in_standard_filter": 1,
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
@@ -78,6 +80,7 @@
   },
   {
    "fieldname": "is_there_any_followup",
+   "in_standard_filter": 1,
    "fieldtype": "Select",
    "label": "Is there any followup?",
    "options": "\nYes\nNo",
@@ -91,6 +94,7 @@
   },
   {
    "fieldname": "nature_of_the_engagement",
+   "in_standard_filter": 1,
    "fieldtype": "Select",
    "label": "Nature of the Engagement",
    "options": "\nPipeline\nActive Investment\nGeneral Meeting\nInternal Meeting\nOthers",
@@ -112,7 +116,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-23 10:49:26.979107",
+ "modified": "2026-12-01 15:51:06.371010",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "Pipeline",
