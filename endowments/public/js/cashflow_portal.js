@@ -592,8 +592,12 @@ ${design_css()}
 	}
 	// Desk URL prefix of the running Frappe: "/desk" on v16, "/app" on older
 	// versions (live). Hardcoded "/desk/..." gave "Page desk not found" there.
+	// make_url([]) is NOT the prefix: on v15 it returns the user's default
+	// workspace (e.g. "/app/build"), which sent every link into Build. Build a
+	// real path and strip the last segment: "/app/x" -> "/app", "/desk/x" -> "/desk".
 	function desk_base() {
-		return (frappe.router && frappe.router.make_url && frappe.router.make_url([])) || '/app';
+		const url = (frappe.router && frappe.router.make_url && frappe.router.make_url(['x'])) || '/app/x';
+		return url.slice(0, url.lastIndexOf('/')) || '/app';
 	}
 	function item_href(item) {
 		const base = desk_base();
