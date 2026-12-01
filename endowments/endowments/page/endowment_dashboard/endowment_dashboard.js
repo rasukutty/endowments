@@ -3032,6 +3032,10 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         if (host) host.innerHTML = "";
         const totalH = computeTableHeight();
         host.style.height = totalH + "px";
+        // Hidden until the groups are collapsed below - otherwise every fund
+        // and transaction row (with Entity / Date / Type) flashes for a
+        // moment before folding into the group totals.
+        host.style.visibility = "hidden";
 
         const dt = new frappe.DataTable("#dt", {
             columns: columns,
@@ -3047,7 +3051,11 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         currentMetricLabel = page.main.find('#modal-title').text() || "Drilldown";
 
         setTimeout(() => {
-            dt.rowmanager.collapseAllNodes();
+            try {
+                dt.rowmanager.collapseAllNodes();
+            } finally {
+                host.style.visibility = "";  // always show it, even if collapsing failed
+            }
             try { dt.style.setBodyStyle(); } catch (e) { /* noop */ }
 
             // Highlight the TOTAL row. We can't rely on positional index
