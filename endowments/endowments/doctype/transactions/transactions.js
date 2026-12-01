@@ -87,7 +87,7 @@ function cf_render_related(frm, body, data) {
 		<div class="cf-rel">
 			<div class="cf-pair-head">
 				<div class="cf-pair-head-main">
-					<div class="cf-rel-holding">${__("Pushed from Cashflow")} <a href="/desk/cashflow/${encodeURIComponent(cf.name)}">${esc(cf.name)}</a></div>
+					<div class="cf-rel-holding">${__("Pushed from Cashflow")} <a href="${frappe.utils.get_form_link("Cashflow", cf.name)}">${esc(cf.name)}</a></div>
 					<div class="cf-rel-sub">${esc(cf.date ? frappe.datetime.str_to_user(cf.date) : "")}${cf.bank ? ` · ${esc(cf.bank)}` : ""}</div>
 					${cf.particulars ? `<div class="cf-pair-part" title="${esc(cf.particulars)}">${esc(cf.particulars)}</div>` : ""}
 				</div>

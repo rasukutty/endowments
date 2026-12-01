@@ -105,7 +105,7 @@
 			return `
 				<tr class="cfl-sum" data-i="${i}" tabindex="0" role="button" aria-expanded="false">
 					<td><span class="cfl-caret">›</span></td>
-					<td><a class="cfl-id" href="/desk/cashflow/${encodeURIComponent(r.name)}" target="_blank">${esc(r.name)}</a>
+					<td><a class="cfl-id" href="${frappe.utils.get_form_link("Cashflow", r.name)}" target="_blank">${esc(r.name)}</a>
 						<span class="cfl-dir">${esc(r.date ? frappe.datetime.str_to_user(r.date) : "")} · ${esc(r.bank || "")}</span></td>
 					<td class="cfl-sum-part"><div title="${esc(r.particulars || "")}">${esc(r.particulars || "")}</div></td>
 					<td class="r"><b>${esc(money(Math.abs(r.amount_with_sign)))}</b><span class="cfl-dir">${moneyIn ? __("Money in") : __("Money out")}</span></td>
