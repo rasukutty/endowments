@@ -100,3 +100,32 @@ class TestTransactions(IntegrationTestCase):
 				get_filter_options()
 		finally:
 			frappe.set_user("Administrator")
+
+
+class TestUnitCost(IntegrationTestCase):
+	def _new(self, quantity, total_cost, unit_cost=None):
+		return frappe.get_doc({
+			"doctype": "Transactions", "isin": "_T_UC_ISIN", "entity": "TEST ENTITY",
+			"transaction_type": "Buy", "transaction_date": "2026-08-31",
+			"quantity": quantity, "total_cost": total_cost, "unit_cost": unit_cost,
+		}).insert(ignore_permissions=True)
+
+	def test_new_record_gets_total_cost_over_quantity(self):
+		doc = self._new(500, 1_000_000, unit_cost=99)  # an entered value is replaced
+		self.assertAlmostEqual(doc.unit_cost, 2000)
+
+	def test_no_quantity_leaves_unit_cost_alone(self):
+		doc = self._new(0, 1_000_000)
+		self.assertFalse(doc.unit_cost)
+
+	def test_existing_market_price_kept_until_numbers_change(self):
+		doc = self._new(1000, 1_007_869_068.49)
+		# An imported bond quoted per 100 of face value, not cost / quantity.
+		frappe.db.set_value("Transactions", doc.name, "unit_cost", 100.7634)
+		doc = frappe.get_doc("Transactions", doc.name)
+		doc.fund_name = "Renamed"
+		doc.save(ignore_permissions=True)
+		self.assertAlmostEqual(doc.unit_cost, 100.7634)
+		doc.quantity = 2000
+		doc.save(ignore_permissions=True)
+		self.assertAlmostEqual(doc.unit_cost, 1_007_869_068.49 / 2000)

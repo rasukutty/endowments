@@ -13,3 +13,4 @@ endowments.patches.v1_0.copy_cashflow_pushes_to_transactions
 endowments.patches.v1_0.set_transaction_type_from_cashflow_category
 endowments.patches.v1_0.set_asset_group_on_pushed_transactions
 endowments.patches.v1_0.fill_tax_rates_on_pushed_transactions
+endowments.patches.v1_0.fill_unit_cost_on_pushed_transactions

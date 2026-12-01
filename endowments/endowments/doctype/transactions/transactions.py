@@ -3,6 +3,7 @@
 
 import frappe
 from frappe.model.document import Document
+from frappe.utils import flt
 
 # Literal "no value" placeholders used in isin / fund_name / new_mis instead
 # of leaving them blank (same list as the Transaction doctype and
@@ -15,8 +16,31 @@ def _clean(value):
 	return value if value and value.upper() not in _PLACEHOLDER_VALUES else None
 
 
+def unit_cost_for(total_cost, quantity):
+	"""Unit Cost = Total Cost / Quantity (both as positive magnitudes, as
+	stored in existing Transactions). None when there is no quantity, e.g.
+	the bank-account leg or an Interest row."""
+	quantity = abs(flt(quantity))
+	if not quantity:
+		return None
+	return abs(flt(total_cost)) / quantity
+
+
 class Transactions(Document):
-	pass
+	def validate(self):
+		self.set_unit_cost()
+
+	def set_unit_cost(self):
+		"""Unit Cost is worked out, not entered: Total Cost / Quantity. It is
+		(re)set on a new record, when blank, or when Quantity or Total Cost
+		changes - so older records whose Unit Cost is a market price (bonds
+		quoted per 100 of face value) keep it unless those numbers change."""
+		if not flt(self.quantity):
+			return
+		changed = self.is_new() or not flt(self.unit_cost) \
+			or self.has_value_changed("quantity") or self.has_value_changed("total_cost")
+		if changed:
+			self.unit_cost = unit_cost_for(self.total_cost, self.quantity)
 
 
 # Related transactions are those of the same holding: same ISIN + Entity,

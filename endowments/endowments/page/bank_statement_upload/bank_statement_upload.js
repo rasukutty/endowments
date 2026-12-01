@@ -120,7 +120,9 @@ $('<style id="bsu-styles">').text(`
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
 
-  .bsu-bank-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; align-items: end; }
+  .bsu-bank-note { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; font-size: 12.5px; color: var(--ink-500); }
+  .bsu-bank-note b { color: var(--ink-700); font-weight: 600; }
+  #bsu-bulk-row .bsu-btn { margin-left: auto; flex-shrink: 0; }
 
   .bsu-btn { padding: 7px 16px; border-radius: var(--r-sm); font-size: 12.5px; font-weight: 600; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--ink-700); height: 32px; display: inline-flex; align-items: center; gap: 6px; }
   .bsu-btn:hover:not(:disabled) { background: var(--canvas-alt); border-color: var(--ink-500); }
@@ -131,7 +133,7 @@ $('<style id="bsu-styles">').text(`
   .bsu-nav-row { display: flex; justify-content: space-between; margin-top: var(--gap); }
 
   .bsu-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: var(--gap); }
-  #bsu-quantity-stat-row { grid-template-columns: repeat(5, 1fr); }
+  #bsu-quantity-stat-row { grid-template-columns: repeat(3, 1fr); }
   .bsu-stat { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--sh-sm); }
   .bsu-stat.clickable { cursor: pointer; transition: box-shadow .12s; }
   .bsu-stat.clickable:hover { box-shadow: var(--sh); }
@@ -182,7 +184,7 @@ $('<style id="bsu-styles">').text(`
 
   input[type="checkbox"].bsu-row-check, #bsu-check-all { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
   input[type="checkbox"].bsu-qty-row-check, #bsu-qty-check-all { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
-  .bsu-qty-input, .bsu-unit-cost-input {
+  .bsu-qty-input {
     width: 110px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px;
     font-size: 12.5px; color: var(--ink); background: var(--surface); outline: none; font-family: inherit;
   }
@@ -190,7 +192,7 @@ $('<style id="bsu-styles">').text(`
     box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 10px;
     font-size: 12.5px; color: var(--ink); background: var(--surface); outline: none; font-family: inherit; cursor: pointer;
   }
-  .bsu-qty-input:focus, .bsu-unit-cost-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-tint); }
+  .bsu-qty-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-tint); }
 
   .bsu-readonly-banner {
     display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: var(--ink-700);
@@ -270,7 +272,7 @@ $('<style id="bsu-styles">').text(`
   .bsu-field textarea { resize: vertical; min-height: 60px; }
   .bsu-panel-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); background: var(--canvas-alt); }
 
-  @media (max-width: 1100px) { .bsu-stat-row { grid-template-columns: repeat(2, 1fr); } #bsu-quantity-stat-row { grid-template-columns: repeat(2, 1fr); } .bsu-bank-row { grid-template-columns: 1fr; } }
+  @media (max-width: 1100px) { .bsu-stat-row { grid-template-columns: repeat(2, 1fr); } #bsu-quantity-stat-row { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 600px) { .bsu-wrap { padding: 14px 16px 40px; } .bsu-stat-row { grid-template-columns: 1fr; } }
 `).appendTo('head');
 
@@ -321,7 +323,7 @@ page.main.html(`
     <div class="bsu-tab active" data-tab="1"><span class="bsu-tab-num">1</span><span class="bsu-tab-label">Upload</span></div>
     <div class="bsu-tab" data-tab="2"><span class="bsu-tab-num">2</span><span class="bsu-tab-label">Insert into Cashflow</span></div>
     <div class="bsu-tab" data-tab="3"><span class="bsu-tab-num">3</span><span class="bsu-tab-label">Review & fix unmapped</span></div>
-    <div class="bsu-tab" data-tab="4"><span class="bsu-tab-num">4</span><span class="bsu-tab-label">Quantity / Unit Cost</span></div>
+    <div class="bsu-tab" data-tab="4"><span class="bsu-tab-num">4</span><span class="bsu-tab-label">Quantity</span></div>
     <div class="bsu-tab" data-tab="5"><span class="bsu-tab-num">5</span><span class="bsu-tab-label">Push to Transactions</span></div>
   </div>
 
@@ -337,9 +339,14 @@ page.main.html(`
           <button class="bsu-type-btn active" data-type="bank_statement">${icon('bank', 14)} Bank Statement<small>Raw export - auto-mapped by ISIN/keyword rules</small></button>
           <button class="bsu-type-btn" data-type="bulk">${icon('upload', 14)} Bulk Pre-Classified Excel<small>Already has Bank + full classification per row</small></button>
         </div>
-        <div class="bsu-bank-row" id="bsu-bank-row">
-          <div id="bsu-bank-field"></div>
-          <div></div>
+        <div class="bsu-bank-note" id="bsu-bank-row">
+          ${icon('bank', 14)}
+          <span>${__('The bank for each row is taken from its <b>Account Number</b>, matched to the Account Number on <b>Cashflow Bank</b>. One file can hold several accounts.')}</span>
+        </div>
+        <div class="bsu-bank-note" id="bsu-bulk-row" style="display:none">
+          ${icon('download', 14)}
+          <span>${__('Use the sample template so the columns match: fill the <b>APT Cash Flow</b> sheet; Bank and Date are required, Debit is negative.')}</span>
+          <button class="bsu-btn" id="bsu-bulk-template" type="button">${icon('download', 14)} ${__('Download sample template')}</button>
         </div>
         <div class="bsu-dropzone" id="bsu-dropzone">
           <div class="bsu-dz-icon">${icon('folder', 36)}</div>
@@ -448,7 +455,7 @@ page.main.html(`
     <div class="bsu-card">
       <div class="bsu-toolbar">
         <span class="bsu-selected-count" id="bsu-qty-selected-count">0 selected</span>
-        <button class="bsu-btn" id="bsu-qty-bulk-edit" disabled>${icon('edit', 14)} Bulk Edit Quantity / Unit Cost</button>
+        <button class="bsu-btn" id="bsu-qty-bulk-edit" disabled>${icon('edit', 14)} Bulk Edit Quantity</button>
         <select class="bsu-select" id="bsu-qty-bank-filter" style="min-width:160px">
           <option value="">${__('All Banks')}</option>
         </select>
@@ -463,7 +470,7 @@ page.main.html(`
             <thead><tr>
               <th><input type="checkbox" id="bsu-qty-check-all" autocomplete="off"></th>
               <th>Bank</th><th>Date</th><th>Particulars</th>
-              <th>Debit</th><th>Credit</th><th>ISIN</th><th>Quantity</th><th>Unit Cost</th>
+              <th>Debit</th><th>Credit</th><th>ISIN</th><th>Quantity</th>
             </tr></thead>
             <tbody id="bsu-qty-tbody"></tbody>
           </table>
@@ -531,7 +538,6 @@ page.main.html(`
 </div>
 `);
 
-let bankField;
 let uploadType = 'bank_statement';
 let selectedFile = null;
 let currentImportName = null;
@@ -543,14 +549,6 @@ let maxTabReached = 1;
 // already pushed to Transaction - nothing left to fix or push, so Tab 3 is
 // shown as a read-only record instead of an editable worklist.
 let viewOnlyBatch = false;
-
-if (!$(wrapper).find('#bsu-bank-field').children().length) {
-	bankField = frappe.ui.form.make_control({
-		df: { fieldtype: 'Link', options: 'Cashflow Bank', label: 'Default Bank', reqd: 1,
-			description: 'Determines Entity on every row' },
-		parent: $(wrapper).find('#bsu-bank-field'), render_input: true,
-	});
-}
 
 function fmt(v) {
 	v = v || 0;
@@ -591,15 +589,21 @@ $(wrapper).find('.bsu-type-btn').on('click', function () {
 	$(this).addClass('active');
 	if (uploadType === 'bulk') {
 		$(wrapper).find('#bsu-bank-row').hide();
+		$(wrapper).find('#bsu-bulk-row').css('display', 'flex');
 		$(wrapper).find('#bsu-dz-sub').text('Already-classified file with Bank + Asset Nature/Category/New MIS/... per row - read straight through, no matching.');
 		$(wrapper).find('#bsu-dz-chips').html('<span class="bsu-dz-chip">XLSX</span><span class="bsu-dz-chip">XLS</span><span class="bsu-dz-chip">CSV</span>');
 		$(wrapper).find('#bsu-file-input').attr('accept', '.xlsx,.xls,.csv');
 	} else {
 		$(wrapper).find('#bsu-bank-row').show();
+		$(wrapper).find('#bsu-bulk-row').hide();
 		$(wrapper).find('#bsu-dz-sub').text('Each row is auto-mapped by extracting the ISIN and matching it against historical Transactions, plus keyword rules as a fallback.');
 		$(wrapper).find('#bsu-dz-chips').html('<span class="bsu-dz-chip">XLSX</span><span class="bsu-dz-chip">XLS</span><span class="bsu-dz-chip">CSV</span><span class="bsu-dz-chip">PDF</span>');
 		$(wrapper).find('#bsu-file-input').attr('accept', '.xlsx,.xls,.csv,.pdf');
 	}
+});
+
+$(wrapper).find('#bsu-bulk-template').on('click', () => {
+	window.open('/api/method/endowments.endowments.cashflow_utils.bank_statement_matching.download_bulk_template');
 });
 
 const dz = document.getElementById('bsu-dropzone');
@@ -625,10 +629,6 @@ function pickFile(file) {
 
 $(wrapper).find('#bsu-tab1-next').on('click', async () => {
 	if (!selectedFile) return;
-	if (uploadType === 'bank_statement' && !bankField.get_value()) {
-		frappe.msgprint(__('Please select a Default Bank before continuing.'));
-		return;
-	}
 	frappe.dom.freeze(__('Uploading...'));
 	const fd = new FormData();
 	fd.append('file', selectedFile, selectedFile.name);
@@ -663,7 +663,7 @@ function startImport(file_url, file_name) {
 		: 'endowments.endowments.cashflow_utils.bank_statement_matching.start_bank_statement_import';
 	const args = uploadType === 'bulk'
 		? { file_url, title: file_name }
-		: { file_url, default_bank: bankField.get_value(), title: file_name };
+		: { file_url, title: file_name };
 
 	frappe.call({
 		method,
@@ -673,7 +673,9 @@ function startImport(file_url, file_name) {
 			currentImportName = r.message.import_name;
 			pollInsertStatus();
 		},
-		error: () => { $(wrapper).find('#bsu-insert-progress').hide(); },
+		// e.g. account numbers not set on any Cashflow Bank: nothing was
+		// imported, so return to the upload step to fix and retry.
+		error: () => { $(wrapper).find('#bsu-insert-progress').hide(); goToTab(1); },
 	});
 }
 
@@ -1392,13 +1394,10 @@ function loadQuantityRows() {
 
 function renderQuantityStats(rows) {
 	const filled = rows.filter((row) => row.quantity != null && row.quantity !== 0).length;
-	const unitCostFilled = rows.filter((row) => row.unit_cost != null && row.unit_cost !== 0).length;
 	$(wrapper).find('#bsu-quantity-stat-row').html([
 		statCard('neutral', 'folder', 'Total In Batch', rows.length),
 		statCard('neutral', 'check', 'Quantity Filled', filled),
 		statCard('blue', 'alert', 'Quantity Missing', rows.length - filled),
-		statCard('neutral', 'check', 'Unit Cost Filled', unitCostFilled),
-		statCard('blue', 'alert', 'Unit Cost Missing', rows.length - unitCostFilled),
 	].join(''));
 }
 
@@ -1434,7 +1433,6 @@ async function renderQuantityRows(rows) {
 			<td>${fmt(row.credit_amt)}</td>
 			<td>${row.isin || '—'}</td>
 			<td><input type="number" step="any" class="bsu-qty-input" data-name="${row.name}" value="${row.quantity ? row.quantity : ''}" placeholder="${__('(none)')}" autocomplete="off"></td>
-			<td><input type="number" step="any" class="bsu-unit-cost-input" data-name="${row.name}" value="${row.unit_cost ? row.unit_cost : ''}" placeholder="${__('(none)')}" autocomplete="off"></td>
 		</tr>
 	`).join(''));
 	// Belt-and-suspenders against the browser's own form-data restoration
@@ -1448,10 +1446,6 @@ async function renderQuantityRows(rows) {
 		const row = qtyRowsByName[$(this).data('name')];
 		this.value = row && row.quantity ? row.quantity : '';
 	});
-	tbody.find('.bsu-unit-cost-input').each(function () {
-		const row = qtyRowsByName[$(this).data('name')];
-		this.value = row && row.unit_cost ? row.unit_cost : '';
-	});
 
 	if ($.fn && $.fn.DataTable) {
 		_dtQty = $(wrapper).find('#bsu-qty-tbl').DataTable({
@@ -1459,7 +1453,7 @@ async function renderQuantityRows(rows) {
 			lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
 			autoWidth: false,
 			order: [],
-			columnDefs: [{ orderable: false, targets: [0, 3, 7, 8] }],
+			columnDefs: [{ orderable: false, targets: [0, 3, 7] }],
 			language: { search: '', searchPlaceholder: __('Search...'), paginate: { first: '«', last: '»', next: '›', previous: '‹' } },
 			drawCallback: function () {
 				$(this).closest('.dataTables_wrapper').find('.paginate_button.current').css({ background: '#4f46e5', color: '#fff', 'border-color': '#4f46e5' });
@@ -1527,54 +1521,27 @@ $(wrapper).on('change', '.bsu-qty-input', function () {
 	});
 });
 
-$(wrapper).on('change', '.bsu-unit-cost-input', function () {
-	const $input = $(this);
-	const name = $input.data('name');
-	const value = $input.val();
-	frappe.call({
-		method: 'endowments.endowments.cashflow_utils.bank_statement_matching.update_import_row_unit_cost',
-		args: { name, unit_cost: value },
-		callback: () => {
-			frappe.show_alert({ message: __('Saved'), indicator: 'green' });
-			loadQuantityRows();
-		},
-	});
-});
-
 $(wrapper).find('#bsu-qty-bulk-edit').on('click', () => {
 	const names = Array.from(qtySelected);
 	if (!names.length) return;
 	const d = new frappe.ui.Dialog({
 		title: __('Bulk Edit ({0} selected)', [names.length]),
 		fields: [
-			{ fieldname: 'quantity', fieldtype: 'Float', label: __('Quantity') },
-			{ fieldname: 'unit_cost', fieldtype: 'Float', label: __('Unit Cost') },
+			{ fieldname: 'quantity', fieldtype: 'Float', label: __('Quantity'),
+				description: __('Unit Cost is worked out in Transactions as Total Cost ÷ Quantity.') },
 		],
 		primary_action_label: __('Apply'),
 		primary_action: (values) => {
-			const hasQty = values.quantity !== null && values.quantity !== undefined && values.quantity !== '';
-			const hasUnitCost = values.unit_cost !== null && values.unit_cost !== undefined && values.unit_cost !== '';
-			if (!hasQty && !hasUnitCost) {
-				frappe.msgprint(__('Set Quantity and/or Unit Cost before applying.'));
+			if (values.quantity === null || values.quantity === undefined || values.quantity === '') {
+				frappe.msgprint(__('Set Quantity before applying.'));
 				return;
 			}
 			d.disable_primary_action();
-			const calls = [];
-			if (hasQty) {
-				calls.push(new Promise((resolve) => frappe.call({
-					method: 'endowments.endowments.cashflow_utils.bank_statement_matching.bulk_update_import_rows_quantity',
-					args: { names: JSON.stringify(names), quantity: values.quantity },
-					callback: resolve,
-				})));
-			}
-			if (hasUnitCost) {
-				calls.push(new Promise((resolve) => frappe.call({
-					method: 'endowments.endowments.cashflow_utils.bank_statement_matching.bulk_update_import_rows_unit_cost',
-					args: { names: JSON.stringify(names), unit_cost: values.unit_cost },
-					callback: resolve,
-				})));
-			}
-			Promise.all(calls).then(() => {
+			new Promise((resolve) => frappe.call({
+				method: 'endowments.endowments.cashflow_utils.bank_statement_matching.bulk_update_import_rows_quantity',
+				args: { names: JSON.stringify(names), quantity: values.quantity },
+				callback: resolve,
+			})).then(() => {
 				frappe.show_alert({ message: __('{0} row(s) updated', [names.length]), indicator: 'green' });
 				d.hide();
 				loadQuantityRows();
@@ -1591,8 +1558,8 @@ $(wrapper).find('#bsu-qty-refresh').on('click', loadQuantityRows);
 $(wrapper).find('#bsu-qty-download-template').on('click', () => {
 	const rows = Object.values(qtyRowsByName);
 	if (!rows.length) { frappe.msgprint(__('Nothing to export.')); return; }
-	const header = ['ID', 'Bank', 'Date', 'Particulars', 'ISIN', 'Debit', 'Credit', 'Quantity', 'Unit Cost'];
-	const csvRows = rows.map((r) => [r.name, r.bank || '', r.date || '', r.particulars || '', r.isin || '', r.debit_amt || 0, r.credit_amt || 0, r.quantity != null ? r.quantity : '', r.unit_cost != null ? r.unit_cost : '']);
+	const header = ['ID', 'Bank', 'Date', 'Particulars', 'ISIN', 'Debit', 'Credit', 'Quantity'];
+	const csvRows = rows.map((r) => [r.name, r.bank || '', r.date || '', r.particulars || '', r.isin || '', r.debit_amt || 0, r.credit_amt || 0, r.quantity != null ? r.quantity : '']);
 	const csv = [header, ...csvRows].map((row) => row.map((v) => {
 		const s = v == null ? '' : String(v);
 		return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -1942,7 +1909,7 @@ function showColumnGuideDialog() {
 					<tr><td>Transaction Category</td><td>Transaction Category column</td><td>not in file - auto-matched via ISIN lookup / keyword rule</td></tr>
 					<tr><td>Ticker, Security/Entity/Income/Gain Tax Rate</td><td>not in sheet - pulled from matched Transaction history</td><td>same - pulled from matched Transaction history</td></tr>
 					<tr><td>Quantity</td><td>not in file - entered manually (Quantity step)</td><td>not in file - entered manually (Quantity step)</td></tr>
-					<tr><td><b>Unit Cost</b></td><td>not in file - <b>left empty</b></td><td>not in file - <b>left empty</b></td></tr>
+					<tr><td><b>Unit Cost</b></td><td colspan="2">not entered - worked out in Transactions as <b>Total Cost ÷ Quantity</b></td></tr>
 					<tr><td><b>Value at Cost</b></td><td>= sheet's own Amount with sign column</td><td>computed from Debit+Credit - no such column in file</td></tr>
 					<tr><td><b>Total Cost</b></td><td>= sheet's own Amount column</td><td>computed from Debit+Credit - no such column in file</td></tr>
 					<tr><td>Amount</td><td>computed, matches sheet's own Amount column</td><td>= abs() of the file's own Transaction Amount column</td></tr>

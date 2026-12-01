@@ -69,6 +69,14 @@ RAW_HEADER_MAP = {
 	"reference number": "reference_no",
 	"cheque no": "reference_no",
 	"bank reference number": "bank_reference_no",
+	# Which bank account the row belongs to - one statement export can mix
+	# several accounts, so the Cashflow Bank is found per row from this.
+	"account number": "account_number",
+	"account no": "account_number",
+	"account no.": "account_number",
+	"a/c no": "account_number",
+	"a/c no.": "account_number",
+	"account name": "account_name",
 }
 
 # Only consulted for an internal key RAW_HEADER_MAP didn't already fill -
@@ -528,27 +536,95 @@ def _update_batch_summary(import_name, status=None):
 # Whitelisted endpoints - Tab 1/2: upload, parse, insert into Cashflow
 # ---------------------------------------------------------------------------
 
-@frappe.whitelist()
-def start_bank_statement_import(file_url, default_bank, title=None):
-	"""Tab 1 -> Tab 2: creates the batch record and hands parsing+matching+
-	Cashflow-insertion off to a background job (a multi-thousand-row file is
-	too slow for one web request). The frontend polls get_import_batch_status
-	for Tab 2's "inserted into Cashflow" confirmation."""
+# ---------------------------------------------------------------------------
+# Bank per row: the statement's Account Number -> Cashflow Bank.account_number
+# ---------------------------------------------------------------------------
+
+def _digits(value):
+	if isinstance(value, float) and value.is_integer():
+		value = int(value)  # Excel cells: 20089008.0 must not become "200890080"
+	return re.sub(r"\D", "", str(value or ""))
+
+
+def get_bank_accounts_by_number():
+	"""{account digits: Cashflow Bank name} for every active Cashflow Bank with
+	an Account Number. The stored number may be full or masked (e.g.
+	"XXXX9008") - only its digits are kept, and resolve_bank() matches them
+	against the end of the statement's number."""
+	banks = frappe.get_all("Cashflow Bank", filters={"active": 1, "account_number": ["is", "set"]},
+		fields=["name", "account_number"])
+	return {d: b.name for b in banks if (d := _digits(b.account_number))}
+
+
+def resolve_bank(account_number, accounts):
+	"""Cashflow Bank for a statement row's account number, or None. An exact
+	match wins; otherwise a stored number of 4+ digits matches the end of the
+	statement's number. Two banks matching the same row is treated as no
+	match, so a row is never put under a guessed bank."""
+	digits = _digits(account_number)
+	if not digits:
+		return None
+	if digits in accounts:
+		return accounts[digits]
+	hits = {bank for stored, bank in accounts.items() if len(stored) >= 4 and digits.endswith(stored)}
+	return hits.pop() if len(hits) == 1 else None
+
+
+def _banks_for_rows(raw_rows, accounts):
+	"""Bank for each row (same order), plus {account number: account name} for
+	accounts no Cashflow Bank matches."""
+	banks, unmatched = [], {}
+	for raw in raw_rows:
+		bank = resolve_bank(raw.get("account_number"), accounts)
+		banks.append(bank)
+		if not bank:
+			number = str(raw.get("account_number") or "").strip() or _("(blank)")
+			unmatched.setdefault(number, str(raw.get("account_name") or "").strip())
+	return banks, unmatched
+
+
+@frappe.whitelist(methods=["POST"])
+def start_bank_statement_import(file_url: str, title: str | None = None):
+	"""Tab 1 -> Tab 2: checks every row's account maps to a Cashflow Bank,
+	creates the batch record and hands matching + Cashflow insertion off to a
+	background job (a multi-thousand-row file is too slow for one request).
+	The frontend polls get_import_batch_status for Tab 2's confirmation.
+
+	The bank is not chosen on screen: each row's Account Number column is
+	matched to Cashflow Bank -> Account Number, because one statement export
+	can hold several accounts (and entities). Nothing is imported unless
+	every row's account is known."""
 	if not frappe.has_permission("Cashflow", "create"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	if not default_bank:
-		frappe.throw(_("Bank is required"))
-	if not frappe.db.exists("Cashflow Bank", default_bank):
-		frappe.throw(_("Unknown Bank: {0}").format(default_bank))
+	if not file_url or not frappe.db.exists("File", {"file_url": file_url}):
+		frappe.throw(_("Uploaded file not found"))
 
+	raw_rows = read_statement_rows(file_url)
+	if not raw_rows:
+		frappe.throw(_("The uploaded file has no transaction rows"))
+	if not any(r.get("account_number") for r in raw_rows):
+		frappe.throw(_("This statement has no Account Number column, so the bank for each row can't be found. "
+			"Export the statement with its Account Number column, or use Bulk Pre-Classified Excel with a Bank column."))
+
+	banks, unmatched = _banks_for_rows(raw_rows, get_bank_accounts_by_number())
+	if unmatched:
+		items = "".join(f"<li>{frappe.utils.escape_html(n)}{' - ' + frappe.utils.escape_html(name) if name else ''}</li>"
+			for n, name in unmatched.items())
+		frappe.throw(_("These account numbers aren't set on any Cashflow Bank, so nothing was imported:")
+			+ f"<ul>{items}</ul>"
+			+ _("Open Cashflow Bank, enter the Account Number on the right bank, then upload again."),
+			title=_("Unknown bank accounts"))
+
+	distinct = sorted(set(banks))
 	import_doc = frappe.get_doc({
 		"doctype": "Bank Statement Import",
 		"title": title or file_url.rsplit("/", 1)[-1],
 		"upload_type": "Bank Statement",
 		"statement_file": file_url,
-		"default_bank": default_bank,
+		# Kept for Import History: the bank when the file holds one account.
+		"default_bank": distinct[0] if len(distinct) == 1 else None,
 		"status": "Processing",
-	}).insert(ignore_permissions=True)
+	}).insert(ignore_permissions=True)  # system batch record; Cashflow create permission checked above
 
 	frappe.enqueue(
 		"endowments.endowments.cashflow_utils.bank_statement_matching._commit_bank_statement_import",
@@ -556,22 +632,28 @@ def start_bank_statement_import(file_url, default_bank, title=None):
 		timeout=3600,
 		import_name=import_doc.name,
 		file_url=file_url,
-		default_bank=default_bank,
 	)
-	return {"import_name": import_doc.name}
+	return {"import_name": import_doc.name, "banks": distinct}
 
 
-def _commit_bank_statement_import(import_name, file_url, default_bank):
+def _commit_bank_statement_import(import_name, file_url):
 	raw_rows = read_statement_rows(file_url)
 	known_identifiers = get_known_transaction_identifiers()
+	row_banks, _unmatched = _banks_for_rows(raw_rows, get_bank_accounts_by_number())
 
 	frappe.db.set_value("Bank Statement Import", import_name, "expected_rows", len(raw_rows))
 	frappe.db.commit()
 
 	created = 0
 	processed = 0
-	for raw in raw_rows:
+	for raw, bank in zip(raw_rows, row_banks, strict=True):
 		processed += 1
+		if not bank:
+			# Checked before queuing; only reachable if a Cashflow Bank's
+			# Account Number changed in between. Skip rather than guess.
+			frappe.log_error(title=f"Bank Statement Import row skipped ({import_name})",
+				message=f"No Cashflow Bank for account {raw.get('account_number')!r}")
+			continue
 		if "debit_amt" in raw or "credit_amt" in raw:
 			# A real bank export's own Debit column is a plain positive
 			# magnitude in its own right (separate from Credit) - force it
@@ -593,7 +675,7 @@ def _commit_bank_statement_import(import_name, file_url, default_bank):
 			credit_amt = signed if signed > 0 else 0.0
 
 		row = {"mapping_status": "Unmapped", "particulars": raw.get("particulars"), "narrative": raw.get("narrative")}
-		match_row(row, default_bank, known_identifiers)
+		match_row(row, bank, known_identifiers)
 		# Narrative first, Particulars as fallback - same priority match_row
 		# itself uses for matching (it's the richer, more specific text; see
 		# the module docstring). This is what actually gets saved/displayed
@@ -605,7 +687,7 @@ def _commit_bank_statement_import(import_name, file_url, default_bank):
 
 		try:
 			doc = _make_cashflow_doc(
-				default_bank, raw.get("date"), particulars, debit_amt, credit_amt,
+				bank, raw.get("date"), particulars, debit_amt, credit_amt,
 				raw.get("reference_no") or raw.get("bank_reference_no"),
 				"Bank Statement Import", import_name, row,
 			)
@@ -728,6 +810,105 @@ def _get_or_create_bank(bank_code):
 			"bank_name": bank_code,
 			"active": 1,
 		}).insert(ignore_permissions=True)
+
+
+# Columns the Bulk Pre-Classified import reads (see BULK_HEADER_MAP), in the
+# same order as the team's "APT Cash Flow" sheet. Bank and Date are required.
+BULK_TEMPLATE_COLUMNS = [
+	("Bank", 16), ("Date", 12), ("Particulars", 48), ("Debit Amt", 16), ("Credit Amt", 16),
+	("Asset Nature", 16), ("Category", 16), ("ISIN", 15), ("New MIS", 22), ("Type", 14),
+	("Sub-Cat", 20), ("Transaction Category", 22),
+]
+BULK_TEMPLATE_SHEET = "APT Cash Flow"  # the sheet _read_bulk_rows() reads first
+
+
+@frappe.whitelist(methods=["GET"])
+def download_bulk_template():
+	"""Sample .xlsx for the Bulk Pre-Classified Excel upload: an empty data
+	sheet with the exact headers (Bank / New MIS dropdowns), an Example sheet
+	the importer never reads, and a Lists sheet of this site's Cashflow Banks
+	and New MIS / Sub-Cat values (permission-aware)."""
+	if not frappe.has_permission("Cashflow", "create"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+	from io import BytesIO
+
+	from openpyxl import Workbook
+	from openpyxl.styles import Font, PatternFill
+	from openpyxl.worksheet.datavalidation import DataValidation
+
+	banks = frappe.get_list("Cashflow Bank", filters={"active": 1}, pluck="name", order_by="name asc")
+	sub_cats = frappe.get_list("sub category", fields=["new_mis", "label"], order_by="new_mis asc, label asc",
+		limit_page_length=0)
+	new_mis = sorted({r.new_mis for r in sub_cats if r.new_mis}
+		| set(frappe.get_list("new mis", pluck="name", limit_page_length=0)))
+
+	head_font, head_fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="468DDC")
+	headers = [c for c, _w in BULK_TEMPLATE_COLUMNS]
+
+	def header_row(ws):
+		ws.append(headers)
+		for i, (_c, width) in enumerate(BULK_TEMPLATE_COLUMNS, start=1):
+			cell = ws.cell(row=1, column=i)
+			cell.font, cell.fill = head_font, head_fill
+			ws.column_dimensions[cell.column_letter].width = width
+		ws.freeze_panes = "A2"
+
+	wb = Workbook()
+	data = wb.active
+	data.title = BULK_TEMPLATE_SHEET
+	header_row(data)
+	for r in range(2, 1002):
+		data.cell(row=r, column=2).number_format = "DD-MM-YYYY"
+
+	example = wb.create_sheet("Example")
+	header_row(example)
+	# Two real rows from the team's APT Cash Flow sheet: money in, money out.
+	example.append(["1 - CITI APT", frappe.utils.getdate("2021-01-11"),
+		"INTEREST/DIVIDEND||PAYMENT||I3  IN0020150093 07.59||GS 11JN26 QTY 500000000", None, 18975000,
+		"GSEC", "Interest", "IN0020150093", "Other Long Term Debt", "GSEC", "Direct M2M - GSEC", "Buy"])
+	example.append(["1 - CITI APT", frappe.utils.getdate("2021-01-15"),
+		"RECEIPT VS PAYMENT||IINE261F14HJ8 A/C||8030510106 800000||APT15012021001", -3920904000, None,
+		"CP", "Buy", "INE261F14HJ8", "Commercial Paper", "CP", "CP", "Sell"])
+	for r in (2, 3):
+		example.cell(row=r, column=2).number_format = "DD-MM-YYYY"
+	example.append([])
+	for note in (
+		"Fill your rows on the 'APT Cash Flow' sheet - only that sheet is imported; this Example sheet is ignored.",
+		"Bank and Date are required. Bank must be a Cashflow Bank name (see Lists); a new name creates a new bank.",
+		"Debit Amt is money out, entered as a NEGATIVE number. Credit Amt is money in, positive. Leave the other blank.",
+		"ISIN is optional; when given, Fund Name, Ticker and tax rates are filled from past Transactions.",
+	):
+		example.append([note])
+
+	lists = wb.create_sheet("Lists")
+	lists.append(["Cashflow Bank", "", "New MIS", "", "New MIS", "Sub-Cat"])
+	for c in (1, 3, 5, 6):
+		lists.cell(row=1, column=c).font = Font(bold=True)
+	for i, b in enumerate(banks, start=2):
+		lists.cell(row=i, column=1, value=b)
+	for i, m in enumerate(new_mis, start=2):
+		lists.cell(row=i, column=3, value=m)
+	for i, sc in enumerate(sub_cats, start=2):
+		lists.cell(row=i, column=5, value=sc.new_mis)
+		lists.cell(row=i, column=6, value=sc.label)
+	for col, width in (("A", 24), ("C", 24), ("E", 24), ("F", 30)):
+		lists.column_dimensions[col].width = width
+
+	# Dropdowns on the data sheet; a warning (not a block) so a new value can
+	# still be typed.
+	for values, col_letter, list_col in ((banks, "A", "A"), (new_mis, "I", "C")):
+		if values:
+			dv = DataValidation(type="list", formula1=f"=Lists!${list_col}$2:${list_col}${len(values) + 1}",
+				allow_blank=True, errorStyle="warning")
+			dv.add(f"{col_letter}2:{col_letter}1001")
+			data.add_data_validation(dv)
+
+	buf = BytesIO()
+	wb.save(buf)
+	frappe.response["filename"] = "cashflow-pre-classified-template.xlsx"
+	frappe.response["filecontent"] = buf.getvalue()
+	frappe.response["type"] = "binary"
 
 
 @frappe.whitelist()
@@ -1116,54 +1297,36 @@ def bulk_update_import_rows_quantity(names, quantity):
 	return {"updated": updated}
 
 
-@frappe.whitelist()
-def update_import_row_unit_cost(name, unit_cost):
-	_check_write()
-	frappe.db.set_value("Cashflow", name, "unit_cost", flt(unit_cost) if unit_cost not in (None, "") else None)
-
-
-@frappe.whitelist()
-def bulk_update_import_rows_unit_cost(names, unit_cost):
-	_check_write()
-	names = json.loads(names) if isinstance(names, str) else names
-	value = flt(unit_cost) if unit_cost not in (None, "") else None
-	updated = 0
-	for name in names:
-		frappe.db.set_value("Cashflow", name, "unit_cost", value)
-		updated += 1
-	return {"updated": updated}
+# Unit Cost is no longer entered here: Transactions works it out as
+# Total Cost / Quantity (see transactions.unit_cost_for).
 
 
 def _quantity_template_rows(import_name):
 	return frappe.get_all(
 		"Cashflow", filters={"import_reference": import_name},
-		fields=["name", "bank", "date", "particulars", "isin", "debit_amt", "credit_amt", "quantity", "unit_cost"],
+		fields=["name", "bank", "date", "particulars", "isin", "debit_amt", "credit_amt", "quantity"],
 		order_by="date desc",
 	)
 
 
 _QUANTITY_FILE_ID_HEADERS = {"id", "cashflow id", "cashflow", "name"}
 _QUANTITY_FILE_QTY_HEADERS = {"quantity", "qty"}
-_QUANTITY_FILE_UNIT_COST_HEADERS = {"unit cost", "unit_cost", "unitcost"}
 
 
 def _read_id_quantity_rows(file_doc, path):
-	"""ID/Quantity/Unit Cost reader for the Quantity-step bulk upload
-	template - deliberately separate from _rows_from_header_and_iter/
-	RAW_HEADER_MAP above, which is tailored to raw bank-statement columns
-	(date/amount/particulars aliases) that don't apply here. Unit Cost is
-	optional - a template with only ID+Quantity (the older shape) still
-	works."""
+	"""ID/Quantity reader for the Quantity-step bulk upload template -
+	deliberately separate from _rows_from_header_and_iter/RAW_HEADER_MAP
+	above, which is tailored to raw bank-statement columns (date/amount/
+	particulars aliases) that don't apply here. A Unit Cost column from an
+	older template is ignored: Transactions works it out."""
 	def from_header_and_iter(header, rows_iter):
-		id_idx = qty_idx = unit_cost_idx = None
+		id_idx = qty_idx = None
 		for i, cell in enumerate(header):
 			key = str(cell or "").strip().lower()
 			if key in _QUANTITY_FILE_ID_HEADERS and id_idx is None:
 				id_idx = i
 			elif key in _QUANTITY_FILE_QTY_HEADERS and qty_idx is None:
 				qty_idx = i
-			elif key in _QUANTITY_FILE_UNIT_COST_HEADERS and unit_cost_idx is None:
-				unit_cost_idx = i
 		if id_idx is None or qty_idx is None:
 			frappe.throw(_("The uploaded file must have an \"ID\" column and a \"Quantity\" column"))
 		out = []
@@ -1173,7 +1336,6 @@ def _read_id_quantity_rows(file_doc, path):
 			out.append({
 				"id": raw[id_idx] if id_idx < len(raw) else None,
 				"quantity": raw[qty_idx] if qty_idx < len(raw) else None,
-				"unit_cost": raw[unit_cost_idx] if unit_cost_idx is not None and unit_cost_idx < len(raw) else None,
 			})
 		return out
 
@@ -1199,17 +1361,13 @@ def _read_id_quantity_rows(file_doc, path):
 
 @frappe.whitelist()
 def bulk_set_quantity_from_file(import_name, file_url):
-	"""Applies Quantity (and, if the file has that column too, Unit Cost),
-	bulk-uploaded against the ID column from this batch's own downloaded
+	"""Applies Quantity, bulk-uploaded against the ID column from this batch's own downloaded
 	template (the frontend builds that template client-side from the same
 	rows get_import_batch_rows already returned - no separate "generate
 	template" endpoint needed). Only rows that actually belong to this
 	import batch can be touched, no matter what ID the uploaded file names -
 	this isn't a generic "edit any Cashflow row by ID from a spreadsheet"
-	tool. A row needs a valid Quantity to be touched at all (same as
-	before) - Unit Cost on its own, without Quantity, is skipped, since
-	this template's one row = one Cashflow row grouping only makes sense
-	alongside the field it was originally built for."""
+	tool. A row needs a valid Quantity to be touched at all."""
 	_check_write()
 	file_doc = frappe.get_doc("File", {"file_url": file_url})
 	path = file_doc.get_full_path()
@@ -1227,12 +1385,8 @@ def bulk_set_quantity_from_file(import_name, file_url):
 		if not name or name not in valid_names or qty is None:
 			skipped += 1
 			continue
-		unit_cost = _parse_quantity(row.get("unit_cost"))
-		values = {"quantity": qty}
-		if unit_cost is not None:
-			values["unit_cost"] = unit_cost
-		frappe.db.set_value("Cashflow", name, values)
-		applied.append({"name": name, "quantity": qty, "unit_cost": unit_cost})
+		frappe.db.set_value("Cashflow", name, "quantity", qty)
+		applied.append({"name": name, "quantity": qty})
 		updated += 1
 	frappe.db.commit()
 	# `applied` lets the frontend update the on-screen table directly from
