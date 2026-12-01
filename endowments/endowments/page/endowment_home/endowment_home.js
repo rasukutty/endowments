@@ -84,27 +84,17 @@ class EndowmentHome {
 				{ label: __('Transaction Report'), desc: __('Position-level cash flows, XIRR, tax and post-tax returns'), go: 'rp:Transaction report', icon: 'report' },
 				{ label: __('Document Management'), desc: __('Browse and search fund documents'), go: 'pg:fund-document-dashboard', icon: 'folder' },
 				{ label: __('Engagement Dashboard'), desc: __('Fund pipeline, meetings and follow-ups'), go: 'pg:pipeline-dashboard', icon: 'chat' },
-				{ label: __('Cashflow Summary'), desc: __('Inflows and outflows across banks and categories'), go: 'pg:cashflow-summary', icon: 'cash' },
+				{ label: __('Cashflow Overview'), desc: __('Net cashflow, work queue and movement by bank'), go: 'pg:cashflow-home', icon: 'cash' },
+				{ label: __('Cashflow Summary'), desc: __('Inflows and outflows across banks and categories'), go: 'pg:cashflow-summary', icon: 'chart' },
 			] },
 			{ title: __('Data input'), hint: __('Record and reconcile'), style: 'tiles', items: [
 				{ label: __('Document Upload'), desc: __('Upload new fund documents'), go: 'pg:fund-document-upload', icon: 'upload' },
 				{ label: __('Engagements'), desc: __('Log meetings, updates and follow-ups'), go: 'nw:Pipeline', icon: 'users' },
-				{ label: __('Pivot Report'), desc: __('Reconcile value with sign by date and transaction type'), go: 'pg:pivot-report', icon: 'grid' },
-			] },
-			{ title: __('Cashflow management'), hint: __('Bank statements, classification and review'), style: 'tiles', items: [
 				{ label: __('Bank Statement Upload'), desc: __('Upload bank statements - parsed, matched by ISIN, and inserted into Cashflow'), go: 'pg:bank-statement-upload', icon: 'upload' },
 				{ label: __('Needs Review'), desc: __('Review and classify unmatched or flagged cashflows'), go: 'pg:cashflow-needs-review', icon: 'check' },
 				{ label: __('Duplicate Review'), desc: __('Resolve possible duplicate bank transactions'), go: 'pg:cashflow-duplicate-review', icon: 'copy' },
 				{ label: __('Sync to Transactions'), desc: __('Push mapped Cashflow rows into the Transaction master'), go: 'pg:sync-to-transactions', icon: 'refresh' },
-				{ label: __('Cashflow Summary'), desc: __('Inflows and outflows across banks and categories'), go: 'pg:cashflow-summary', icon: 'cash' },
-				{ label: __('New MIS Map'), desc: __('Map the New MIS / Sub-Cat classification hierarchy'), go: 'pg:new-mis-map', icon: 'grid' },
-			] },
-			{ title: __('Cashflow data'), hint: __('Cashflow records and setup'), style: 'list', items: [
-				{ label: __('Cashflow'), go: 'dt:Cashflow', icon: 'cash' },
-				{ label: __('Transactions'), go: 'dt:Transactions', icon: 'db' },
-				{ label: __('Cashflow Bank'), go: 'dt:Cashflow Bank', icon: 'bank' },
-				{ label: __('Classification Rule'), go: 'dt:Cashflow Classification Rule', icon: 'rule' },
-				{ label: __('Fund Name'), go: 'dt:fund name', icon: 'db' },
+				{ label: __('Pivot Report'), desc: __('Reconcile value with sign by date and transaction type'), go: 'pg:pivot-report', icon: 'grid' },
 			] },
 			{ title: __('Data & masters'), hint: __('Maintain and import source data'), style: 'list', items: [
 				{ label: __('AIF Fund Level Summary'), go: 'dt:AIF fund level summary', icon: 'db' },
@@ -113,6 +103,12 @@ class EndowmentHome {
 				{ label: __('Mutual Fund Prices'), go: 'dt:mutual fund prices', icon: 'db' },
 				{ label: __('AIF Value'), go: 'dt:AIF value', icon: 'db' },
 				{ label: __('Other Investment Value'), go: 'dt:other investment value', icon: 'db' },
+				{ label: __('Cashflow'), go: 'dt:Cashflow', icon: 'cash' },
+				{ label: __('Transactions'), go: 'dt:Transactions', icon: 'db' },
+				{ label: __('Cashflow Bank'), go: 'dt:Cashflow Bank', icon: 'bank' },
+				{ label: __('Classification Rule'), go: 'dt:Cashflow Classification Rule', icon: 'rule' },
+				{ label: __('Fund Name'), go: 'dt:fund name', icon: 'db' },
+				{ label: __('New MIS Map'), go: 'pg:new-mis-map', icon: 'grid' },
 			] },
 		];
 		S.forEach((sec) => { sec.items = sec.items.filter(ok); });

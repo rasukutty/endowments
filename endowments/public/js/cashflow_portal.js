@@ -52,61 +52,6 @@
 	// Keep Cashflow's sections in step with the Actions menu on each Cashflow page.
 	const PORTALS = [
 		{
-			key: 'cashflow',
-			brand: 'Cashflow',
-			logo: 'logo',
-			landing: 'cashflow-home',
-			workspace: 'Cashflow Management',
-			desktop_icon: 'Cashflow',
-			nav_label: 'Cashflow navigation',
-			sections: [
-				{
-					label: 'Overview',
-					items: [
-						{ label: 'Home', page: 'cashflow-home', icon: 'home' },
-					],
-				},
-				{
-					label: 'Workflow',
-					items: [
-						{ label: 'Bank Statement Upload', page: 'bank-statement-upload', icon: 'upload' },
-						{ label: 'Needs Review', page: 'cashflow-needs-review', icon: 'alert', badge: 'needs_review' },
-						{ label: 'Duplicate Review', page: 'cashflow-duplicate-review', icon: 'copy' },
-						{ label: 'Sync to Transactions', page: 'sync-to-transactions', icon: 'refresh' },
-						{ label: 'Cashflow Summary', page: 'cashflow-summary', icon: 'chart' },
-						{ label: 'New MIS Map', page: 'new-mis-map', icon: 'grid' },
-					],
-				},
-				{
-					label: 'Data & Masters',
-					items: [
-						{ label: 'Cashflow', doctype: 'Cashflow', icon: 'table' },
-						{ label: 'Transactions', doctype: 'Transactions', icon: 'db' },
-						{ label: 'Cashflow Bank', doctype: 'Cashflow Bank', icon: 'bank' },
-						{ label: 'Classification Rules', doctype: 'Cashflow Classification Rule', icon: 'filter' },
-						{ label: 'Fund Name', doctype: 'fund name', icon: 'tag' },
-					],
-				},
-				{
-					label: 'Other apps',
-					items: [
-						{ label: 'Endowment', portal_page: 'endowment-home', icon: 'landmark' },
-						{ label: 'Investments', portal_page: 'investment-analysis', icon: 'invest' },
-					],
-				},
-			],
-			// Cashflow child/helper doctypes people reach by clicking through.
-			extra_doctypes: ['Cashflow Duplicate Group', 'Cashflow Bank Statement Transaction', 'Bank Statement Import', 'new mis', 'sub category'],
-			badges: {
-				needs_review: {
-					method: 'endowments.endowments.cashflow_utils.api.needs_review_counts',
-					value: (c) => (c && c.pending) || 0,
-					// The review page changes the count - always re-fetch there.
-					refresh_on: ['cashflow-needs-review'],
-				},
-			},
-		},
-		{
 			key: 'investments',
 			brand: 'Investments',
 			logo: 'invest',
@@ -140,7 +85,6 @@
 					label: 'Other apps',
 					items: [
 						{ label: 'Endowment', portal_page: 'endowment-home', icon: 'landmark' },
-						{ label: 'Cashflow', portal_page: 'cashflow-home', icon: 'cash' },
 					],
 				},
 			],
@@ -181,7 +125,8 @@
 						{ label: 'Transaction Report', report: 'Transaction report', icon: 'report' },
 						{ label: 'Document Management', page: 'fund-document-dashboard', icon: 'folder' },
 						{ label: 'Engagement Dashboard', page: 'pipeline-dashboard', icon: 'chat' },
-						{ label: 'Cashflow Summary', portal_page: 'cashflow-summary', icon: 'cash' },
+						{ label: 'Cashflow Overview', page: 'cashflow-home', icon: 'cash' },
+						{ label: 'Cashflow Summary', page: 'cashflow-summary', icon: 'chart' },
 					],
 				},
 				{
@@ -189,6 +134,10 @@
 					items: [
 						{ label: 'Document Upload', page: 'fund-document-upload', icon: 'upload' },
 						{ label: 'Engagements', doctype: 'Pipeline', icon: 'users' },
+						{ label: 'Bank Statement Upload', page: 'bank-statement-upload', icon: 'upload' },
+						{ label: 'Needs Review', page: 'cashflow-needs-review', icon: 'alert', badge: 'needs_review' },
+						{ label: 'Duplicate Review', page: 'cashflow-duplicate-review', icon: 'copy' },
+						{ label: 'Sync to Transactions', page: 'sync-to-transactions', icon: 'refresh' },
 						{ label: 'Pivot Report', page: 'pivot-report', icon: 'grid' },
 					],
 				},
@@ -201,19 +150,37 @@
 						{ label: 'Mutual Fund Prices', doctype: 'mutual fund prices', icon: 'db' },
 						{ label: 'AIF Value', doctype: 'AIF value', icon: 'db' },
 						{ label: 'Other Investment Value', doctype: 'other investment value', icon: 'db' },
+						{ label: 'Cashflow', doctype: 'Cashflow', icon: 'table' },
+						{ label: 'Transactions', doctype: 'Transactions', icon: 'db' },
+						{ label: 'Cashflow Bank', doctype: 'Cashflow Bank', icon: 'bank' },
+						{ label: 'Classification Rules', doctype: 'Cashflow Classification Rule', icon: 'filter' },
+						{ label: 'Fund Name', doctype: 'fund name', icon: 'tag' },
+						{ label: 'New MIS Map', page: 'new-mis-map', icon: 'grid' },
 					],
 				},
 				{
 					label: 'Other apps',
 					items: [
-						// These open their own portal (own sidebar).
-						{ label: 'Cashflow', portal_page: 'cashflow-home', icon: 'cash' },
+						// Opens its own portal (own sidebar).
 						{ label: 'Investments', portal_page: 'investment-analysis', icon: 'invest' },
 					],
 				},
 			],
-			extra_doctypes: ['Pipeline Details', 'Fund Document', 'fund master data', 'ISIN Ticker', 'Transaction'],
-			badges: {},
+			// Cashflow used to be its own portal; its old workspace and desk
+			// icon now open here.
+			also_workspaces: { 'Cashflow Management': 'cashflow-home' },
+			also_desktop_icons: { Cashflow: 'cashflow-home' },
+			extra_doctypes: ['Pipeline Details', 'Fund Document', 'fund master data', 'ISIN Ticker', 'Transaction',
+				// Cashflow child/helper doctypes people reach by clicking through.
+				'Cashflow Duplicate Group', 'Cashflow Bank Statement Transaction', 'Bank Statement Import', 'new mis', 'sub category'],
+			badges: {
+				needs_review: {
+					method: 'endowments.endowments.cashflow_utils.api.needs_review_counts',
+					value: (c) => (c && c.pending) || 0,
+					// The review page changes the count - always re-fetch there.
+					refresh_on: ['cashflow-needs-review'],
+				},
+			},
 		},
 	];
 
@@ -797,9 +764,11 @@ ${design_css()}
 
 		// A portal's workspace opens the portal instead. replaceState keeps
 		// the Back button from bouncing between the two.
-		const ws_portal = route[0] === 'Workspaces' && PORTALS.find((p) => p.workspace === route[route.length - 1]);
+		const ws = route[0] === 'Workspaces' && route[route.length - 1];
+		const ws_portal = ws && PORTALS.find((p) => p.workspace === ws || (p.also_workspaces || {})[ws]);
 		if (ws_portal) {
-			window.history.replaceState(null, '', `/desk/${ws_portal.landing}`);
+			const target = ws_portal.workspace === ws ? ws_portal.landing : ws_portal.also_workspaces[ws];
+			window.history.replaceState(null, '', `/desk/${target}`);
 			frappe.router.route();
 			return;
 		}
@@ -822,12 +791,17 @@ ${design_css()}
 		// Each portal's Desktop Icon (desktop_icon/*.json) is an External
 		// link, which Frappe opens in a new browser tab - open the portal in
 		// the same tab instead (Ctrl/Cmd-click still opens a new one).
+		const icon_routes = {};
 		PORTALS.forEach((p) => {
-			$(document).on('click', `.desktop-icon[data-id="${p.desktop_icon}"]`, (e) => {
+			icon_routes[p.desktop_icon] = p.landing;
+			Object.assign(icon_routes, p.also_desktop_icons || {});
+		});
+		Object.entries(icon_routes).forEach(([icon_id, route]) => {
+			$(document).on('click', `.desktop-icon[data-id="${icon_id}"]`, (e) => {
 				if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
 				if ($(e.currentTarget).closest('[data-mode="edit"], .edit-mode').length) return;
 				e.preventDefault();
-				frappe.set_route(p.landing);
+				frappe.set_route(route);
 			});
 		});
 		// Covers a hard refresh straight onto a portal URL, in case the first
