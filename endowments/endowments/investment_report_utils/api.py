@@ -7,6 +7,7 @@ runs in background jobs and reports progress over realtime events:
 
 import json
 import time
+from typing import ClassVar
 
 import frappe
 from frappe import _
@@ -219,7 +220,7 @@ class ProgressLog:
 	plus a detail line, start/end times (epoch seconds) and AI cost.
 	"""
 
-	STEPS = [
+	STEPS: ClassVar = [
 		("find", "Find source documents"),
 		("read", "Read documents with AI"),
 		("calculate", "Calculate figures"),

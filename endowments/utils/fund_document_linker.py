@@ -174,7 +174,7 @@ def _link_single_attachment(row, email_log_name):
 		and category_code
 		and status_id
 		and ah_id
-		and sh_id  # noqa: ah_id/sh_id = text values here
+		and sh_id  # ah_id/sh_id hold text values here, not link ids
 		and file_ref
 	)
 

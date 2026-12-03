@@ -4727,7 +4727,9 @@ frappe.pages["fund-document-dashboard"].on_page_load = function (wrapper) {
 								allRows = allRows.filter((r) => r.name !== d.name);
 								rvDocs = rvDocs.filter((r) => r.name !== d.name);
 								rvSelected.delete(d.name);
-							} catch (e) {}
+							} catch (e) {
+								// row already gone from the view; nothing to do
+							}
 						}
 						frappe.show_alert({
 							message: `${selDocs.length} file${

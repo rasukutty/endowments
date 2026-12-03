@@ -242,7 +242,7 @@ def _build_password_list(hints):
 	"""Accepts newline-separated text or an already-built list of passwords."""
 	if not hints:
 		return []
-	if isinstance(hints, (list, tuple)):
+	if isinstance(hints, list | tuple):
 		return list(hints)
 	return [l.strip() for l in hints.splitlines() if l.strip()]
 

@@ -31,7 +31,7 @@ def _normalize_multiselect(value):
 	"""Accept a JSON string, list, comma string, or single value -> list."""
 	if value is None or value == "":
 		return []
-	if isinstance(value, (list, tuple)):
+	if isinstance(value, list | tuple):
 		return [str(v).strip() for v in value if str(v).strip()]
 	if isinstance(value, str):
 		v = value.strip()

@@ -942,8 +942,11 @@ def _standard_filename(doc):
 		return None, f"no shortcode for Asset Class '{doc.get('asset_head')}' in Asset Head Sub Head"
 	quarter = doc.get("quarter") or MONTH_TO_QUARTER.get(doc.get("month"), "")
 	ext = (doc.get("file_extension") or (doc.get("file") or "").rsplit(".", 1)[-1]).lower()
+
 	# "_" separates the parts, so it can't appear inside one; "/" can't appear in a filename
-	clean = lambda v: re.sub(r"[_/\\]+", " ", str(v or "")).strip()
+	def clean(v):
+		return re.sub(r"[_/\\]+", " ", str(v or "")).strip()
+
 	parts = [
 		doc.get("current_fund_status"),
 		asset_short,

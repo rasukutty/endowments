@@ -154,7 +154,7 @@ def _normalize_raw_date(value):
 	handling instead of crashing the whole import."""
 	if value is None or value == "":
 		return None
-	if isinstance(value, (datetime.date, datetime.datetime)):
+	if isinstance(value, datetime.date | datetime.datetime):
 		return value.strftime("%Y-%m-%d")
 	try:
 		return getdate(str(value).strip()).strftime("%Y-%m-%d")

@@ -97,7 +97,7 @@ def _num(v):
 	"""Model output -> float or None (handles '1,23,456', '12.5%', '1.3x')."""
 	if v is None or isinstance(v, bool):
 		return None
-	if isinstance(v, (int, float)):
+	if isinstance(v, int | float):
 		return float(v)
 	s = str(v).replace(",", "").replace("%", "").replace("x", "").replace("₹", "").strip()
 	try:

@@ -46,7 +46,7 @@ def run():
 			(new_url, f["file_url"]),
 		)
 
-		frappe.logger().info(f"Renamed thumbnail: {repr(old_name)} → {new_name}")
+		frappe.logger().info(f"Renamed thumbnail: {old_name!r} → {new_name}")
 
 	frappe.db.commit()
 	return {"cleaned": len(bad_files)}

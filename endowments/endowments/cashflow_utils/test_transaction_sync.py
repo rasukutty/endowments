@@ -245,7 +245,7 @@ class TestTransactionSync(IntegrationTestCase):
 				"sub_cat": sub_cat,
 				"transaction_date": "2025-01-01",
 				"transaction_type": "Buy",
-				**dict(zip(f, rates)),
+				**dict(zip(f, rates, strict=False)),
 			}
 		).insert()
 		self.addCleanup(lambda: frappe.delete_doc("Transactions", doc.name, force=True) or frappe.db.commit())

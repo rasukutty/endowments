@@ -111,7 +111,9 @@ frappe.pages["mis-dashboard"].on_page_load = function (wrapper) {
 					field.set_value(ymd(snapped));
 					try {
 						instance.selectDate && instance.selectDate(snapped);
-					} catch (e) {}
+					} catch (e) {
+						// the datepicker may not be ready yet; nothing to do
+					}
 				}
 				if (typeof userOnSelect === "function") {
 					return userOnSelect.apply(this, arguments);

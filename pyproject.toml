@@ -46,6 +46,11 @@ ignore = [
     "F403", # can't detect undefined names from * import
     "F405", # can't detect undefined names from * import
     "F722", # syntax error in forward type annotation
+    # En/em dashes are real data here (sub head names like "AIF – VD" and the
+    # code that normalises them), so flagging them as ambiguous is noise.
+    "RUF001", # ambiguous unicode character in a string
+    "RUF002", # ambiguous unicode character in a docstring
+    "RUF003", # ambiguous unicode character in a comment
     "W191", # indentation contains tabs
 ]
 typing-modules = ["frappe.types.DF"]

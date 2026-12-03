@@ -44,7 +44,7 @@ def _normalize_multiselect(value):
 	"""Accept a JSON string, list, comma string, or single value -> list."""
 	if value is None or value == "":
 		return []
-	if isinstance(value, (list, tuple)):
+	if isinstance(value, list | tuple):
 		return [str(v).strip() for v in value if str(v).strip()]
 	if isinstance(value, str):
 		v = value.strip()
@@ -606,7 +606,7 @@ def get_aif_equity_pivot(
 			continue
 		d = getdate(d)
 		dims = tuple((str(r.get(fm[k]) or "").strip() or "(blank)") for k in _EQ_DIMENSIONS)
-		key = dims + (_fy_label(_fy_start(d)), _fy_quarter(d))  # (..., fy, q)
+		key = (*dims, _fy_label(_fy_start(d)), _fy_quarter(d))  # (..., fy, q)
 		agg[key] = agg.get(key, 0.0) + flt(r.get(fm["portfolio_wgt"]))
 
 	records = []

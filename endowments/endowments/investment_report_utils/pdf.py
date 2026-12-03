@@ -16,7 +16,7 @@ TEMPLATE = "endowments/templates/investment_report/report_pdf.html"
 def _inr_cr(v):
 	if v is None or isinstance(v, Undefined):
 		return "-"
-	return "{:,.2f}".format(v / 1e7)
+	return f"{v / 1e7:,.2f}"
 
 
 def _money(v, currency):
@@ -24,7 +24,7 @@ def _money(v, currency):
 		return "-"
 	if (currency or "INR") == "INR":
 		return _inr_cr(v)
-	return "{} {:,.0f}".format(currency, v)
+	return f"{currency} {v:,.0f}"
 
 
 def _num(v, suffix="", digits=2):

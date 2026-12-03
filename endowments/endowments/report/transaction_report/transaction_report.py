@@ -7,7 +7,7 @@ from math import isclose
 
 import frappe
 from babel.numbers import format_currency, format_decimal
-from frappe.utils import data, flt, getdate
+from frappe.utils import flt, getdate
 
 getcontext().prec = 12  # High precision for XIRR
 
@@ -44,7 +44,9 @@ def xirr(cash_flows, dates, guess=0.1, tol=1e-6, max_iter=100):
 
 	def xnpv(rate):
 		d0 = dates[0]
-		return sum([cf / (1 + rate) ** ((d - d0).days / 365.0) for cf, d in zip(cash_flows, dates)])
+		return sum(
+			[cf / (1 + rate) ** ((d - d0).days / 365.0) for cf, d in zip(cash_flows, dates, strict=False)]
+		)
 
 	rate = guess
 	for _ in range(max_iter):
@@ -94,7 +96,7 @@ def execute(filters=None):
 	view_type = (filters.get("view_type") or "Detailed").strip()
 	start_date = to_date(getdate(filters.get("start_date")))
 	end_date = to_date(getdate(filters.get("end_date")))
-	show_closing_only = filters.get("show_closing_only") or 0
+	filters.get("show_closing_only") or 0
 
 	fund_name_filter_list = filters.get("fund_name") or []  # from report
 	sub_cat_filter_list = filters.get("sub_cat") or []  # from report
@@ -489,7 +491,7 @@ def execute(filters=None):
 
 	# Latest available price date per map — surfaced to the dashboard so
 	# users can see how fresh each price source is.
-	price_freshness = {
+	{
 		"mutual_fund": _latest_date_2(price_map),
 		"other_investment": _latest_date_2(oi_price_map),
 		"oi_isin": _latest_date_3(oi_isin_price_map),
@@ -518,13 +520,11 @@ def execute(filters=None):
 	sensex_units_accumulator_cfm = defaultdict(float)
 
 	# Build cash flows
-	nt_cash_flow_entries = []
-	cash_flow_entries = []
 	for idx, row in enumerate(rows):
 		ttype = (row.transaction_type or "").strip().upper()
 		txn_date = to_date(getdate(row.transaction_date))
 		quantity = flt(row.get("quantity") or 0)
-		unit_cost = flt(row.get("unit_cost") or 0)
+		flt(row.get("unit_cost") or 0)
 		total_cost = flt(row.get("total_cost") or 0)
 		isin = row.isin
 		entity = row.entity
@@ -537,13 +537,12 @@ def execute(filters=None):
 		sensex_units = 0
 		sensex_value = 0
 		sensex_price = 0
-		sensex_price_dates = {}
 
 		is_last_row = (idx == len(rows) - 1) or ((rows[idx + 1].isin, rows[idx + 1].entity) != key)
 		xirr_date = start_date if txn_date <= start_date else txn_date
 		is_opening_or_start = txn_date <= start_date
 		if benchmark and benchmark != "NA":
-			sensex_price_dates = price_map.get(sensext, {})
+			price_map.get(sensext, {})
 			sensex_price = _np2(price_map, sensext, xirr_date, 0, "p")
 			sensex_value_price = _np2(price_map, sensext, xirr_date, 0, "p")
 
@@ -622,12 +621,12 @@ def execute(filters=None):
 		ttype = (row.transaction_type or "").strip().upper()
 		txn_date = to_date(getdate(row.transaction_date))
 		quantity = flt(row.get("quantity") or 0)
-		unit_cost = flt(row.get("unit_cost") or 0)
+		flt(row.get("unit_cost") or 0)
 		isin = row.isin
 		entity = row.entity
 		key = (isin, entity)
 		ticker = normalize_key(row.get("ticker"))
-		fund_name = normalize_key(row.get("fund_name") or "")
+		normalize_key(row.get("fund_name") or "")
 		conc = normalize_key(row.get("conc") or "")
 		total_cost = flt(row.get("total_cost") or 0)
 		xirr_date = start_date if txn_date <= start_date else txn_date
@@ -736,7 +735,7 @@ def execute(filters=None):
 		# if not any(dt == end_date for dt, _ in flows):
 		flows.append((end_date, closing_value))
 
-	for key, flows in sensex_cash_flows_map.items():
+	for key, _flows in sensex_cash_flows_map.items():
 		# isin, entity = key
 		# isin_key = normalize_key(isin)
 		# entity_key = normalize_key(entity)
@@ -779,7 +778,7 @@ def execute(filters=None):
 		# frappe.log_error(title="Closing Value Map Debug", message=f"ISIN: {key[0]}, Entity: {key[1]}, Qty: {qty}, Price: {price}, Closing Value: {closing_value_map[key]}")
 
 	closing_value_isin_map = defaultdict(float)
-	for (isin, entity), closing_value in closing_value_map.items():
+	for (isin, _entity), closing_value in closing_value_map.items():
 		closing_value_isin_map[isin] += closing_value
 
 	# 4. Calculate XIRR per (ISIN, Entity)
@@ -798,7 +797,7 @@ def execute(filters=None):
 	# --- NEW: Aggregate cash flows by ISIN ---
 	cash_flows_isin_map = defaultdict(list)
 	isin_closing_value = defaultdict(float)
-	for (isin, entity), flows in cash_flows_map.items():
+	for (isin, _entity), flows in cash_flows_map.items():
 		# cash_flows_isin_map[isin].extend(flows)
 		# Separate flows into prior and closing flows
 		prior_flows = [f for f in flows if f[0] != end_date]
@@ -813,7 +812,6 @@ def execute(filters=None):
 
 	# Calculate XIRR per ISIN
 	xirr_isin_results = {}
-	post_xirr_isin_results = {}
 	for isin, flows in cash_flows_isin_map.items():
 		# Sort flows by date for stability
 		flows_sorted = sorted(flows, key=lambda x: x[0])
@@ -840,11 +838,11 @@ def execute(filters=None):
 	total_return_post_tax_accumulator = defaultdict(float)  # sum of per-row Cashflows Post Tax (AD)
 	investment_only_accumulator = defaultdict(float)
 	total_avg_investment_accumulator = defaultdict(float)
-	total_avg_investment_key_accumulator = defaultdict(float)
+	defaultdict(float)
 	avgi_investment_accumulator = defaultdict(float)
-	total_investment_accumulator = defaultdict(float)
+	defaultdict(float)
 	total_investment_key_accumulator = defaultdict(float)
-	total_return1_accumulator = defaultdict(float)
+	defaultdict(float)
 	total_investment_isin_accumulator = defaultdict(float)
 	total_return_isin_accumulator = defaultdict(float)
 	total_return_accumulator = defaultdict(float)
@@ -854,14 +852,14 @@ def execute(filters=None):
 	value_with_sign_isin_accumulator = defaultdict(float)
 	value_with_sign_key_accumulator = defaultdict(float)
 	pre_tax_return_accumulator = defaultdict(float)
-	value_at_cost_isin_accumulator = defaultdict(float)
+	defaultdict(float)
 	value_at_cost_key_accumulator = defaultdict(float)
 	closing_value_key_accumulator = defaultdict(float)
 	total_closing_value_accumulator = defaultdict(float)
-	closing_value_isin_accumulator = defaultdict(float)
-	total_return_pre_tax_accumulator = defaultdict(float)
+	defaultdict(float)
+	defaultdict(float)
 	post_tax_return_accumulator = defaultdict(float)
-	avg_investment_isin_for_return = defaultdict(float)
+	defaultdict(float)
 	unrealised_profit_key_accumulator = defaultdict(float)
 	tax_liability_key_accumulator = defaultdict(float)
 	value_with_sign_opening_accumulator = defaultdict(float)
@@ -874,9 +872,9 @@ def execute(filters=None):
 	closing_value_accumulator = defaultdict(float)
 	value_with_sign_accumulator = defaultdict(float)
 	fifo_securities_accumulator = defaultdict(float)
-	benchmark_units_accumulator = defaultdict(float)
-	benchmark_value_accumulator = defaultdict(float)
-	avg_benchmark_accumulator = defaultdict(float)
+	defaultdict(float)
+	defaultdict(float)
+	defaultdict(float)
 	sensex_units_accumulator = defaultdict(float)
 	sensex_value_accumulator = defaultdict(float)
 	sensex_avg_accumulator = defaultdict(float)
@@ -887,11 +885,11 @@ def execute(filters=None):
 	sensex_closing_value_accumulator = defaultdict(float)
 	sensex_outperformance_accumulator = defaultdict(float)
 	# avg_investment_counts = defaultdict(int)
-	benchmark_units = defaultdict(float)
+	defaultdict(float)
 
 	# FIFO queues
-	fifo_qty_queue = defaultdict(deque)  # for Equity / MF
-	fifo_cost_queue = defaultdict(deque)  # for AIF / PE / Bank
+	defaultdict(deque)  # for Equity / MF
+	defaultdict(deque)  # for AIF / PE / Bank
 
 	# # Accumulators
 	# value_at_cost_accumulator = defaultdict(float)
@@ -917,18 +915,16 @@ def execute(filters=None):
 	# sensex_xirr_results = {}
 	# 5. Build report data rows
 	grouped = defaultdict(list)  # sub_cat → closing rows
-	data_rows_map = {}
 	current_data_rows = []
 	subtotals = {}
 	previous_key = (None, None)
-	data = []
 	try:
 		for idx, row in enumerate(rows):
 			sub_cat = (row.get("sub_cat") or "").upper()
 			new_mis = (row.get("new_mis") or "").upper()
 			ttype = (row.transaction_type or "").strip().upper()
 			fund_name_raw = row.get("fund_name") or ""
-			fund_name = normalize_key(fund_name_raw)
+			normalize_key(fund_name_raw)
 			ticker_raw = row.get("ticker")  # or fund_name_raw
 			ticker = normalize_key(ticker_raw)
 			days_diff = (end_date - start_date).days or 1
@@ -952,9 +948,6 @@ def execute(filters=None):
 			bm_units = 0
 			benchmark_value = 0
 			avg_benchmark = 0
-			bm_price = 0
-			bm_value_price = 0
-			bm_price_dates = {}
 
 			sensext = normalize_key("SENSEXT Index")
 			sensex = normalize_key("SENSEX Index")
@@ -963,8 +956,6 @@ def execute(filters=None):
 			sensex_value = 0
 			sensex_avg = 0
 			sensex_outperformance = 0
-			sensex_price_dates = {}
-			sensex_avg_price_dates = {}
 			EPSILON = 1e-6
 			closing_value = 0
 
@@ -974,7 +965,7 @@ def execute(filters=None):
 				# bm_price_dates = mf_price_map.get(benchmark, {})
 				# bm_price = bm_price_dates.get(txn_date, 0)
 				# bm_value_price = bm_price_dates.get(filter_date, 0)
-				sensex_price_dates = price_map.get(sensext, {})
+				price_map.get(sensext, {})
 				sensex_price = _np2(price_map, sensext, filter_date, 0, "p")
 				sensex_value_price = _np2(price_map, sensext, filter_date, 0, "p")
 				# sensex_avg_price_dates = price_map.get(sensex, {})
@@ -1373,15 +1364,13 @@ def execute(filters=None):
 				entity = row.entity
 				key = (isin, entity)
 				# Step 1: Build mapping of ISIN -> list of entities
-				total_avg_investment = 0
 				closing_value = 0
 				avg_investment = 0
 				value_with_sign = 0
 				total_return = 0
 
-				is_dsec_tf = sub_cat in ("Direct M2M - GSEC", "Taxfree")
 				has_ticker = bool(ticker)
-				entities = isin_entity_map.get(isin, set())
+				isin_entity_map.get(isin, set())
 				isin_key = normalize_key(isin)
 				entity_key = normalize_key(entity)
 				if ticker:
@@ -1431,19 +1420,12 @@ def execute(filters=None):
 					closing_value_accumulator[key] += closing_value
 
 				is_equity = (row.get("new_mis") or "").upper() == "EQUITY"
-				is_non_equity = not is_equity
-				xirr_ar = 0
 				xirra = 0
 				total_investment1 = 0
 				total_return1 = 0
 				xirr_percent = 0
 				# total_avg_investment = 0
 				# total_investment = 0
-				SPECIAL_ISINS = {
-					"IN0020240126",
-					"IN0020240019",
-					"INE053F07629",
-				}  # Add special ISINs here, "INE733E07JM3"
 
 				if is_equity and total_avg_investment_accumulator.get(key, 0) > 100:
 					if is_short_term:
@@ -1521,7 +1503,6 @@ def execute(filters=None):
 				# + round(value_with_sign_opening_accumulator.get(key, 0) - closing_value_opening_accumulator.get(key, 0), 2)
 				# frappe.log_error(title="Notional Profit Debug", message=f"ISIN: {isin}, Entity: {entity}, Value with Sign: {value_with_sign}, Closing Value: {closing_value}, value_with_sign_opening: {value_with_sign_opening_accumulator.get(key, 0)}, closing_value_opening: {closing_value_opening_accumulator.get(key, 0)}, Notional Profit: {notional_profit}")
 				# frappe.log_error(title="Notional Profit Debug", message=f"ISIN: {isin}, Entity: {entity}, Value with Sign: {value_with_sign}, Closing Value: {closing_value}, Notional Profit: {notional_profit}")
-				position_fully_sold = quantity_with_sign_key_accumulator.get(key, 0) == 0
 				# if position_fully_sold:
 				#     # No units held -> no unrealised profit at all.
 				#     unrealised_profit = 0.0
@@ -1813,7 +1794,7 @@ def execute(filters=None):
 				final_data.append(dr)
 	grand_total_quanity_with_sign = 0
 	grand_total_value_with_sign = 0
-	for sub_cat, items in grouped.items():
+	for _sub_cat, items in grouped.items():
 		for block in items:
 			closing = block["closing"]
 			grand_total_quanity_with_sign += closing.get("quantity_with_sign", 0)
@@ -1975,7 +1956,7 @@ def build_pivot_view(grouped, group_fields, filters=None):
 		# Collect closing rows
 		# ---------------------------
 		closing_rows = []
-		for sub_cat, items in grouped.items():
+		for _sub_cat, items in grouped.items():
 			for block in items:
 				closing_rows.append(block["closing"])
 
@@ -2189,7 +2170,7 @@ def build_entity_pivot_view(grouped):
 
 	# --- Collect closing rows ---
 	closing_rows = []
-	for sub_cat, items in grouped.items():
+	for _sub_cat, items in grouped.items():
 		for block in items:
 			closing_rows.append(block["closing"])
 
@@ -2226,7 +2207,7 @@ def build_entity_pivot_view(grouped):
 
 	# --- Build rows ---
 	for new_mis in sorted(pivot.keys()):
-		new_mis_total = defaultdict(float)
+		defaultdict(float)
 
 		# 🔽 New_MIS subtotal row (collapsed parent)
 		parent_row = {
@@ -2287,9 +2268,6 @@ def build_entity_pivot_view(grouped):
 
 import hashlib
 import json
-
-import frappe
-from frappe.utils import flt, getdate
 
 # ----------------------------------------------------------------------
 #  Configuration
@@ -2607,67 +2585,6 @@ def get_closing_rows(
 	`metric` parameter is currently informational only — the row set is
 	not narrowed by which metric card was clicked.
 	"""
-	if not frappe.has_permission("Transactions", "read"):
-		frappe.throw("You are not permitted to view endowment data.")
-
-	start_date = getdate(start_date) if start_date else None
-	end_date = getdate(end_date) if end_date else None
-
-	category_list = _normalize_multiselect(category)
-	entity_list = _normalize_multiselect(entity)
-	type_list = _normalize_multiselect(type)
-	new_mis_list = _normalize_multiselect(new_mis)
-	sub_cat_list = _normalize_multiselect(sub_cat)
-	fund_name_list = _normalize_multiselect(fund_name)
-
-	cache_key = _build_cache_key(
-		"rows",
-		start_date,
-		end_date,
-		category_list,
-		entity_list,
-		type_list,
-		new_mis_list,
-		sub_cat_list,
-		fund_name_list,
-	)
-
-	if not int(bypass_cache or 0):
-		cached = frappe.cache().get_value(cache_key)
-		if cached is not None:
-			return cached
-
-	filters = {
-		"start_date": start_date,
-		"end_date": end_date,
-		"category": category_list,
-		"entity": entity_list,
-		"type": type_list,
-		"new_mis": new_mis_list,
-		"sub_cat": sub_cat_list,
-		"fund_name": fund_name_list,
-	}
-
-	columns, data = execute(filters)
-	rows = [d for d in data if d.get("isin") != "TOTAL"]
-
-	frappe.cache().set_value(cache_key, rows, expires_in_sec=CACHE_TTL_SECONDS)
-	return rows
-
-
-@frappe.whitelist()
-def get_closing_rows(
-	start_date=None,
-	end_date=None,
-	category=None,
-	entity=None,
-	type=None,
-	new_mis=None,
-	sub_cat=None,
-	fund_name=None,
-	metric=None,
-	bypass_cache=0,
-):
 	if not frappe.has_permission("Transactions", "read"):
 		frappe.throw("You are not permitted to view endowment data.")
 

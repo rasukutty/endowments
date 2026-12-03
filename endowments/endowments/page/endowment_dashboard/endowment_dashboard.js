@@ -2184,7 +2184,7 @@ frappe.pages["endowment-dashboard"].on_page_load = function (wrapper) {
 						$opt.find("span").first().text().trim() ||
 						$opt.text().trim();
 					if (val) {
-						val = val.replace(/[✓✔︎\u2713\u2714]/g, "").trim();
+						val = val.replace(/\u2713|\u2714|\ufe0e/g, "").trim();
 						if (val) valuesToAdd.push(val);
 					}
 				});

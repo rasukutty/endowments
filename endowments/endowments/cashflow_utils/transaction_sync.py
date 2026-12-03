@@ -128,7 +128,10 @@ def get_rate_table():
 		g[rates] = g.get(rates, 0) + 1
 		m = counts_mis.setdefault(_key(r.new_mis, r.sub_cat), {})
 		m[rates] = m.get(rates, 0) + 1
-	most = lambda d: {k: max(v, key=v.get) for k, v in d.items()}
+
+	def most(d):
+		return {k: max(v, key=v.get) for k, v in d.items()}
+
 	return {"isin": by_isin, "group": most(counts_group), "mis": most(counts_mis)}
 
 
@@ -142,7 +145,7 @@ def _fill_rates(leg, rates):
 		or rates["mis"].get(_key(leg.get("new_mis"), leg.get("sub_cat")))
 	)
 	if found:
-		for f, v in zip(RATE_FIELDS, found):
+		for f, v in zip(RATE_FIELDS, found, strict=False):
 			if (leg.get(f) or "") == "":
 				leg[f] = v
 
@@ -536,7 +539,7 @@ def get_import_push_result(import_name: str) -> dict:
 	pending = frappe.get_list(
 		"Cashflow",
 		filters={**base, "pushed_to_transaction": 0},
-		fields=list(_LEG_FIELDS) + ["mapping_status"],
+		fields=[*_LEG_FIELDS, "mapping_status"],
 		limit=0,
 	)
 	bank_accounts = get_bank_accounts()
