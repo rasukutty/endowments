@@ -20,13 +20,15 @@ frappe.ui.form.on("Fund Pipeline Key Person", {
 	before_key_persons_remove(frm, cdt, cdn) {
 		const row = locals[cdt][cdn];
 		if (row.status === "Active") {
-			frappe.msgprint(__("Tip: Mark the person as Inactive instead of deleting, to preserve history."));
+			frappe.msgprint(
+				__("Tip: Mark the person as Inactive instead of deleting, to preserve history.")
+			);
 		}
 	},
 });
 
 function highlightInactiveRows(frm) {
-	frm.fields_dict.key_persons?.grid?.grid_rows?.forEach(row => {
+	frm.fields_dict.key_persons?.grid?.grid_rows?.forEach((row) => {
 		const data = row.doc;
 		if (!data) return;
 		const $row = row.row;

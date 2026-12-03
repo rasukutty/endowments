@@ -1,9 +1,10 @@
-frappe.pages['endowment-dashboard-v2'].on_page_load = function(wrapper) {
-
-// ═══════════════════════════════════════════════════════════════
-// STYLES
-// ═══════════════════════════════════════════════════════════════
-$('<style>').text(`
+frappe.pages["endowment-dashboard-v2"].on_page_load = function (wrapper) {
+	// ═══════════════════════════════════════════════════════════════
+	// STYLES
+	// ═══════════════════════════════════════════════════════════════
+	$("<style>")
+		.text(
+			`
     :root {
         --blue:      #1a3a5c;
         --accent:    #2980b9;
@@ -150,27 +151,29 @@ $('<style>').text(`
     .end-txn-table td { padding: 6px 10px; text-align: right; border-bottom: 1px solid #f0f4f8; }
     .end-txn-table td:first-child { text-align: left; }
     .end-txn-scroll { max-height: 260px; overflow-y: auto; }
-`).appendTo('head');
+`
+		)
+		.appendTo("head");
 
-// ═══════════════════════════════════════════════════════════════
-// STATE
-// ═══════════════════════════════════════════════════════════════
-let allRows = [];       // flat closing rows from API
-let activeMetric = null;
-let sortCol = null;
-let sortAsc = false;
-let currentFund = null; // {isin, entity, fund_name}
+	// ═══════════════════════════════════════════════════════════════
+	// STATE
+	// ═══════════════════════════════════════════════════════════════
+	let allRows = []; // flat closing rows from API
+	let activeMetric = null;
+	let sortCol = null;
+	let sortAsc = false;
+	let currentFund = null; // {isin, entity, fund_name}
 
-// ═══════════════════════════════════════════════════════════════
-// PAGE SCAFFOLD
-// ═══════════════════════════════════════════════════════════════
-const page = frappe.ui.make_app_page({
-    parent: wrapper,
-    title: 'Endowment Dashboard',
-    single_column: true
-});
+	// ═══════════════════════════════════════════════════════════════
+	// PAGE SCAFFOLD
+	// ═══════════════════════════════════════════════════════════════
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: "Endowment Dashboard",
+		single_column: true,
+	});
 
-page.main.html(`
+	page.main.html(`
 <div class="end-page">
 
     <!-- FILTERS -->
@@ -284,205 +287,279 @@ page.main.html(`
 </div>
 `);
 
-// ═══════════════════════════════════════════════════════════════
-// LOAD FILTER OPTIONS
-// ═══════════════════════════════════════════════════════════════
-function populateSelect(id, values) {
-    const sel = document.getElementById(id);
-    sel.innerHTML = values.map(v => `<option value="${v}">${v}</option>`).join('');
-}
+	// ═══════════════════════════════════════════════════════════════
+	// LOAD FILTER OPTIONS
+	// ═══════════════════════════════════════════════════════════════
+	function populateSelect(id, values) {
+		const sel = document.getElementById(id);
+		sel.innerHTML = values.map((v) => `<option value="${v}">${v}</option>`).join("");
+	}
 
-function loadFilterOptions() {
-    frappe.db.get_list('Transactions', { fields: ['distinct entity'], limit: 200 })
-        .then(rows => populateSelect('f-entity', [...new Set(rows.map(r => r.entity).filter(Boolean))].sort()));
-    frappe.db.get_list('Transactions', { fields: ['distinct sub_cat'], limit: 200 })
-        .then(rows => populateSelect('f-subcat', [...new Set(rows.map(r => r.sub_cat).filter(Boolean))].sort()));
-    frappe.db.get_list('Transactions', { fields: ['distinct fund_name'], limit: 500 })
-        .then(rows => populateSelect('f-fund', [...new Set(rows.map(r => r.fund_name).filter(Boolean))].sort()));
-}
+	function loadFilterOptions() {
+		frappe.db
+			.get_list("Transactions", { fields: ["distinct entity"], limit: 200 })
+			.then((rows) =>
+				populateSelect(
+					"f-entity",
+					[...new Set(rows.map((r) => r.entity).filter(Boolean))].sort()
+				)
+			);
+		frappe.db
+			.get_list("Transactions", { fields: ["distinct sub_cat"], limit: 200 })
+			.then((rows) =>
+				populateSelect(
+					"f-subcat",
+					[...new Set(rows.map((r) => r.sub_cat).filter(Boolean))].sort()
+				)
+			);
+		frappe.db
+			.get_list("Transactions", { fields: ["distinct fund_name"], limit: 500 })
+			.then((rows) =>
+				populateSelect(
+					"f-fund",
+					[...new Set(rows.map((r) => r.fund_name).filter(Boolean))].sort()
+				)
+			);
+	}
 
-loadFilterOptions();
+	loadFilterOptions();
 
-// ═══════════════════════════════════════════════════════════════
-// HELPERS
-// ═══════════════════════════════════════════════════════════════
-function getSelected(id) {
-    return Array.from(document.getElementById(id).selectedOptions).map(o => o.value);
-}
+	// ═══════════════════════════════════════════════════════════════
+	// HELPERS
+	// ═══════════════════════════════════════════════════════════════
+	function getSelected(id) {
+		return Array.from(document.getElementById(id).selectedOptions).map((o) => o.value);
+	}
 
-function cr(v) {
-    if (v === null || v === undefined || v === '') return '—';
-    const n = parseFloat(v);
-    return isNaN(n) ? '—' : n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-}
+	function cr(v) {
+		if (v === null || v === undefined || v === "") return "—";
+		const n = parseFloat(v);
+		return isNaN(n) ? "—" : n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+	}
 
-function pct(v) {
-    if (v === null || v === undefined || v === '') return '—';
-    const n = parseFloat(v);
-    return isNaN(n) ? '—' : n.toFixed(2) + ' %';
-}
+	function pct(v) {
+		if (v === null || v === undefined || v === "") return "—";
+		const n = parseFloat(v);
+		return isNaN(n) ? "—" : n.toFixed(2) + " %";
+	}
 
-function colorClass(v) {
-    const n = parseFloat(v);
-    if (isNaN(n)) return '';
-    return n >= 0 ? 'pos' : 'neg';
-}
+	function colorClass(v) {
+		const n = parseFloat(v);
+		if (isNaN(n)) return "";
+		return n >= 0 ? "pos" : "neg";
+	}
 
-// ═══════════════════════════════════════════════════════════════
-// KPI CARDS
-// ═══════════════════════════════════════════════════════════════
-const KPI_DEFS = [
-    { metric: 'closing_value',     label: 'Closing Value',    fmt: v => `₹ ${cr(v)} Cr`,  color: 'blue' },
-    { metric: 'avg_investment',    label: 'Avg Investment',   fmt: v => `₹ ${cr(v)} Cr`,  color: 'blue' },
-    { metric: 'xirr_percent',      label: 'XIRR %',           fmt: v => pct(v),            color: v => parseFloat(v) >= 0 ? 'green' : 'red' },
-    { metric: 'xirr',              label: 'XIRR (Abs)',        fmt: v => `₹ ${cr(v)} Cr`,  color: v => parseFloat(v) >= 0 ? 'green' : 'red' },
-    { metric: 'pre_tax_return_pct',label: 'Pre-Tax Return %', fmt: v => pct(v),            color: v => parseFloat(v) >= 0 ? 'green' : 'red' },
-    { metric: 'pre_tax_return',    label: 'Pre-Tax Return',   fmt: v => `₹ ${cr(v)} Cr`,  color: v => parseFloat(v) >= 0 ? 'green' : 'red' },
-    { metric: 'post_tax_return_pct',label:'Post-Tax %',       fmt: v => pct(v),            color: v => parseFloat(v) >= 0 ? 'green' : 'red' },
-    { metric: 'total_investment',  label: 'Total Invested',   fmt: v => `₹ ${cr(v)} Cr`,  color: 'blue' },
-    { metric: 'total_return',      label: 'Total Return',     fmt: v => `₹ ${cr(v)} Cr`,  color: v => parseFloat(v) >= 0 ? 'green' : 'red' },
-];
+	// ═══════════════════════════════════════════════════════════════
+	// KPI CARDS
+	// ═══════════════════════════════════════════════════════════════
+	const KPI_DEFS = [
+		{
+			metric: "closing_value",
+			label: "Closing Value",
+			fmt: (v) => `₹ ${cr(v)} Cr`,
+			color: "blue",
+		},
+		{
+			metric: "avg_investment",
+			label: "Avg Investment",
+			fmt: (v) => `₹ ${cr(v)} Cr`,
+			color: "blue",
+		},
+		{
+			metric: "xirr_percent",
+			label: "XIRR %",
+			fmt: (v) => pct(v),
+			color: (v) => (parseFloat(v) >= 0 ? "green" : "red"),
+		},
+		{
+			metric: "xirr",
+			label: "XIRR (Abs)",
+			fmt: (v) => `₹ ${cr(v)} Cr`,
+			color: (v) => (parseFloat(v) >= 0 ? "green" : "red"),
+		},
+		{
+			metric: "pre_tax_return_pct",
+			label: "Pre-Tax Return %",
+			fmt: (v) => pct(v),
+			color: (v) => (parseFloat(v) >= 0 ? "green" : "red"),
+		},
+		{
+			metric: "pre_tax_return",
+			label: "Pre-Tax Return",
+			fmt: (v) => `₹ ${cr(v)} Cr`,
+			color: (v) => (parseFloat(v) >= 0 ? "green" : "red"),
+		},
+		{
+			metric: "post_tax_return_pct",
+			label: "Post-Tax %",
+			fmt: (v) => pct(v),
+			color: (v) => (parseFloat(v) >= 0 ? "green" : "red"),
+		},
+		{
+			metric: "total_investment",
+			label: "Total Invested",
+			fmt: (v) => `₹ ${cr(v)} Cr`,
+			color: "blue",
+		},
+		{
+			metric: "total_return",
+			label: "Total Return",
+			fmt: (v) => `₹ ${cr(v)} Cr`,
+			color: (v) => (parseFloat(v) >= 0 ? "green" : "red"),
+		},
+	];
 
-function renderKPIs(t) {
-    const grid = document.getElementById('end-kpis');
-    grid.innerHTML = '';
-    KPI_DEFS.forEach(def => {
-        const val = t[def.metric];
-        const col = typeof def.color === 'function' ? def.color(val) : def.color;
-        const div = document.createElement('div');
-        div.className = `end-kpi ${col}`;
-        div.dataset.metric = def.metric;
-        if (activeMetric === def.metric) div.classList.add('active');
-        div.innerHTML = `
+	function renderKPIs(t) {
+		const grid = document.getElementById("end-kpis");
+		grid.innerHTML = "";
+		KPI_DEFS.forEach((def) => {
+			const val = t[def.metric];
+			const col = typeof def.color === "function" ? def.color(val) : def.color;
+			const div = document.createElement("div");
+			div.className = `end-kpi ${col}`;
+			div.dataset.metric = def.metric;
+			if (activeMetric === def.metric) div.classList.add("active");
+			div.innerHTML = `
             <div class="end-kpi-label">${def.label}</div>
             <div class="end-kpi-value ${col}">${def.fmt(val)}</div>
         `;
-        div.addEventListener('click', () => activateMetric(def.metric));
-        grid.appendChild(div);
-    });
-}
+			div.addEventListener("click", () => activateMetric(def.metric));
+			grid.appendChild(div);
+		});
+	}
 
-// ═══════════════════════════════════════════════════════════════
-// MAIN DATA LOAD
-// ═══════════════════════════════════════════════════════════════
-function refresh() {
-    const args = {
-        start_date: document.getElementById('f-start').value,
-        end_date:   document.getElementById('f-end').value,
-        fund_name:  JSON.stringify(getSelected('f-fund')),
-        sub_cat:    JSON.stringify(getSelected('f-subcat')),
-    };
+	// ═══════════════════════════════════════════════════════════════
+	// MAIN DATA LOAD
+	// ═══════════════════════════════════════════════════════════════
+	function refresh() {
+		const args = {
+			start_date: document.getElementById("f-start").value,
+			end_date: document.getElementById("f-end").value,
+			fund_name: JSON.stringify(getSelected("f-fund")),
+			sub_cat: JSON.stringify(getSelected("f-subcat")),
+		};
 
-    document.getElementById('end-kpis').innerHTML = '<div style="color:var(--muted);padding:20px">Loading…</div>';
+		document.getElementById("end-kpis").innerHTML =
+			'<div style="color:var(--muted);padding:20px">Loading…</div>';
 
-    // Load KPI totals
-    frappe.call({
-        method: 'endowments.endowments.report.transaction_report.transaction_report.get_transaction_totals',
-        args,
-        callback: r => renderKPIs(r.message || {})
-    });
+		// Load KPI totals
+		frappe.call({
+			method: "endowments.endowments.report.transaction_report.transaction_report.get_transaction_totals",
+			args,
+			callback: (r) => renderKPIs(r.message || {}),
+		});
 
-    // Load closing rows (full dataset for table)
-    frappe.call({
-        method: 'endowments.endowments.report.transaction_report.transaction_report.get_closing_rows',
-        args,
-        callback: r => {
-            const rows = r.message || [];
-            // Filter by entity if selected
-            const entities = getSelected('f-entity');
-            allRows = entities.length
-                ? rows.filter(row => !row.entity || entities.includes(row.entity))
-                : rows;
+		// Load closing rows (full dataset for table)
+		frappe.call({
+			method: "endowments.endowments.report.transaction_report.transaction_report.get_closing_rows",
+			args,
+			callback: (r) => {
+				const rows = r.message || [];
+				// Filter by entity if selected
+				const entities = getSelected("f-entity");
+				allRows = entities.length
+					? rows.filter((row) => !row.entity || entities.includes(row.entity))
+					: rows;
 
-            // Only show closing rows (indent=1) and subcat totals (indent=0)
-            allRows = allRows.filter(r => r.indent === 0 || r.indent === 1);
+				// Only show closing rows (indent=1) and subcat totals (indent=0)
+				allRows = allRows.filter((r) => r.indent === 0 || r.indent === 1);
 
-            showTable();
-        }
-    });
-}
+				showTable();
+			},
+		});
+	}
 
-// ═══════════════════════════════════════════════════════════════
-// TABLE RENDER
-// ═══════════════════════════════════════════════════════════════
-function activateMetric(metric) {
-    activeMetric = metric;
-    sortCol = metric;
-    sortAsc = false;
-    document.querySelectorAll('.end-kpi').forEach(el => {
-        el.classList.toggle('active', el.dataset.metric === metric);
-    });
-    renderTableRows();
-    updateTableTitle();
-}
+	// ═══════════════════════════════════════════════════════════════
+	// TABLE RENDER
+	// ═══════════════════════════════════════════════════════════════
+	function activateMetric(metric) {
+		activeMetric = metric;
+		sortCol = metric;
+		sortAsc = false;
+		document.querySelectorAll(".end-kpi").forEach((el) => {
+			el.classList.toggle("active", el.dataset.metric === metric);
+		});
+		renderTableRows();
+		updateTableTitle();
+	}
 
-function updateTableTitle() {
-    const def = KPI_DEFS.find(d => d.metric === activeMetric);
-    document.getElementById('end-table-title').textContent =
-        def ? `Sorted by: ${def.label}` : 'All Funds';
-}
+	function updateTableTitle() {
+		const def = KPI_DEFS.find((d) => d.metric === activeMetric);
+		document.getElementById("end-table-title").textContent = def
+			? `Sorted by: ${def.label}`
+			: "All Funds";
+	}
 
-function showTable() {
-    document.getElementById('end-table-wrap').style.display = '';
-    renderTableRows();
-}
+	function showTable() {
+		document.getElementById("end-table-wrap").style.display = "";
+		renderTableRows();
+	}
 
-function renderTableRows() {
-    const search = (document.getElementById('end-search').value || '').toLowerCase();
-    const tbody = document.getElementById('end-tbody');
+	function renderTableRows() {
+		const search = (document.getElementById("end-search").value || "").toLowerCase();
+		const tbody = document.getElementById("end-tbody");
 
-    // Separate subcat rows and fund rows
-    let subcatRows = allRows.filter(r => r.indent === 0);
-    let fundRows   = allRows.filter(r => r.indent === 1);
+		// Separate subcat rows and fund rows
+		let subcatRows = allRows.filter((r) => r.indent === 0);
+		let fundRows = allRows.filter((r) => r.indent === 1);
 
-    // Filter by search
-    if (search) {
-        fundRows = fundRows.filter(r =>
-            (r.fund_name || '').toLowerCase().includes(search) ||
-            (r.entity || '').toLowerCase().includes(search) ||
-            (r.sub_cat || '').toLowerCase().includes(search)
-        );
-    }
+		// Filter by search
+		if (search) {
+			fundRows = fundRows.filter(
+				(r) =>
+					(r.fund_name || "").toLowerCase().includes(search) ||
+					(r.entity || "").toLowerCase().includes(search) ||
+					(r.sub_cat || "").toLowerCase().includes(search)
+			);
+		}
 
-    // Sort fund rows
-    if (sortCol) {
-        fundRows.sort((a, b) => {
-            const av = parseFloat(a[sortCol]) || 0;
-            const bv = parseFloat(b[sortCol]) || 0;
-            return sortAsc ? av - bv : bv - av;
-        });
-    }
+		// Sort fund rows
+		if (sortCol) {
+			fundRows.sort((a, b) => {
+				const av = parseFloat(a[sortCol]) || 0;
+				const bv = parseFloat(b[sortCol]) || 0;
+				return sortAsc ? av - bv : bv - av;
+			});
+		}
 
-    // Group by sub_cat
-    const grouped = {};
-    fundRows.forEach(r => {
-        const sc = r.sub_cat || 'OTHER';
-        if (!grouped[sc]) grouped[sc] = [];
-        grouped[sc].push(r);
-    });
+		// Group by sub_cat
+		const grouped = {};
+		fundRows.forEach((r) => {
+			const sc = r.sub_cat || "OTHER";
+			if (!grouped[sc]) grouped[sc] = [];
+			grouped[sc].push(r);
+		});
 
-    let html = '';
-    Object.keys(grouped).sort().forEach(sc => {
-        // Subcat total row
-        const scRow = subcatRows.find(r => (r.sub_cat || '').toUpperCase() === sc.toUpperCase());
-        if (scRow) {
-            html += `<tr class="subcat-row">
+		let html = "";
+		Object.keys(grouped)
+			.sort()
+			.forEach((sc) => {
+				// Subcat total row
+				const scRow = subcatRows.find(
+					(r) => (r.sub_cat || "").toUpperCase() === sc.toUpperCase()
+				);
+				if (scRow) {
+					html += `<tr class="subcat-row">
                 <td colspan="2"><strong>${sc}</strong></td>
                 <td>${cr(scRow.closing_value)}</td>
                 <td>${cr(scRow.avg_investment)}</td>
                 <td class="${colorClass(scRow.xirr_percent)}">${pct(scRow.xirr_percent)}</td>
                 <td class="${colorClass(scRow.xirr)}">${cr(scRow.xirr)}</td>
-                <td class="${colorClass(scRow.pre_tax_return_pct)}">${pct(scRow.pre_tax_return_pct)}</td>
+                <td class="${colorClass(scRow.pre_tax_return_pct)}">${pct(
+						scRow.pre_tax_return_pct
+					)}</td>
                 <td class="${colorClass(scRow.pre_tax_return)}">${cr(scRow.pre_tax_return)}</td>
                 <td>${cr(scRow.total_investment)}</td>
                 <td class="${colorClass(scRow.total_return)}">${cr(scRow.total_return)}</td>
             </tr>`;
-        }
-        // Fund rows
-        grouped[sc].forEach(r => {
-            html += `<tr class="fund-row" data-isin="${r.isin||''}" data-entity="${r.entity||''}" data-name="${r.fund_name||''}">
-                <td title="${r.fund_name||''}">&nbsp;&nbsp;&nbsp;${r.fund_name||''}</td>
-                <td>${r.entity||''}</td>
+				}
+				// Fund rows
+				grouped[sc].forEach((r) => {
+					html += `<tr class="fund-row" data-isin="${r.isin || ""}" data-entity="${
+						r.entity || ""
+					}" data-name="${r.fund_name || ""}">
+                <td title="${r.fund_name || ""}">&nbsp;&nbsp;&nbsp;${r.fund_name || ""}</td>
+                <td>${r.entity || ""}</td>
                 <td>${cr(r.closing_value)}</td>
                 <td>${cr(r.avg_investment)}</td>
                 <td class="${colorClass(r.xirr_percent)}">${pct(r.xirr_percent)}</td>
@@ -492,232 +569,300 @@ function renderTableRows() {
                 <td>${cr(r.total_investment)}</td>
                 <td class="${colorClass(r.total_return)}">${cr(r.total_return)}</td>
             </tr>`;
-        });
-    });
+				});
+			});
 
-    tbody.innerHTML = html;
+		tbody.innerHTML = html;
 
-    // Fund row click → detail
-    tbody.querySelectorAll('.fund-row').forEach(tr => {
-        tr.addEventListener('click', () => {
-            const isin   = tr.dataset.isin;
-            const entity = tr.dataset.entity;
-            const name   = tr.dataset.name;
-            if (isin) loadFundDetail(isin, entity, name);
-        });
-    });
+		// Fund row click → detail
+		tbody.querySelectorAll(".fund-row").forEach((tr) => {
+			tr.addEventListener("click", () => {
+				const isin = tr.dataset.isin;
+				const entity = tr.dataset.entity;
+				const name = tr.dataset.name;
+				if (isin) loadFundDetail(isin, entity, name);
+			});
+		});
 
-    // Column sort on header
-    document.querySelectorAll('#end-table thead th').forEach(th => {
-        th.onclick = () => {
-            const col = th.dataset.col;
-            if (sortCol === col) sortAsc = !sortAsc;
-            else { sortCol = col; sortAsc = false; }
-            activeMetric = null;
-            document.querySelectorAll('.end-kpi').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('#end-table thead th').forEach(t => {
-                t.classList.remove('sorted', 'asc');
-            });
-            th.classList.add('sorted');
-            if (sortAsc) th.classList.add('asc');
-            renderTableRows();
-        };
-    });
-}
+		// Column sort on header
+		document.querySelectorAll("#end-table thead th").forEach((th) => {
+			th.onclick = () => {
+				const col = th.dataset.col;
+				if (sortCol === col) sortAsc = !sortAsc;
+				else {
+					sortCol = col;
+					sortAsc = false;
+				}
+				activeMetric = null;
+				document
+					.querySelectorAll(".end-kpi")
+					.forEach((el) => el.classList.remove("active"));
+				document.querySelectorAll("#end-table thead th").forEach((t) => {
+					t.classList.remove("sorted", "asc");
+				});
+				th.classList.add("sorted");
+				if (sortAsc) th.classList.add("asc");
+				renderTableRows();
+			};
+		});
+	}
 
-// ═══════════════════════════════════════════════════════════════
-// FUND DETAIL
-// ═══════════════════════════════════════════════════════════════
-let priceChart = null;
-let cashflowChart = null;
+	// ═══════════════════════════════════════════════════════════════
+	// FUND DETAIL
+	// ═══════════════════════════════════════════════════════════════
+	let priceChart = null;
+	let cashflowChart = null;
 
-function loadFundDetail(isin, entity, fund_name) {
-    currentFund = { isin, entity, fund_name };
-    document.getElementById('detail-title').textContent = fund_name;
-    document.getElementById('detail-sub').textContent = `${entity}  ·  ISIN: ${isin}`;
-    document.getElementById('end-detail').style.display = '';
-    document.getElementById('detail-metrics').innerHTML = '<div style="padding:20px;color:var(--muted)">Loading…</div>';
+	function loadFundDetail(isin, entity, fund_name) {
+		currentFund = { isin, entity, fund_name };
+		document.getElementById("detail-title").textContent = fund_name;
+		document.getElementById("detail-sub").textContent = `${entity}  ·  ISIN: ${isin}`;
+		document.getElementById("end-detail").style.display = "";
+		document.getElementById("detail-metrics").innerHTML =
+			'<div style="padding:20px;color:var(--muted)">Loading…</div>';
 
-    // Scroll to detail
-    document.getElementById('end-detail').scrollIntoView({ behavior: 'smooth' });
+		// Scroll to detail
+		document.getElementById("end-detail").scrollIntoView({ behavior: "smooth" });
 
-    frappe.call({
-        method: 'endowments.endowments.report.transaction_report.transaction_report.get_fund_detail',
-        args: {
-            isin,
-            entity,
-            start_date: document.getElementById('f-start').value,
-            end_date:   document.getElementById('f-end').value,
-        },
-        callback: r => {
-            const data = r.message || {};
-            renderDetailMetrics(isin, entity);
-            renderPriceChart(data.price_history || []);
-            renderCashflowChart(data.transactions || []);
-            renderTxnTable(data.transactions || []);
-        }
-    });
-}
+		frappe.call({
+			method: "endowments.endowments.report.transaction_report.transaction_report.get_fund_detail",
+			args: {
+				isin,
+				entity,
+				start_date: document.getElementById("f-start").value,
+				end_date: document.getElementById("f-end").value,
+			},
+			callback: (r) => {
+				const data = r.message || {};
+				renderDetailMetrics(isin, entity);
+				renderPriceChart(data.price_history || []);
+				renderCashflowChart(data.transactions || []);
+				renderTxnTable(data.transactions || []);
+			},
+		});
+	}
 
-function renderDetailMetrics(isin, entity) {
-    const row = allRows.find(r => r.isin === isin && r.entity === entity && r.indent === 1);
-    if (!row) { document.getElementById('detail-metrics').innerHTML = ''; return; }
+	function renderDetailMetrics(isin, entity) {
+		const row = allRows.find((r) => r.isin === isin && r.entity === entity && r.indent === 1);
+		if (!row) {
+			document.getElementById("detail-metrics").innerHTML = "";
+			return;
+		}
 
-    const metrics = [
-        { label: 'Closing Value',  value: `₹ ${cr(row.closing_value)} Cr`,           cls: 'blue' },
-        { label: 'Avg Investment', value: `₹ ${cr(row.avg_investment)} Cr`,           cls: 'blue' },
-        { label: 'XIRR %',         value: pct(row.xirr_percent),                      cls: parseFloat(row.xirr_percent) >= 0 ? 'green' : 'red' },
-        { label: 'XIRR (Abs)',     value: `₹ ${cr(row.xirr)} Cr`,                    cls: parseFloat(row.xirr) >= 0 ? 'green' : 'red' },
-        { label: 'Pre-Tax %',      value: pct(row.pre_tax_return_pct),                cls: parseFloat(row.pre_tax_return_pct) >= 0 ? 'green' : 'red' },
-        { label: 'Pre-Tax (Abs)',  value: `₹ ${cr(row.pre_tax_return)} Cr`,           cls: parseFloat(row.pre_tax_return) >= 0 ? 'green' : 'red' },
-        { label: 'Total Invested', value: `₹ ${cr(row.total_investment)} Cr`,         cls: 'blue' },
-        { label: 'Total Return',   value: `₹ ${cr(row.total_return)} Cr`,             cls: parseFloat(row.total_return) >= 0 ? 'green' : 'red' },
-    ];
+		const metrics = [
+			{ label: "Closing Value", value: `₹ ${cr(row.closing_value)} Cr`, cls: "blue" },
+			{ label: "Avg Investment", value: `₹ ${cr(row.avg_investment)} Cr`, cls: "blue" },
+			{
+				label: "XIRR %",
+				value: pct(row.xirr_percent),
+				cls: parseFloat(row.xirr_percent) >= 0 ? "green" : "red",
+			},
+			{
+				label: "XIRR (Abs)",
+				value: `₹ ${cr(row.xirr)} Cr`,
+				cls: parseFloat(row.xirr) >= 0 ? "green" : "red",
+			},
+			{
+				label: "Pre-Tax %",
+				value: pct(row.pre_tax_return_pct),
+				cls: parseFloat(row.pre_tax_return_pct) >= 0 ? "green" : "red",
+			},
+			{
+				label: "Pre-Tax (Abs)",
+				value: `₹ ${cr(row.pre_tax_return)} Cr`,
+				cls: parseFloat(row.pre_tax_return) >= 0 ? "green" : "red",
+			},
+			{ label: "Total Invested", value: `₹ ${cr(row.total_investment)} Cr`, cls: "blue" },
+			{
+				label: "Total Return",
+				value: `₹ ${cr(row.total_return)} Cr`,
+				cls: parseFloat(row.total_return) >= 0 ? "green" : "red",
+			},
+		];
 
-    document.getElementById('detail-metrics').innerHTML = metrics.map(m =>
-        `<div class="end-metric">
+		document.getElementById("detail-metrics").innerHTML = metrics
+			.map(
+				(m) =>
+					`<div class="end-metric">
             <div class="end-metric-label">${m.label}</div>
             <div class="end-metric-value ${m.cls}">${m.value}</div>
         </div>`
-    ).join('');
-}
+			)
+			.join("");
+	}
 
-function renderPriceChart(history) {
-    if (priceChart) { priceChart.destroy(); priceChart = null; }
-    const canvas = document.getElementById('chart-price');
+	function renderPriceChart(history) {
+		if (priceChart) {
+			priceChart.destroy();
+			priceChart = null;
+		}
+		const canvas = document.getElementById("chart-price");
 
-    if (!history || !history.length) {
-        canvas.parentElement.innerHTML += '<p style="color:var(--muted);font-size:12px;margin-top:8px">No price history available for this period.</p>';
-        return;
-    }
+		if (!history || !history.length) {
+			canvas.parentElement.innerHTML +=
+				'<p style="color:var(--muted);font-size:12px;margin-top:8px">No price history available for this period.</p>';
+			return;
+		}
 
-    const labels = history.map(h => h.date);
-    const values = history.map(h => h.price);
+		const labels = history.map((h) => h.date);
+		const values = history.map((h) => h.price);
 
-    priceChart = new Chart(canvas, {
-        type: 'line',
-        data: {
-            labels,
-            datasets: [{
-                label: 'Price / NAV',
-                data: values,
-                borderColor: '#2980b9',
-                backgroundColor: 'rgba(41,128,185,0.08)',
-                borderWidth: 2,
-                pointRadius: history.length > 60 ? 0 : 3,
-                fill: true,
-                tension: 0.3,
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
-                y: { ticks: { font: { size: 10 } } }
-            }
-        }
-    });
-}
+		priceChart = new Chart(canvas, {
+			type: "line",
+			data: {
+				labels,
+				datasets: [
+					{
+						label: "Price / NAV",
+						data: values,
+						borderColor: "#2980b9",
+						backgroundColor: "rgba(41,128,185,0.08)",
+						borderWidth: 2,
+						pointRadius: history.length > 60 ? 0 : 3,
+						fill: true,
+						tension: 0.3,
+					},
+				],
+			},
+			options: {
+				responsive: true,
+				plugins: { legend: { display: false } },
+				scales: {
+					x: {
+						ticks: { maxTicksLimit: 8, font: { size: 10 } },
+						grid: { display: false },
+					},
+					y: { ticks: { font: { size: 10 } } },
+				},
+			},
+		});
+	}
 
-function renderCashflowChart(txns) {
-    if (cashflowChart) { cashflowChart.destroy(); cashflowChart = null; }
-    if (!txns || !txns.length) return;
+	function renderCashflowChart(txns) {
+		if (cashflowChart) {
+			cashflowChart.destroy();
+			cashflowChart = null;
+		}
+		if (!txns || !txns.length) return;
 
-    // Group by month
-    const monthly = {};
-    txns.forEach(t => {
-        const m = t.date.slice(0, 7); // YYYY-MM
-        if (!monthly[m]) monthly[m] = 0;
-        monthly[m] += t.signed_value || 0;
-    });
+		// Group by month
+		const monthly = {};
+		txns.forEach((t) => {
+			const m = t.date.slice(0, 7); // YYYY-MM
+			if (!monthly[m]) monthly[m] = 0;
+			monthly[m] += t.signed_value || 0;
+		});
 
-    const labels = Object.keys(monthly).sort();
-    const values = labels.map(l => monthly[l]);
-    const colors = values.map(v => v < 0 ? 'rgba(231,76,60,0.75)' : 'rgba(39,174,96,0.75)');
+		const labels = Object.keys(monthly).sort();
+		const values = labels.map((l) => monthly[l]);
+		const colors = values.map((v) =>
+			v < 0 ? "rgba(231,76,60,0.75)" : "rgba(39,174,96,0.75)"
+		);
 
-    cashflowChart = new Chart(document.getElementById('chart-cashflow'), {
-        type: 'bar',
-        data: {
-            labels,
-            datasets: [{
-                label: 'Net Cash Flow',
-                data: values,
-                backgroundColor: colors,
-                borderRadius: 3,
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { ticks: { maxTicksLimit: 12, font: { size: 10 } }, grid: { display: false } },
-                y: { ticks: { font: { size: 10 } } }
-            }
-        }
-    });
-}
+		cashflowChart = new Chart(document.getElementById("chart-cashflow"), {
+			type: "bar",
+			data: {
+				labels,
+				datasets: [
+					{
+						label: "Net Cash Flow",
+						data: values,
+						backgroundColor: colors,
+						borderRadius: 3,
+					},
+				],
+			},
+			options: {
+				responsive: true,
+				plugins: { legend: { display: false } },
+				scales: {
+					x: {
+						ticks: { maxTicksLimit: 12, font: { size: 10 } },
+						grid: { display: false },
+					},
+					y: { ticks: { font: { size: 10 } } },
+				},
+			},
+		});
+	}
 
-function renderTxnTable(txns) {
-    if (!txns || !txns.length) {
-        document.getElementById('detail-txn-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No transactions</td></tr>';
-        return;
-    }
-    document.getElementById('detail-txn-tbody').innerHTML = txns.map(t => {
-        const cls = t.signed_value < 0 ? 'neg' : 'pos';
-        return `<tr>
+	function renderTxnTable(txns) {
+		if (!txns || !txns.length) {
+			document.getElementById("detail-txn-tbody").innerHTML =
+				'<tr><td colspan="6" style="text-align:center;color:var(--muted)">No transactions</td></tr>';
+			return;
+		}
+		document.getElementById("detail-txn-tbody").innerHTML = txns
+			.map((t) => {
+				const cls = t.signed_value < 0 ? "neg" : "pos";
+				return `<tr>
             <td>${t.date}</td>
             <td>${t.type}</td>
-            <td style="text-align:right">${t.quantity ? cr(t.quantity) : '—'}</td>
-            <td style="text-align:right">${t.unit_cost ? cr(t.unit_cost) : '—'}</td>
+            <td style="text-align:right">${t.quantity ? cr(t.quantity) : "—"}</td>
+            <td style="text-align:right">${t.unit_cost ? cr(t.unit_cost) : "—"}</td>
             <td style="text-align:right">${cr(t.total_cost)}</td>
             <td style="text-align:right" class="${cls}">${cr(t.signed_value)}</td>
         </tr>`;
-    }).join('');
-}
+			})
+			.join("");
+	}
 
-// ═══════════════════════════════════════════════════════════════
-// CHART.JS LOADER
-// ═══════════════════════════════════════════════════════════════
-function loadChartJS(cb) {
-    if (window.Chart) return cb();
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
-    s.onload = cb;
-    document.head.appendChild(s);
-}
+	// ═══════════════════════════════════════════════════════════════
+	// CHART.JS LOADER
+	// ═══════════════════════════════════════════════════════════════
+	function loadChartJS(cb) {
+		if (window.Chart) return cb();
+		const s = document.createElement("script");
+		s.src = "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js";
+		s.onload = cb;
+		document.head.appendChild(s);
+	}
 
-// ═══════════════════════════════════════════════════════════════
-// EVENTS
-// ═══════════════════════════════════════════════════════════════
-document.getElementById('btn-refresh').addEventListener('click', () => loadChartJS(refresh));
+	// ═══════════════════════════════════════════════════════════════
+	// EVENTS
+	// ═══════════════════════════════════════════════════════════════
+	document.getElementById("btn-refresh").addEventListener("click", () => loadChartJS(refresh));
 
-document.getElementById('btn-clear').addEventListener('click', () => {
-    ['f-entity','f-subcat','f-fund'].forEach(id => {
-        Array.from(document.getElementById(id).options).forEach(o => o.selected = false);
-    });
-});
+	document.getElementById("btn-clear").addEventListener("click", () => {
+		["f-entity", "f-subcat", "f-fund"].forEach((id) => {
+			Array.from(document.getElementById(id).options).forEach((o) => (o.selected = false));
+		});
+	});
 
-document.getElementById('btn-back').addEventListener('click', () => {
-    document.getElementById('end-detail').style.display = 'none';
-    document.getElementById('end-table-wrap').scrollIntoView({ behavior: 'smooth' });
-});
+	document.getElementById("btn-back").addEventListener("click", () => {
+		document.getElementById("end-detail").style.display = "none";
+		document.getElementById("end-table-wrap").scrollIntoView({ behavior: "smooth" });
+	});
 
-document.getElementById('end-search').addEventListener('input', renderTableRows);
+	document.getElementById("end-search").addEventListener("input", renderTableRows);
 
-document.getElementById('btn-export').addEventListener('click', () => {
-    const rows = allRows.filter(r => r.indent === 1);
-    const cols = ['fund_name','entity','sub_cat','closing_value','avg_investment','xirr_percent','xirr','pre_tax_return_pct','pre_tax_return','total_investment','total_return'];
-    const csv  = [cols.join(','), ...rows.map(r => cols.map(c => r[c] ?? '').join(','))].join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = 'endowment_report.csv';
-    a.click();
-});
+	document.getElementById("btn-export").addEventListener("click", () => {
+		const rows = allRows.filter((r) => r.indent === 1);
+		const cols = [
+			"fund_name",
+			"entity",
+			"sub_cat",
+			"closing_value",
+			"avg_investment",
+			"xirr_percent",
+			"xirr",
+			"pre_tax_return_pct",
+			"pre_tax_return",
+			"total_investment",
+			"total_return",
+		];
+		const csv = [
+			cols.join(","),
+			...rows.map((r) => cols.map((c) => r[c] ?? "").join(",")),
+		].join("\n");
+		const a = document.createElement("a");
+		a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+		a.download = "endowment_report.csv";
+		a.click();
+	});
 
-// ═══════════════════════════════════════════════════════════════
-// INIT
-// ═══════════════════════════════════════════════════════════════
-loadChartJS(refresh);
-
+	// ═══════════════════════════════════════════════════════════════
+	// INIT
+	// ═══════════════════════════════════════════════════════════════
+	loadChartJS(refresh);
 };

@@ -11,11 +11,19 @@ ISIN = "TESTREL0000001"
 
 class TestTransactions(IntegrationTestCase):
 	def _txn(self, ttype, amount, isin=ISIN, entity="TEST ENTITY"):
-		return frappe.get_doc({
-			"doctype": "Transactions", "isin": isin, "entity": entity, "fund_name": "Test Related Fund",
-			"transaction_type": ttype, "transaction_date": "2026-01-15",
-			"total_cost": abs(amount), "value_at_cost": amount, "quantity": 1,
-		}).insert()
+		return frappe.get_doc(
+			{
+				"doctype": "Transactions",
+				"isin": isin,
+				"entity": entity,
+				"fund_name": "Test Related Fund",
+				"transaction_type": ttype,
+				"transaction_date": "2026-01-15",
+				"total_cost": abs(amount),
+				"value_at_cost": amount,
+				"quantity": 1,
+			}
+		).insert()
 
 	def test_related_transactions_grouped_by_isin_and_entity(self):
 		buy = self._txn("Buy", -1000)
@@ -38,11 +46,20 @@ class TestTransactions(IntegrationTestCase):
 
 	def test_no_isin_falls_back_to_new_mis_and_sub_cat(self):
 		def cat_txn(ttype, amount, sub_cat="TEST FT from HDFC"):
-			return frappe.get_doc({
-				"doctype": "Transactions", "isin": "NA", "entity": "TEST ENTITY", "new_mis": "TEST Interbank",
-				"sub_cat": sub_cat, "transaction_type": ttype, "transaction_date": "2026-01-15",
-				"total_cost": abs(amount), "value_at_cost": amount,
-			}).insert()
+			return frappe.get_doc(
+				{
+					"doctype": "Transactions",
+					"isin": "NA",
+					"entity": "TEST ENTITY",
+					"new_mis": "TEST Interbank",
+					"sub_cat": sub_cat,
+					"transaction_type": ttype,
+					"transaction_date": "2026-01-15",
+					"total_cost": abs(amount),
+					"value_at_cost": amount,
+				}
+			).insert()
+
 		first = cat_txn("Buy", -100)
 		cat_txn("Sell", 100)
 		cat_txn("Sell", 999, sub_cat="TEST FT to HDFC")  # other sub category: excluded
@@ -61,7 +78,9 @@ class TestTransactions(IntegrationTestCase):
 		txn = self._txn("Buy", -10)
 		user = "no-txn-read@test.local"
 		if not frappe.db.exists("User", user):
-			frappe.get_doc({"doctype": "User", "email": user, "first_name": "NoRead", "send_welcome_email": 0}).insert()
+			frappe.get_doc(
+				{"doctype": "User", "email": user, "first_name": "NoRead", "send_welcome_email": 0}
+			).insert()
 		frappe.set_user(user)
 		try:
 			with self.assertRaises(frappe.PermissionError):
@@ -93,7 +112,9 @@ class TestTransactions(IntegrationTestCase):
 
 		user = "no-txn-read@test.local"
 		if not frappe.db.exists("User", user):
-			frappe.get_doc({"doctype": "User", "email": user, "first_name": "NoRead", "send_welcome_email": 0}).insert()
+			frappe.get_doc(
+				{"doctype": "User", "email": user, "first_name": "NoRead", "send_welcome_email": 0}
+			).insert()
 		frappe.set_user(user)
 		try:
 			with self.assertRaises(frappe.PermissionError):
@@ -104,11 +125,18 @@ class TestTransactions(IntegrationTestCase):
 
 class TestUnitCost(IntegrationTestCase):
 	def _new(self, quantity, total_cost, unit_cost=None):
-		return frappe.get_doc({
-			"doctype": "Transactions", "isin": "_T_UC_ISIN", "entity": "TEST ENTITY",
-			"transaction_type": "Buy", "transaction_date": "2026-08-31",
-			"quantity": quantity, "total_cost": total_cost, "unit_cost": unit_cost,
-		}).insert(ignore_permissions=True)
+		return frappe.get_doc(
+			{
+				"doctype": "Transactions",
+				"isin": "_T_UC_ISIN",
+				"entity": "TEST ENTITY",
+				"transaction_type": "Buy",
+				"transaction_date": "2026-08-31",
+				"quantity": quantity,
+				"total_cost": total_cost,
+				"unit_cost": unit_cost,
+			}
+		).insert(ignore_permissions=True)
 
 	def test_new_record_gets_total_cost_over_quantity(self):
 		doc = self._new(500, 1_000_000, unit_cost=99)  # an entered value is replaced

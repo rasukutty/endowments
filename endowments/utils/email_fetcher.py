@@ -4,20 +4,19 @@ saves attachments as Frappe Files, and attempts to unlock password-protected
 PDF and Excel files.
 """
 
-import imaplib
-import email as email_lib
-import os
-import io
 import base64
+import email as email_lib
+import imaplib
+import io
+import os
 import tempfile
 from email.header import decode_header
 from email.utils import parseaddr, parsedate_to_datetime
 
 import frappe
 import requests
-from frappe.utils import now_datetime, get_files_path
-from frappe.utils.file_manager import save_file, MaxFileSizeReachedError
-
+from frappe.utils import get_files_path, now_datetime
+from frappe.utils.file_manager import MaxFileSizeReachedError, save_file
 
 # Fetched attachments may be larger than the site's default upload limit (10 MB)
 EMAIL_MAX_FILE_SIZE = 100 * 1024 * 1024
@@ -27,6 +26,7 @@ SUBJECT_MAX_LENGTH = 140
 
 
 # ─── helpers ────────────────────────────────────────────────────────────────
+
 
 def _normalize_message_id(message_id):
 	"""Strip the surrounding <> from a Message-ID.
@@ -40,9 +40,7 @@ def _email_log_exists(message_id):
 	Also matches the escaped form stored by older records."""
 	if not message_id:
 		return False
-	return frappe.db.exists(
-		"Email Log", {"message_id": ["in", [message_id, f"&lt;{message_id}&gt;"]]}
-	)
+	return frappe.db.exists("Email Log", {"message_id": ["in", [message_id, f"&lt;{message_id}&gt;"]]})
 
 
 def _save_email_file(fname, content, dn, is_private=1):
@@ -90,10 +88,11 @@ def _decode_str(value):
 def _clean_filename(filename):
 	"""Strip folded-header whitespace and control characters from attachment filenames."""
 	import re as _re
+
 	# Replace \r\n + optional whitespace (RFC 2822 header folding) with a single space, then strip
-	cleaned = _re.sub(r'[\r\n]+\s*', ' ', filename or '').strip()
+	cleaned = _re.sub(r"[\r\n]+\s*", " ", filename or "").strip()
 	# Collapse multiple spaces
-	cleaned = _re.sub(r'  +', ' ', cleaned)
+	cleaned = _re.sub(r"  +", " ", cleaned)
 	return cleaned
 
 
@@ -147,7 +146,7 @@ def _get_attachments(msg):
 				continue
 
 			ctype = part.get_content_type()
-			disp  = str(part.get("Content-Disposition") or "")
+			disp = str(part.get("Content-Disposition") or "")
 
 			# Skip body parts that aren't explicitly marked as attachments
 			if ctype in ("text/plain", "text/html") and "attachment" not in disp:
@@ -161,6 +160,7 @@ def _get_attachments(msg):
 
 
 # ─── PDF unlock ─────────────────────────────────────────────────────────────
+
 
 def _try_unlock_pdf(data, password_hints=None):
 	try:
@@ -242,7 +242,7 @@ def _build_password_list(hints):
 	"""Accepts newline-separated text or an already-built list of passwords."""
 	if not hints:
 		return []
-	if isinstance(hints, (list, tuple)):
+	if isinstance(hints, list | tuple):
 		return list(hints)
 	return [l.strip() for l in hints.splitlines() if l.strip()]
 
@@ -278,6 +278,7 @@ def _passwords_for_file(filename, password_config, category=None):
 	if by_category and not category:
 		try:
 			from endowments.endowments.page.fund_document_upload.fund_document_api import parse_filename
+
 			category = (parse_filename(filename).get("category") or "").strip().upper()
 		except Exception:
 			category = ""
@@ -339,12 +340,14 @@ def unlock_uploaded_file(file_url, filename, category=None, password_config=None
 		if status != "Unlocked" or unlocked == data:
 			return file_url
 
-		new_file = frappe.get_doc({
-			"doctype": "File",
-			"file_name": filename,
-			"content": unlocked,
-			"is_private": 1,
-		})
+		new_file = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": filename,
+				"content": unlocked,
+				"is_private": 1,
+			}
+		)
 		new_file.save(ignore_permissions=True)
 
 		used_elsewhere = frappe.db.exists(
@@ -364,27 +367,29 @@ def unlock_uploaded_file(file_url, filename, category=None, password_config=None
 
 # ─── email cover page + PDF merge ────────────────────────────────────────────
 
+
 def _build_cover_html(log, attachment_filename=""):
 	"""Build the HTML string for the email cover page."""
-	import html as _html, re as _re
+	import html as _html
+	import re as _re
 
 	received = str(log.received_at or "")[:19] if log.received_at else ""
-	sender   = _html.escape(f"{log.sender_name or ''} <{log.sender_email or ''}>".strip(" <>"))
-	subject  = _html.escape(log.subject or "(No Subject)")
-	fname    = _html.escape(attachment_filename)
+	sender = _html.escape(f"{log.sender_name or ''} <{log.sender_email or ''}>".strip(" <>"))
+	subject = _html.escape(log.subject or "(No Subject)")
+	fname = _html.escape(attachment_filename)
 	body_raw = log.email_body or ""
 
 	to_val = cc_val = ""
 	if log.notes:
-		to_match = _re.search(r'^To:\s*(.+)$', log.notes, _re.MULTILINE)
-		cc_match = _re.search(r'^CC:\s*(.+)$', log.notes, _re.MULTILINE)
+		to_match = _re.search(r"^To:\s*(.+)$", log.notes, _re.MULTILINE)
+		cc_match = _re.search(r"^CC:\s*(.+)$", log.notes, _re.MULTILINE)
 		to_val = _html.escape((to_match.group(1) or "").strip()) if to_match else ""
 		cc_val = _html.escape((cc_match.group(1) or "").strip()) if cc_match else ""
 
 	to_row = f'<tr><td class="lbl">To</td><td>{to_val}</td></tr>' if to_val else ""
 	cc_row = f'<tr><td class="lbl">CC</td><td>{cc_val}</td></tr>' if cc_val else ""
 
-	is_html_body = bool('<' in body_raw and '>' in body_raw)
+	is_html_body = bool("<" in body_raw and ">" in body_raw)
 	body_section = (
 		f'<div class="body-html">{body_raw}</div>'
 		if is_html_body
@@ -443,6 +448,7 @@ def _create_cover_page_pdf(log, attachment_filename=""):
 	# Primary: Frappe's wkhtmltopdf wrapper (works on Frappe Cloud without extra deps)
 	try:
 		from frappe.utils.pdf import get_pdf
+
 		pdf_bytes = get_pdf(html_content)
 		if pdf_bytes:
 			return pdf_bytes
@@ -452,6 +458,7 @@ def _create_cover_page_pdf(log, attachment_filename=""):
 	# Fallback: weasyprint
 	try:
 		from weasyprint import HTML
+
 		return HTML(string=html_content).write_pdf()
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), "Cover page generation failed")
@@ -467,6 +474,7 @@ def _merge_pdfs(cover_bytes, attachment_bytes):
 	# Primary: pikepdf
 	try:
 		import pikepdf
+
 		out = pikepdf.Pdf.new()
 		cov = pikepdf.open(io.BytesIO(cover_bytes))
 		att = pikepdf.open(io.BytesIO(attachment_bytes))
@@ -480,7 +488,8 @@ def _merge_pdfs(cover_bytes, attachment_bytes):
 
 	# Fallback: pypdf (pure Python, available on Frappe Cloud)
 	try:
-		from pypdf import PdfWriter, PdfReader
+		from pypdf import PdfReader, PdfWriter
+
 		writer = PdfWriter()
 		for page in PdfReader(io.BytesIO(cover_bytes)).pages:
 			writer.add_page(page)
@@ -505,7 +514,9 @@ def check_duplicate_in_clean(original_filename):
 	)
 	if existing:
 		d = existing[0]
-		label = f"{d.get('fund_name') or ''} — {d.get('financial_year') or ''} {d.get('month') or ''}".strip(" —")
+		label = f"{d.get('fund_name') or ''} — {d.get('financial_year') or ''} {d.get('month') or ''}".strip(
+			" —"
+		)
 		return {"exists": True, "name": d["name"], "label": label}
 	return {"exists": False}
 
@@ -545,23 +556,26 @@ def get_merged_pdf(email_log_name, original_filename, download_name=None):
 	merged = _merge_pdfs(cover_bytes, original_bytes)
 
 	import os
+
 	if not download_name:
 		base_name = os.path.splitext(original_filename)[0]
 		download_name = base_name + "_with_email.pdf"
 
-	frappe.local.response.filename    = download_name
+	frappe.local.response.filename = download_name
 	frappe.local.response.filecontent = merged
-	frappe.local.response.type        = "download"
+	frappe.local.response.type = "download"
 
 
 # ─── email body → PDF ────────────────────────────────────────────────────────
 
+
 def _safe_filename(text):
 	"""Convert any string to a filesystem-safe filename (no special chars)."""
 	import re as _re
-	safe = _re.sub(r'[^\w\s\-]', '', text or 'email').strip()
-	safe = _re.sub(r'[\s]+', '_', safe)
-	return safe[:80] or 'email_body'
+
+	safe = _re.sub(r"[^\w\s\-]", "", text or "email").strip()
+	safe = _re.sub(r"[\s]+", "_", safe)
+	return safe[:80] or "email_body"
 
 
 def _convert_body_to_pdf(body, subject=""):
@@ -570,9 +584,9 @@ def _convert_body_to_pdf(body, subject=""):
 	Returns PDF bytes or None on failure.
 	"""
 	try:
-		from weasyprint import HTML, CSS
+		from weasyprint import CSS, HTML
 
-		is_html = bool(body and '<' in body and '>' in body)
+		is_html = bool(body and "<" in body and ">" in body)
 
 		if is_html:
 			html_content = f"""<!DOCTYPE html>
@@ -590,7 +604,8 @@ def _convert_body_to_pdf(body, subject=""):
 		else:
 			# Plain text — wrap in <pre> to preserve formatting
 			import html as _html
-			escaped = _html.escape(body or '')
+
+			escaped = _html.escape(body or "")
 			html_content = f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
@@ -612,6 +627,7 @@ def _convert_body_to_pdf(body, subject=""):
 
 # ─── PDF thumbnail ────────────────────────────────────────────────────────────
 
+
 def _render_pdf_thumbnail(pdf_data, max_width=800):
 	"""
 	Render the first page of a PDF as a PNG image.
@@ -631,14 +647,15 @@ def _render_pdf_thumbnail(pdf_data, max_width=800):
 		page = doc[0]
 		# Calculate zoom so width ≤ max_width
 		zoom = min(max_width / page.rect.width, 2.0)
-		mat  = fitz.Matrix(zoom, zoom)
-		pix  = page.get_pixmap(matrix=mat, alpha=False)
+		mat = fitz.Matrix(zoom, zoom)
+		pix = page.get_pixmap(matrix=mat, alpha=False)
 		return pix.tobytes("png")
 	except Exception:
 		return None
 
 
 # ─── main fetcher ────────────────────────────────────────────────────────────
+
 
 @frappe.whitelist()
 def fetch_emails_now():
@@ -656,6 +673,7 @@ def fetch_emails_scheduled():
 	interval = int(settings.fetch_interval_minutes or 15)
 	if settings.last_fetched_at:
 		from frappe.utils import time_diff_in_seconds
+
 		elapsed = time_diff_in_seconds(now_datetime(), settings.last_fetched_at)
 		if elapsed < (interval * 60 - 30):
 			return
@@ -670,8 +688,12 @@ def _do_fetch():
 	if auth_method == "Microsoft Graph":
 		missing = not settings.email_id or not settings.oauth_client_id or not settings.oauth_tenant_id
 	elif auth_method == "OAuth2 - Microsoft 365":
-		missing = not settings.email_id or not settings.imap_host \
-			or not settings.oauth_client_id or not settings.oauth_tenant_id
+		missing = (
+			not settings.email_id
+			or not settings.imap_host
+			or not settings.oauth_client_id
+			or not settings.oauth_tenant_id
+		)
 	else:
 		missing = not settings.email_id or not settings.imap_host or not settings.email_password
 
@@ -679,10 +701,7 @@ def _do_fetch():
 		frappe.log_error("Email Fetch Settings incomplete", "Email Fetcher")
 		return
 
-	frappe.db.set_value("Email Fetch Settings", None, {
-		"fetch_status": "Running",
-		"last_error": ""
-	})
+	frappe.db.set_value("Email Fetch Settings", None, {"fetch_status": "Running", "last_error": ""})
 	frappe.db.commit()
 
 	try:
@@ -690,19 +709,18 @@ def _do_fetch():
 			count = _fetch_emails_via_graph(settings)
 		else:
 			count = _fetch_and_save(settings)
-		frappe.db.set_value("Email Fetch Settings", None, {
-			"fetch_status": "Success",
-			"last_fetched_at": now_datetime(),
-			"last_error": ""
-		})
+		frappe.db.set_value(
+			"Email Fetch Settings",
+			None,
+			{"fetch_status": "Success", "last_fetched_at": now_datetime(), "last_error": ""},
+		)
 		frappe.db.commit()
 		return count
 	except Exception as e:
 		frappe.log_error(frappe.get_traceback(), "Email Fetcher Error")
-		frappe.db.set_value("Email Fetch Settings", None, {
-			"fetch_status": "Failed",
-			"last_error": str(e)[:500]
-		})
+		frappe.db.set_value(
+			"Email Fetch Settings", None, {"fetch_status": "Failed", "last_error": str(e)[:500]}
+		)
 		frappe.db.commit()
 		raise
 
@@ -722,16 +740,22 @@ def _get_oauth2_access_token(settings):
 		refresh_token = None
 
 	if not refresh_token:
-		frappe.throw("Refresh Token is not set. Please provide the OAuth2 Refresh Token in Email Fetch Settings to continue.")
+		frappe.throw(
+			"Refresh Token is not set. Please provide the OAuth2 Refresh Token in Email Fetch Settings to continue."
+		)
 
 	token_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token"
-	resp = requests.post(token_url, data={
-		"client_id": client_id,
-		"client_secret": client_secret,
-		"refresh_token": refresh_token,
-		"grant_type": "refresh_token",
-		"scope": "https://outlook.office365.com/IMAP.AccessAsUser.All offline_access",
-	}, timeout=30)
+	resp = requests.post(
+		token_url,
+		data={
+			"client_id": client_id,
+			"client_secret": client_secret,
+			"refresh_token": refresh_token,
+			"grant_type": "refresh_token",
+			"scope": "https://outlook.office365.com/IMAP.AccessAsUser.All offline_access",
+		},
+		timeout=30,
+	)
 
 	if resp.status_code != 200:
 		error_desc = resp.json().get("error_description", resp.text)
@@ -761,10 +785,13 @@ def _imap_xoauth2_login(mail, email_id, access_token):
 
 # ─── microsoft graph ─────────────────────────────────────────────────────────
 
+
 @frappe.whitelist()
 def get_microsoft_graph_auth_url():
 	"""Return the Microsoft OAuth2 authorization URL and the redirect URI to register in Azure."""
-	import hashlib, base64
+	import base64
+	import hashlib
+
 	settings = frappe.get_single("Email Fetch Settings")
 	client_id = settings.oauth_client_id
 	tenant_id = settings.oauth_tenant_id
@@ -777,22 +804,25 @@ def get_microsoft_graph_auth_url():
 
 	# PKCE — required when the Azure app platform is "SPA"; harmless for "Web" apps
 	code_verifier = frappe.generate_hash(length=64)
-	code_challenge = base64.urlsafe_b64encode(
-		hashlib.sha256(code_verifier.encode()).digest()
-	).rstrip(b"=").decode()
+	code_challenge = (
+		base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest()).rstrip(b"=").decode()
+	)
 
 	frappe.cache().set_value(f"ms_graph_state:{state}", code_verifier, expires_in_sec=600)
 
 	from urllib.parse import urlencode
-	params = urlencode({
-		"client_id": client_id,
-		"response_type": "code",
-		"redirect_uri": redirect_uri,
-		"scope": "https://graph.microsoft.com/Mail.ReadWrite offline_access",
-		"state": state,
-		"code_challenge": code_challenge,
-		"code_challenge_method": "S256",
-	})
+
+	params = urlencode(
+		{
+			"client_id": client_id,
+			"response_type": "code",
+			"redirect_uri": redirect_uri,
+			"scope": "https://graph.microsoft.com/Mail.ReadWrite offline_access",
+			"state": state,
+			"code_challenge": code_challenge,
+			"code_challenge_method": "S256",
+		}
+	)
 	auth_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/authorize?{params}"
 	return {"auth_url": auth_url, "redirect_uri": redirect_uri}
 
@@ -885,7 +915,10 @@ def microsoft_oauth_callback():
 		return
 
 	from frappe.utils.password import set_encrypted_password
-	set_encrypted_password("Email Fetch Settings", "Email Fetch Settings", refresh_token, "oauth_refresh_token")
+
+	set_encrypted_password(
+		"Email Fetch Settings", "Email Fetch Settings", refresh_token, "oauth_refresh_token"
+	)
 	frappe.db.set_value("Email Fetch Settings", "Email Fetch Settings", "ms_graph_connected", 1)
 	frappe.db.commit()
 
@@ -940,7 +973,10 @@ def _get_graph_access_token(settings):
 	new_refresh = data.get("refresh_token")
 	if new_refresh and new_refresh != refresh_token:
 		from frappe.utils.password import set_encrypted_password
-		set_encrypted_password("Email Fetch Settings", "Email Fetch Settings", new_refresh, "oauth_refresh_token")
+
+		set_encrypted_password(
+			"Email Fetch Settings", "Email Fetch Settings", new_refresh, "oauth_refresh_token"
+		)
 		frappe.db.commit()
 
 	return data["access_token"]
@@ -994,14 +1030,19 @@ def _fetch_emails_via_graph(settings):
 			from_addr = msg.get("from", {}).get("emailAddress", {})
 			sender_email = from_addr.get("address", "")
 			sender_name = from_addr.get("name", "") or sender_email
-			to_raw = ", ".join(r["emailAddress"]["address"] for r in msg.get("toRecipients", []) if r.get("emailAddress"))
-			cc_raw = ", ".join(r["emailAddress"]["address"] for r in msg.get("ccRecipients", []) if r.get("emailAddress"))
+			to_raw = ", ".join(
+				r["emailAddress"]["address"] for r in msg.get("toRecipients", []) if r.get("emailAddress")
+			)
+			cc_raw = ", ".join(
+				r["emailAddress"]["address"] for r in msg.get("ccRecipients", []) if r.get("emailAddress")
+			)
 
 			received_at = None
 			received_str = msg.get("receivedDateTime", "")
 			if received_str:
 				try:
 					from dateutil import parser as _dp
+
 					received_at = _dp.parse(received_str).replace(tzinfo=None)
 				except Exception:
 					pass
@@ -1044,18 +1085,20 @@ def _fetch_emails_via_graph(settings):
 								if single.status_code == 200:
 									content_bytes = single.json().get("contentBytes")
 						if content_bytes:
-							raw_attachments.append((att.get("name", "attachment"), base64.b64decode(content_bytes)))
+							raw_attachments.append(
+								(att.get("name", "attachment"), base64.b64decode(content_bytes))
+							)
 
 			log = frappe.new_doc("Email Log")
-			log.subject          = subject
-			log.sender_email     = sender_email
-			log.sender_name      = sender_name
-			log.received_at      = received_at
-			log.email_body       = body
-			log.message_id       = message_id
-			log.monitored_email  = email_id
+			log.subject = subject
+			log.sender_email = sender_email
+			log.sender_name = sender_name
+			log.received_at = received_at
+			log.email_body = body
+			log.message_id = message_id
+			log.monitored_email = email_id
 			log.attachment_count = len(raw_attachments)
-			log.status           = "New"
+			log.status = "New"
 			log.notes = f"To: {to_raw}\nCC: {cc_raw}" if (to_raw or cc_raw) else ""
 			log.insert(ignore_permissions=True)
 
@@ -1096,21 +1139,27 @@ def _fetch_emails_via_graph(settings):
 					if thumb_bytes:
 						thumb_file = save_file(
 							fname=os.path.splitext(filename)[0] + "_page1.png",
-							content=thumb_bytes, dt="Email Log", dn=log.name, is_private=0,
+							content=thumb_bytes,
+							dt="Email Log",
+							dn=log.name,
+							is_private=0,
 						)
 						thumbnail_url = thumb_file.file_url
 
-				log.append("attachments", {
-					"original_filename": filename,
-					"file_extension": ext,
-					"file_size_kb": size_kb,
-					"file": saved_file.file_url,
-					"unlock_status": unlock_status,
-					"unlock_note": unlock_note,
-					"fund_document": None,
-					"pdf_thumbnail": thumbnail_url,
-					"merged_pdf": merged_pdf_url,
-				})
+				log.append(
+					"attachments",
+					{
+						"original_filename": filename,
+						"file_extension": ext,
+						"file_size_kb": size_kb,
+						"file": saved_file.file_url,
+						"unlock_status": unlock_status,
+						"unlock_note": unlock_note,
+						"fund_document": None,
+						"pdf_thumbnail": thumbnail_url,
+						"merged_pdf": merged_pdf_url,
+					},
+				)
 
 			log.status = "Processed"
 
@@ -1118,26 +1167,34 @@ def _fetch_emails_via_graph(settings):
 				body_pdf = _convert_body_to_pdf(body, subject)
 				if body_pdf:
 					pdf_name = _safe_filename(subject or "email_body") + ".pdf"
-					saved_pdf = save_file(fname=pdf_name, content=body_pdf, dt="Email Log", dn=log.name, is_private=1)
+					saved_pdf = save_file(
+						fname=pdf_name, content=body_pdf, dt="Email Log", dn=log.name, is_private=1
+					)
 					thumb_bytes = _render_pdf_thumbnail(body_pdf)
 					thumb_url = None
 					if thumb_bytes:
 						thumb_file = save_file(
 							fname=pdf_name.replace(".pdf", "_page1.png"),
-							content=thumb_bytes, dt="Email Log", dn=log.name, is_private=0,
+							content=thumb_bytes,
+							dt="Email Log",
+							dn=log.name,
+							is_private=0,
 						)
 						thumb_url = thumb_file.file_url
 					log.attachment_count = 1
-					log.append("attachments", {
-						"original_filename": pdf_name,
-						"file_extension": "pdf",
-						"file_size_kb": round(len(body_pdf) / 1024, 1),
-						"file": saved_pdf.file_url,
-						"unlock_status": "Not Applicable",
-						"unlock_note": "Auto-generated from email body (no attachments)",
-						"fund_document": None,
-						"pdf_thumbnail": thumb_url,
-					})
+					log.append(
+						"attachments",
+						{
+							"original_filename": pdf_name,
+							"file_extension": "pdf",
+							"file_size_kb": round(len(body_pdf) / 1024, 1),
+							"file": saved_pdf.file_url,
+							"unlock_status": "Not Applicable",
+							"unlock_note": "Auto-generated from email body (no attachments)",
+							"fund_document": None,
+							"pdf_thumbnail": thumb_url,
+						},
+					)
 					log.status = "New"
 
 			log.save(ignore_permissions=True)
@@ -1147,6 +1204,7 @@ def _fetch_emails_via_graph(settings):
 
 			try:
 				from endowments.utils.fund_document_linker import link_attachments_to_fund_documents
+
 				link_attachments_to_fund_documents(log.name)
 			except Exception:
 				frappe.log_error(frappe.get_traceback(), f"Email Linker: {log.name}")
@@ -1164,6 +1222,7 @@ def _fetch_emails_via_graph(settings):
 
 
 # ─── imap fetcher ─────────────────────────────────────────────────────────────
+
 
 def _fetch_and_save(settings):
 	host = settings.imap_host
@@ -1216,30 +1275,28 @@ def _fetch_and_save(settings):
 			sender_raw = msg.get("From", "")
 			sender_name, sender_email = parseaddr(sender_raw)
 			sender_name = _decode_str(sender_name) or sender_email
-			to_raw  = _decode_str(msg.get("To", ""))
-			cc_raw  = _decode_str(msg.get("CC", "") or msg.get("Cc", ""))
+			to_raw = _decode_str(msg.get("To", ""))
+			cc_raw = _decode_str(msg.get("CC", "") or msg.get("Cc", ""))
 			received_at = _parse_received_at(msg)
 			body = _get_body(msg)
 			raw_attachments = _get_attachments(msg)
 
 			log = frappe.new_doc("Email Log")
-			log.subject         = subject
-			log.sender_email    = sender_email
-			log.sender_name     = sender_name
-			log.received_at     = received_at
-			log.email_body      = body
-			log.message_id      = message_id
+			log.subject = subject
+			log.sender_email = sender_email
+			log.sender_name = sender_name
+			log.received_at = received_at
+			log.email_body = body
+			log.message_id = message_id
 			log.monitored_email = email_id
 			log.attachment_count = len(raw_attachments)
-			log.status          = "New"
+			log.status = "New"
 			# Store To/CC in notes for cover page use (no dedicated field needed)
 			log.notes = f"To: {to_raw}\nCC: {cc_raw}" if (to_raw or cc_raw) else ""
 			log.insert(ignore_permissions=True)
 
 			for filename, data in raw_attachments:
-				unlocked_data, unlock_status, unlock_note = _unlock_attachment(
-					filename, data, password_hints
-				)
+				unlocked_data, unlock_status, unlock_note = _unlock_attachment(filename, data, password_hints)
 
 				try:
 					saved_file = _save_email_file(filename, unlocked_data, log.name, is_private=1)
@@ -1275,25 +1332,24 @@ def _fetch_and_save(settings):
 					if thumb_bytes:
 						thumb_name = os.path.splitext(filename)[0] + "_page1.png"
 						thumb_file = save_file(
-							fname=thumb_name,
-							content=thumb_bytes,
-							dt="Email Log",
-							dn=log.name,
-							is_private=0
+							fname=thumb_name, content=thumb_bytes, dt="Email Log", dn=log.name, is_private=0
 						)
 						thumbnail_url = thumb_file.file_url
 
-				log.append("attachments", {
-					"original_filename": filename,
-					"file_extension": ext,
-					"file_size_kb": size_kb,
-					"file": saved_file.file_url,
-					"unlock_status": unlock_status,
-					"unlock_note": unlock_note,
-					"fund_document": None,
-					"pdf_thumbnail": thumbnail_url,
-					"merged_pdf": merged_pdf_url,
-				})
+				log.append(
+					"attachments",
+					{
+						"original_filename": filename,
+						"file_extension": ext,
+						"file_size_kb": size_kb,
+						"file": saved_file.file_url,
+						"unlock_status": unlock_status,
+						"unlock_note": unlock_note,
+						"fund_document": None,
+						"pdf_thumbnail": thumbnail_url,
+						"merged_pdf": merged_pdf_url,
+					},
+				)
 
 			log.status = "Processed"
 
@@ -1303,11 +1359,7 @@ def _fetch_and_save(settings):
 				if body_pdf:
 					pdf_name = _safe_filename(subject or "email_body") + ".pdf"
 					saved_pdf = save_file(
-						fname=pdf_name,
-						content=body_pdf,
-						dt="Email Log",
-						dn=log.name,
-						is_private=1
+						fname=pdf_name, content=body_pdf, dt="Email Log", dn=log.name, is_private=1
 					)
 					thumb_bytes = _render_pdf_thumbnail(body_pdf)
 					thumb_url = None
@@ -1317,21 +1369,24 @@ def _fetch_and_save(settings):
 							content=thumb_bytes,
 							dt="Email Log",
 							dn=log.name,
-							is_private=0
+							is_private=0,
 						)
 						thumb_url = thumb_file.file_url
 
 					log.attachment_count = 1
-					log.append("attachments", {
-						"original_filename": pdf_name,
-						"file_extension":    "pdf",
-						"file_size_kb":      round(len(body_pdf) / 1024, 1),
-						"file":              saved_pdf.file_url,
-						"unlock_status":     "Not Applicable",
-						"unlock_note":       "Auto-generated from email body (no attachments)",
-						"fund_document":     None,
-						"pdf_thumbnail":     thumb_url,
-					})
+					log.append(
+						"attachments",
+						{
+							"original_filename": pdf_name,
+							"file_extension": "pdf",
+							"file_size_kb": round(len(body_pdf) / 1024, 1),
+							"file": saved_pdf.file_url,
+							"unlock_status": "Not Applicable",
+							"unlock_note": "Auto-generated from email body (no attachments)",
+							"fund_document": None,
+							"pdf_thumbnail": thumb_url,
+						},
+					)
 					log.status = "New"
 
 			log.save(ignore_permissions=True)
@@ -1339,6 +1394,7 @@ def _fetch_and_save(settings):
 
 			try:
 				from endowments.utils.fund_document_linker import link_attachments_to_fund_documents
+
 				link_attachments_to_fund_documents(log.name)
 			except Exception:
 				frappe.log_error(frappe.get_traceback(), f"Email Linker: {log.name}")
@@ -1357,11 +1413,13 @@ def _fetch_and_save(settings):
 
 # ─── delete all email logs ───────────────────────────────────────────────────
 
+
 @frappe.whitelist()
 def fix_private_thumbnails():
 	"""Move existing private thumbnail PNGs to public so <img> tags can load them."""
 	frappe.only_for("System Manager")
-	import shutil, re as _re
+	import re as _re
+	import shutil
 
 	private_thumbs = frappe.get_all(
 		"File",
@@ -1386,6 +1444,7 @@ def fix_private_thumbnails():
 			if os.path.exists(new_path):
 				base, ext2 = os.path.splitext(new_name)
 				import uuid
+
 				new_name = base + "_" + uuid.uuid4().hex[:6] + ext2
 				new_path = os.path.join(public_dir, new_name)
 
@@ -1400,7 +1459,7 @@ def fix_private_thumbnails():
 			# Update Email Log Attachment row
 			frappe.db.sql(
 				"UPDATE `tabEmail Log Attachment` SET pdf_thumbnail=%s WHERE pdf_thumbnail=%s",
-				(new_url, f["file_url"])
+				(new_url, f["file_url"]),
 			)
 			fixed += 1
 		except Exception:
@@ -1409,10 +1468,11 @@ def fix_private_thumbnails():
 	# Also fix attachment filenames that have \r\n
 	bad_filenames = frappe.db.sql(
 		"SELECT name, original_filename FROM `tabEmail Log Attachment` WHERE original_filename LIKE %s",
-		('%\r%',), as_dict=True
+		("%\r%",),
+		as_dict=True,
 	)
 	for row in bad_filenames:
-		cleaned = _re.sub(r'[\r\n]+\s*', ' ', row["original_filename"]).strip()
+		cleaned = _re.sub(r"[\r\n]+\s*", " ", row["original_filename"]).strip()
 		frappe.db.set_value("Email Log Attachment", row["name"], "original_filename", cleaned)
 
 	frappe.db.commit()
@@ -1461,9 +1521,7 @@ def regenerate_thumbnails():
 					dn=row["parent"],
 					is_private=0,
 				)
-				frappe.db.set_value(
-					"Email Log Attachment", row["name"], "pdf_thumbnail", thumb_file.file_url
-				)
+				frappe.db.set_value("Email Log Attachment", row["name"], "pdf_thumbnail", thumb_file.file_url)
 				updated += 1
 		except Exception:
 			continue
@@ -1478,11 +1536,7 @@ def delete_all_email_logs():
 	frappe.only_for("System Manager")
 
 	# Delete attached files
-	file_names = frappe.get_all(
-		"File",
-		filters={"attached_to_doctype": "Email Log"},
-		pluck="name"
-	)
+	file_names = frappe.get_all("File", filters={"attached_to_doctype": "Email Log"}, pluck="name")
 	for name in file_names:
 		try:
 			frappe.delete_doc("File", name, ignore_permissions=True, force=True)
@@ -1515,6 +1569,7 @@ def delete_all_email_logs():
 
 # ─── dashboard API ───────────────────────────────────────────────────────────
 
+
 @frappe.whitelist()
 def get_email_logs(limit=50, offset=0, status=None, search=None):
 	"""Return paginated Email Log records for the dashboard."""
@@ -1526,8 +1581,14 @@ def get_email_logs(limit=50, offset=0, status=None, search=None):
 		"Email Log",
 		filters=filters,
 		fields=[
-			"name", "subject", "sender_email", "sender_name",
-			"received_at", "status", "attachment_count", "monitored_email"
+			"name",
+			"subject",
+			"sender_email",
+			"sender_name",
+			"received_at",
+			"status",
+			"attachment_count",
+			"monitored_email",
 		],
 		order_by="received_at desc",
 		limit_page_length=int(limit),
@@ -1537,7 +1598,8 @@ def get_email_logs(limit=50, offset=0, status=None, search=None):
 	if search:
 		s = search.lower()
 		logs = [
-			l for l in logs
+			l
+			for l in logs
 			if s in (l.get("subject") or "").lower()
 			or s in (l.get("sender_email") or "").lower()
 			or s in (l.get("sender_name") or "").lower()
@@ -1558,73 +1620,76 @@ def get_email_log_detail(name):
 		fd_label = None
 		if fd_name:
 			fd_label = frappe.db.get_value(
-				"Fund Document", fd_name,
-				["fund_name", "financial_year", "month", "quarter"],
-				as_dict=True
+				"Fund Document", fd_name, ["fund_name", "financial_year", "month", "quarter"], as_dict=True
 			)
 
 		# Resolve duplicate_of label
-		dup_name  = row.duplicate_of or None
+		dup_name = row.duplicate_of or None
 		dup_label = None
 		if dup_name:
 			dup_fd = frappe.db.get_value(
-				"Fund Document", dup_name,
-				["fund_name", "financial_year", "month", "quarter"],
-				as_dict=True
+				"Fund Document", dup_name, ["fund_name", "financial_year", "month", "quarter"], as_dict=True
 			)
 			if dup_fd:
-				dup_label = f"{dup_fd.fund_name} — {dup_fd.financial_year} {dup_fd.month} {dup_fd.quarter}".strip(" —")
+				dup_label = (
+					f"{dup_fd.fund_name} — {dup_fd.financial_year} {dup_fd.month} {dup_fd.quarter}".strip(
+						" —"
+					)
+				)
 
-		attachments.append({
-			"original_filename":  row.original_filename,
-			"file_extension":     row.file_extension,
-			"file_size_kb":       row.file_size_kb,
-			"file":               row.file,
-			"unlock_status":      row.unlock_status,
-			"unlock_note":        row.unlock_note,
-			"fund_document":      fd_name,
-			"pdf_thumbnail":      row.pdf_thumbnail or None,
-			"duplicate_of":       dup_name,
-			"duplicate_of_label": dup_label,
-			"fund_document_label": (
-				f"{fd_label.fund_name} — {fd_label.financial_year} {fd_label.month} {fd_label.quarter}"
-				if fd_label else None
-			),
-		})
+		attachments.append(
+			{
+				"original_filename": row.original_filename,
+				"file_extension": row.file_extension,
+				"file_size_kb": row.file_size_kb,
+				"file": row.file,
+				"unlock_status": row.unlock_status,
+				"unlock_note": row.unlock_note,
+				"fund_document": fd_name,
+				"pdf_thumbnail": row.pdf_thumbnail or None,
+				"duplicate_of": dup_name,
+				"duplicate_of_label": dup_label,
+				"fund_document_label": (
+					f"{fd_label.fund_name} — {fd_label.financial_year} {fd_label.month} {fd_label.quarter}"
+					if fd_label
+					else None
+				),
+			}
+		)
 
 	return {
-		"name":            log.name,
-		"subject":         log.subject,
-		"sender_email":    log.sender_email,
-		"sender_name":     log.sender_name,
-		"received_at":     str(log.received_at),
-		"status":          log.status,
-		"email_body":      log.email_body,
+		"name": log.name,
+		"subject": log.subject,
+		"sender_email": log.sender_email,
+		"sender_name": log.sender_name,
+		"received_at": str(log.received_at),
+		"status": log.status,
+		"email_body": log.email_body,
 		"monitored_email": log.monitored_email,
-		"attachments":     attachments,
+		"attachments": attachments,
 	}
 
 
 @frappe.whitelist()
 def get_email_log_kpis():
 	"""Return KPI counts for the email log dashboard tab."""
-	total     = frappe.db.count("Email Log")
+	total = frappe.db.count("Email Log")
 	processed = frappe.db.count("Email Log", {"status": "Processed"})
-	partial   = frappe.db.count("Email Log", {"status": "Partially Processed"})
-	pwd_req   = frappe.db.count("Email Log", {"status": "Password Required"})
+	partial = frappe.db.count("Email Log", {"status": "Partially Processed"})
+	pwd_req = frappe.db.count("Email Log", {"status": "Password Required"})
 	new_count = frappe.db.count("Email Log", {"status": "New"})
-	failed    = frappe.db.count("Email Log", {"status": "Failed"})
+	failed = frappe.db.count("Email Log", {"status": "Failed"})
 
 	settings = frappe.get_single("Email Fetch Settings")
 
 	return {
-		"total":               total,
-		"processed":           processed,
-		"partial":             partial,
-		"password_required":   pwd_req,
-		"new":                 new_count,
-		"failed":              failed,
-		"last_fetched_at":     str(settings.last_fetched_at or ""),
-		"fetch_status":        settings.fetch_status or "",
-		"is_active":           settings.is_active,
+		"total": total,
+		"processed": processed,
+		"partial": partial,
+		"password_required": pwd_req,
+		"new": new_count,
+		"failed": failed,
+		"last_fetched_at": str(settings.last_fetched_at or ""),
+		"fetch_status": settings.fetch_status or "",
+		"is_active": settings.is_active,
 	}

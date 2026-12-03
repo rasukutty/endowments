@@ -3,6 +3,7 @@ and the Cashflow workspace. Run once after migrate:
 
     bench --site <site> execute endowments.endowments.cashflow_utils.setup.setup_cashflow_module
 """
+
 import json
 
 import frappe
@@ -12,18 +13,38 @@ ROLES = ["Cashflow Manager", "Cashflow Reviewer", "Cashflow Viewer"]
 # "label" is also the Number Card's name (autoname is field:label) - keep it
 # unique across the whole site, not just within this module.
 NUMBER_CARDS = [
-	{"label": "Cashflow Total Debit", "function": "Sum",
-	 "aggregate_function_based_on": "debit_amt", "color": "#ff4d4f"},
-	{"label": "Cashflow Total Credit", "function": "Sum",
-	 "aggregate_function_based_on": "credit_amt", "color": "#52c41a"},
-	{"label": "Cashflow Transactions", "function": "Count",
-	 "aggregate_function_based_on": None, "color": "#1890ff"},
-	{"label": "Cashflow Needs Review", "function": "Count",
-	 "aggregate_function_based_on": None, "color": "#faad14",
-	 "filters_json": json.dumps([["Cashflow", "review_status", "=", "Pending"]])},
-	{"label": "Cashflow Duplicates", "function": "Count",
-	 "aggregate_function_based_on": None, "color": "#f5222d",
-	 "filters_json": json.dumps([["Cashflow", "duplicate_status", "=", "Confirmed Duplicate"]])},
+	{
+		"label": "Cashflow Total Debit",
+		"function": "Sum",
+		"aggregate_function_based_on": "debit_amt",
+		"color": "#ff4d4f",
+	},
+	{
+		"label": "Cashflow Total Credit",
+		"function": "Sum",
+		"aggregate_function_based_on": "credit_amt",
+		"color": "#52c41a",
+	},
+	{
+		"label": "Cashflow Transactions",
+		"function": "Count",
+		"aggregate_function_based_on": None,
+		"color": "#1890ff",
+	},
+	{
+		"label": "Cashflow Needs Review",
+		"function": "Count",
+		"aggregate_function_based_on": None,
+		"color": "#faad14",
+		"filters_json": json.dumps([["Cashflow", "review_status", "=", "Pending"]]),
+	},
+	{
+		"label": "Cashflow Duplicates",
+		"function": "Count",
+		"aggregate_function_based_on": None,
+		"color": "#f5222d",
+		"filters_json": json.dumps([["Cashflow", "duplicate_status", "=", "Confirmed Duplicate"]]),
+	},
 ]
 
 
@@ -41,48 +62,86 @@ def create_roles():
 	for role in ROLES:
 		if not frappe.db.exists("Role", role):
 			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(
-				ignore_permissions=True)
+				ignore_permissions=True
+			)
 
 
 def create_number_cards():
 	for card in NUMBER_CARDS:
 		if frappe.db.exists("Number Card", card["label"]):
 			continue
-		frappe.get_doc({
-			"doctype": "Number Card",
-			"label": card["label"],
-			"document_type": "Cashflow",
-			"function": card["function"],
-			"aggregate_function_based_on": card.get("aggregate_function_based_on"),
-			"filters_json": card.get("filters_json", "[]"),
-			"is_public": 1,
-			"color": card["color"],
-			"module": "endowments",
-		}).insert(ignore_permissions=True, ignore_mandatory=True)
+		frappe.get_doc(
+			{
+				"doctype": "Number Card",
+				"label": card["label"],
+				"document_type": "Cashflow",
+				"function": card["function"],
+				"aggregate_function_based_on": card.get("aggregate_function_based_on"),
+				"filters_json": card.get("filters_json", "[]"),
+				"is_public": 1,
+				"color": card["color"],
+				"module": "endowments",
+			}
+		).insert(ignore_permissions=True, ignore_mandatory=True)
 
 
 def create_workspace():
 	blocks = [
-		{"id": "cf-header", "type": "header",
-		 "data": {"text": "<span class=\"h4\">💰 Cashflow Management</span>", "col": 12}},
-		{"id": "cf-header-sub", "type": "paragraph",
-		 "data": {"text": "Upload, validate, review and report on cashflow transactions - Cashflow is the single source of truth for every summary below.", "col": 12}},
-		{"id": "cf-cards", "type": "number_card", "data": {"number_card_name": "Cashflow Total Debit", "col": 3}},
-		{"id": "cf-cards2", "type": "number_card", "data": {"number_card_name": "Cashflow Total Credit", "col": 3}},
-		{"id": "cf-cards3", "type": "number_card", "data": {"number_card_name": "Cashflow Transactions", "col": 3}},
-		{"id": "cf-cards4", "type": "number_card", "data": {"number_card_name": "Cashflow Needs Review", "col": 3}},
-		{"id": "cf-cards5", "type": "number_card", "data": {"number_card_name": "Cashflow Duplicates", "col": 3}},
+		{
+			"id": "cf-header",
+			"type": "header",
+			"data": {"text": '<span class="h4">💰 Cashflow Management</span>', "col": 12},
+		},
+		{
+			"id": "cf-header-sub",
+			"type": "paragraph",
+			"data": {
+				"text": "Upload, validate, review and report on cashflow transactions - Cashflow is the single source of truth for every summary below.",
+				"col": 12,
+			},
+		},
+		{
+			"id": "cf-cards",
+			"type": "number_card",
+			"data": {"number_card_name": "Cashflow Total Debit", "col": 3},
+		},
+		{
+			"id": "cf-cards2",
+			"type": "number_card",
+			"data": {"number_card_name": "Cashflow Total Credit", "col": 3},
+		},
+		{
+			"id": "cf-cards3",
+			"type": "number_card",
+			"data": {"number_card_name": "Cashflow Transactions", "col": 3},
+		},
+		{
+			"id": "cf-cards4",
+			"type": "number_card",
+			"data": {"number_card_name": "Cashflow Needs Review", "col": 3},
+		},
+		{
+			"id": "cf-cards5",
+			"type": "number_card",
+			"data": {"number_card_name": "Cashflow Duplicates", "col": 3},
+		},
 		{"id": "cf-spacer", "type": "spacer", "data": {"col": 12}},
-		{"id": "cf-quick", "type": "header",
-		 "data": {"text": "<span class=\"h4\">Workflow - step by step</span>", "col": 12}},
+		{
+			"id": "cf-quick",
+			"type": "header",
+			"data": {"text": '<span class="h4">Workflow - step by step</span>', "col": 12},
+		},
 		{"id": "cf-sc1", "type": "shortcut", "data": {"shortcut_name": "Bank Statement Upload", "col": 4}},
 		{"id": "cf-sc3", "type": "shortcut", "data": {"shortcut_name": "Needs Review", "col": 4}},
 		{"id": "cf-sc4", "type": "shortcut", "data": {"shortcut_name": "Duplicate Review", "col": 4}},
 		{"id": "cf-sc10", "type": "shortcut", "data": {"shortcut_name": "Sync to Transactions", "col": 4}},
 		{"id": "cf-sc5", "type": "shortcut", "data": {"shortcut_name": "Cashflow Summary", "col": 4}},
 		{"id": "cf-spacer2", "type": "spacer", "data": {"col": 12}},
-		{"id": "cf-review-header", "type": "header",
-		 "data": {"text": "<span class=\"h4\">Records & masters</span>", "col": 12}},
+		{
+			"id": "cf-review-header",
+			"type": "header",
+			"data": {"text": '<span class="h4">Records & masters</span>', "col": 12},
+		},
 		{"id": "cf-sc2", "type": "shortcut", "data": {"shortcut_name": "Cashflow", "col": 4}},
 		{"id": "cf-sc9", "type": "shortcut", "data": {"shortcut_name": "Transactions", "col": 4}},
 		{"id": "cf-sc6", "type": "shortcut", "data": {"shortcut_name": "Cashflow Bank", "col": 4}},
@@ -108,11 +167,18 @@ def create_workspace():
 	doc.icon = "dollar"
 
 	def shortcut(label, link_type, link_to, stats_filter=None, doc_view="", color="#2563eb", icon=None):
-		doc.append("shortcuts", {
-			"type": link_type, "link_to": link_to, "label": label,
-			"doc_view": doc_view, "stats_filter": stats_filter or "[]",
-			"color": color, "icon": icon,
-		})
+		doc.append(
+			"shortcuts",
+			{
+				"type": link_type,
+				"link_to": link_to,
+				"label": label,
+				"doc_view": doc_view,
+				"stats_filter": stats_filter or "[]",
+				"color": color,
+				"icon": icon,
+			},
+		)
 
 	# Step-by-step workflow first (the order you'd actually use this in),
 	# then reference records/masters - each with its own distinct icon
@@ -126,7 +192,14 @@ def create_workspace():
 	shortcut("Cashflow", "DocType", "Cashflow", doc_view="List", color="#16a34a", icon="table")
 	shortcut("Transactions", "DocType", "Transactions", doc_view="List", color="#6b7280", icon="database")
 	shortcut("Cashflow Bank", "DocType", "Cashflow Bank", doc_view="List", color="#6b7280", icon="landmark")
-	shortcut("Classification Rules", "DocType", "Cashflow Classification Rule", doc_view="List", color="#6b7280", icon="filter")
+	shortcut(
+		"Classification Rules",
+		"DocType",
+		"Cashflow Classification Rule",
+		doc_view="List",
+		color="#6b7280",
+		icon="filter",
+	)
 	shortcut("New MIS Map", "Page", "new-mis-map", color="#2563eb", icon="grid")
 	shortcut("Fund Name", "DocType", "fund name", doc_view="List", color="#6b7280", icon="tag")
 
@@ -192,9 +265,13 @@ def merge_cashflow_shortcuts_into_sidebar(target_sidebar="Endowments"):
 
 	try:
 		if not frappe.db.exists("Workspace Sidebar", target_sidebar):
-			frappe.get_doc({
-				"doctype": "Workspace Sidebar", "name": target_sidebar, "title": target_sidebar,
-			}).insert(ignore_permissions=True)
+			frappe.get_doc(
+				{
+					"doctype": "Workspace Sidebar",
+					"name": target_sidebar,
+					"title": target_sidebar,
+				}
+			).insert(ignore_permissions=True)
 
 		sidebar = frappe.get_doc("Workspace Sidebar", target_sidebar)
 		existing_labels = {item.label for item in sidebar.items}
@@ -210,10 +287,17 @@ def merge_cashflow_shortcuts_into_sidebar(target_sidebar="Endowments"):
 		for s in shortcuts:
 			if s.label in existing_labels:
 				continue
-			sidebar.append("items", {
-				"label": s.label, "link_to": s.link_to, "link_type": s.type,
-				"type": "Link", "icon": s.icon, "idx": next_idx,
-			})
+			sidebar.append(
+				"items",
+				{
+					"label": s.label,
+					"link_to": s.link_to,
+					"link_type": s.type,
+					"type": "Link",
+					"icon": s.icon,
+					"idx": next_idx,
+				},
+			)
 			existing_labels.add(s.label)
 			next_idx += 1
 			added += 1

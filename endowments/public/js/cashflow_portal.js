@@ -15,7 +15,8 @@
 // here is guarded to do nothing until the router reports a portal route.
 (function () {
 	const ICONS = {
-		landmark: '<path d="M3 21h18"/><path d="M5 21V10"/><path d="M19 21V10"/><path d="M9 21V10"/><path d="M15 21V10"/><path d="m2 10 10-6 10 6"/>',
+		landmark:
+			'<path d="M3 21h18"/><path d="M5 21V10"/><path d="M19 21V10"/><path d="M9 21V10"/><path d="M15 21V10"/><path d="m2 10 10-6 10 6"/>',
 		search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
 		pie: '<path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10Z"/>',
 		chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>',
@@ -26,7 +27,8 @@
 		upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
 		alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
 		copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-		refresh: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
+		refresh:
+			'<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
 		chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
 		grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
 		table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
@@ -41,10 +43,13 @@
 		trend: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
 		report: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h5"/>',
 		scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
-		settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+		settings:
+			'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 	};
 	const icon = (name, size = 16) =>
-		`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
+		`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${
+			ICONS[name] || ""
+		}</svg>`;
 
 	// Each portal: brand, landing page, the workspace that redirects into it,
 	// the Desktop Icon that opens it, sidebar sections, and any extra
@@ -52,133 +57,215 @@
 	// Keep Cashflow's sections in step with the Actions menu on each Cashflow page.
 	const PORTALS = [
 		{
-			key: 'investments',
-			brand: 'Investments',
-			logo: 'invest',
-			landing: 'investment-analysis',
-			workspace: 'Investments',
-			desktop_icon: 'Investments',
-			nav_label: 'Investments navigation',
+			key: "investments",
+			brand: "Investments",
+			logo: "invest",
+			landing: "investment-analysis",
+			workspace: "Investments",
+			desktop_icon: "Investments",
+			nav_label: "Investments navigation",
 			sections: [
 				{
-					label: 'Overview',
+					label: "Overview",
 					items: [
-						{ label: 'Investment Analysis', page: 'investment-analysis', icon: 'invest' },
+						{
+							label: "Investment Analysis",
+							page: "investment-analysis",
+							icon: "invest",
+						},
 					],
 				},
 				{
-					label: 'Reports & Review',
+					label: "Reports & Review",
 					items: [
-						{ label: 'Investment Reports', doctype: 'Investment Report', icon: 'report' },
-						{ label: 'Document Extractions', doctype: 'Document Extraction', icon: 'scan', badge: 'to_verify' },
+						{
+							label: "Investment Reports",
+							doctype: "Investment Report",
+							icon: "report",
+						},
+						{
+							label: "Document Extractions",
+							doctype: "Document Extraction",
+							icon: "scan",
+							badge: "to_verify",
+						},
 					],
 				},
 				{
-					label: 'Source & Settings',
+					label: "Source & Settings",
 					items: [
 						// Leaves the portal: the documents live in the Fund Documents workspace.
-						{ label: 'Fund Documents', workspace: 'Fund Documents', icon: 'folder' },
-						{ label: 'AI Settings', doctype: 'Investment AI Settings', icon: 'settings' },
+						{ label: "Fund Documents", workspace: "Fund Documents", icon: "folder" },
+						{
+							label: "AI Settings",
+							doctype: "Investment AI Settings",
+							icon: "settings",
+						},
 					],
 				},
 				{
-					label: 'Other apps',
+					label: "Other apps",
 					items: [
-						{ label: 'Endowment', portal_page: 'endowment-home', icon: 'landmark' },
+						{ label: "Endowment", portal_page: "endowment-home", icon: "landmark" },
 					],
 				},
 			],
 			extra_doctypes: [],
 			badges: {
 				to_verify: {
-					method: 'endowments.endowments.investment_report_utils.api.extraction_counts',
+					method: "endowments.endowments.investment_report_utils.api.extraction_counts",
 					value: (c) => (c && c.to_verify) || 0,
-					refresh_on: ['investment-analysis'],
+					refresh_on: ["investment-analysis"],
 				},
 			},
 		},
 		{
 			// The whole Endowment app: dashboards, reports and data input
 			// (the live "Endowment" workspace), in the same shell as Cashflow.
-			key: 'endowment',
-			brand: 'Endowment',
-			logo: 'landmark',
-			landing: 'endowment-home',
-			workspace: 'Endowment',
-			desktop_icon: 'Endowment',
-			nav_label: 'Endowment navigation',
+			key: "endowment",
+			brand: "Endowment",
+			logo: "landmark",
+			landing: "endowment-home",
+			workspace: "Endowment",
+			desktop_icon: "Endowment",
+			nav_label: "Endowment navigation",
 			sections: [
 				{
-					label: 'Overview',
-					items: [
-						{ label: 'Home', page: 'endowment-home', icon: 'home' },
-					],
+					label: "Overview",
+					items: [{ label: "Home", page: "endowment-home", icon: "home" }],
 				},
 				{
-					label: 'Dashboards',
+					label: "Dashboards",
 					items: [
-						{ label: 'Endowment Dashboard', page: 'endowment-dashboard', icon: 'chart' },
+						{
+							label: "Endowment Dashboard",
+							page: "endowment-dashboard",
+							icon: "chart",
+						},
 						// Shown only where the page is installed (on main / live).
-						{ label: 'Fund Analysis', page: 'fund-analysis', icon: 'search' },
-						{ label: 'AIF Dashboard', page: 'aif_dashboard', icon: 'trend' },
-						{ label: 'MF Dashboard', page: 'mf-dashboard', icon: 'pie' },
-						{ label: 'Transaction Report', report: 'Transaction report', icon: 'report' },
-						{ label: 'Document Management', page: 'fund-document-dashboard', icon: 'folder' },
-						{ label: 'Engagement Dashboard', page: 'pipeline-dashboard', icon: 'chat' },
-						{ label: 'Cashflow Overview', page: 'cashflow-home', icon: 'cash' },
-						{ label: 'Cashflow Summary', page: 'cashflow-summary', icon: 'chart' },
+						{ label: "Fund Analysis", page: "fund-analysis", icon: "search" },
+						{ label: "AIF Dashboard", page: "aif_dashboard", icon: "trend" },
+						{ label: "MF Dashboard", page: "mf-dashboard", icon: "pie" },
+						{
+							label: "Transaction Report",
+							report: "Transaction report",
+							icon: "report",
+						},
+						{
+							label: "Document Management",
+							page: "fund-document-dashboard",
+							icon: "folder",
+						},
+						{
+							label: "Engagement Dashboard",
+							page: "pipeline-dashboard",
+							icon: "chat",
+						},
+						{ label: "Cashflow Overview", page: "cashflow-home", icon: "cash" },
+						{ label: "Cashflow Summary", page: "cashflow-summary", icon: "chart" },
 					],
 				},
 				{
-					label: 'Data input',
+					label: "Data input",
 					items: [
-						{ label: 'Document Upload', page: 'fund-document-upload', icon: 'upload' },
-						{ label: 'Engagements', doctype: 'Pipeline', icon: 'users' },
-						{ label: 'Bank Statement Upload', page: 'bank-statement-upload', icon: 'upload' },
-						{ label: 'Cashflow Review', page: 'cashflow-needs-review', icon: 'alert', badge: 'needs_review' },
-						{ label: 'Cashflow Duplicates', page: 'cashflow-duplicate-review', icon: 'copy' },
-						{ label: 'Sync to Transactions', page: 'sync-to-transactions', icon: 'refresh' },
-						{ label: 'Pivot Report', page: 'pivot-report', icon: 'grid' },
+						{ label: "Document Upload", page: "fund-document-upload", icon: "upload" },
+						{ label: "Engagements", doctype: "Pipeline", icon: "users" },
+						{
+							label: "Bank Statement Upload",
+							page: "bank-statement-upload",
+							icon: "upload",
+						},
+						{
+							label: "Cashflow Review",
+							page: "cashflow-needs-review",
+							icon: "alert",
+							badge: "needs_review",
+						},
+						{
+							label: "Cashflow Duplicates",
+							page: "cashflow-duplicate-review",
+							icon: "copy",
+						},
+						{
+							label: "Sync to Transactions",
+							page: "sync-to-transactions",
+							icon: "refresh",
+						},
+						{ label: "Pivot Report", page: "pivot-report", icon: "grid" },
 					],
 				},
 				{
-					label: 'Data & masters',
+					label: "Data & masters",
 					items: [
-						{ label: 'AIF Fund Level Summary', doctype: 'AIF fund level summary', icon: 'db' },
-						{ label: 'AIF Equity Public Market', doctype: 'AIF equity public market', icon: 'db' },
-						{ label: 'MF Fund Level Summary', doctype: 'MF Fund Level Summary', icon: 'db' },
-						{ label: 'Mutual Fund Prices', doctype: 'mutual fund prices', icon: 'db' },
-						{ label: 'AIF Value', doctype: 'AIF value', icon: 'db' },
-						{ label: 'Other Investment Value', doctype: 'other investment value', icon: 'db' },
-						{ label: 'Cashflow', doctype: 'Cashflow', icon: 'table' },
-						{ label: 'Transactions', doctype: 'Transactions', icon: 'db' },
-						{ label: 'Cashflow Bank', doctype: 'Cashflow Bank', icon: 'bank' },
-						{ label: 'Classification Rules', doctype: 'Cashflow Classification Rule', icon: 'filter' },
-						{ label: 'Fund Name', doctype: 'fund name', icon: 'tag' },
-						{ label: 'New MIS Map', page: 'new-mis-map', icon: 'grid' },
+						{
+							label: "AIF Fund Level Summary",
+							doctype: "AIF fund level summary",
+							icon: "db",
+						},
+						{
+							label: "AIF Equity Public Market",
+							doctype: "AIF equity public market",
+							icon: "db",
+						},
+						{
+							label: "MF Fund Level Summary",
+							doctype: "MF Fund Level Summary",
+							icon: "db",
+						},
+						{ label: "Mutual Fund Prices", doctype: "mutual fund prices", icon: "db" },
+						{ label: "AIF Value", doctype: "AIF value", icon: "db" },
+						{
+							label: "Other Investment Value",
+							doctype: "other investment value",
+							icon: "db",
+						},
+						{ label: "Cashflow", doctype: "Cashflow", icon: "table" },
+						{ label: "Transactions", doctype: "Transactions", icon: "db" },
+						{ label: "Cashflow Bank", doctype: "Cashflow Bank", icon: "bank" },
+						{
+							label: "Classification Rules",
+							doctype: "Cashflow Classification Rule",
+							icon: "filter",
+						},
+						{ label: "Fund Name", doctype: "fund name", icon: "tag" },
+						{ label: "New MIS Map", page: "new-mis-map", icon: "grid" },
 					],
 				},
 				{
-					label: 'Other apps',
+					label: "Other apps",
 					items: [
 						// Opens its own portal (own sidebar).
-						{ label: 'Investments', portal_page: 'investment-analysis', icon: 'invest' },
+						{
+							label: "Investments",
+							portal_page: "investment-analysis",
+							icon: "invest",
+						},
 					],
 				},
 			],
 			// Cashflow used to be its own portal; its old workspace and desk
 			// icon now open here.
-			also_workspaces: { 'Cashflow Management': 'cashflow-home' },
-			also_desktop_icons: { Cashflow: 'cashflow-home' },
-			extra_doctypes: ['Pipeline Details', 'Fund Document', 'fund master data', 'ISIN Ticker', 'Transaction',
+			also_workspaces: { "Cashflow Management": "cashflow-home" },
+			also_desktop_icons: { Cashflow: "cashflow-home" },
+			extra_doctypes: [
+				"Pipeline Details",
+				"Fund Document",
+				"fund master data",
+				"ISIN Ticker",
+				"Transaction",
 				// Cashflow child/helper doctypes people reach by clicking through.
-				'Cashflow Duplicate Group', 'Cashflow Bank Statement Transaction', 'Bank Statement Import', 'new mis', 'sub category'],
+				"Cashflow Duplicate Group",
+				"Cashflow Bank Statement Transaction",
+				"Bank Statement Import",
+				"new mis",
+				"sub category",
+			],
 			badges: {
 				needs_review: {
-					method: 'endowments.endowments.cashflow_utils.api.needs_review_counts',
+					method: "endowments.endowments.cashflow_utils.api.needs_review_counts",
 					value: (c) => (c && c.pending) || 0,
 					// The review page changes the count - always re-fetch there.
-					refresh_on: ['cashflow-needs-review'],
+					refresh_on: ["cashflow-needs-review"],
 				},
 			},
 		},
@@ -188,14 +275,23 @@
 		const items = p.sections.flatMap((sec) => sec.items);
 		p.pages = new Set(items.filter((i) => i.page).map((i) => i.page));
 		p.reports = new Set(items.filter((i) => i.report).map((i) => i.report));
-		p.doctypes = new Set([...items.filter((i) => i.doctype).map((i) => i.doctype), ...p.extra_doctypes]);
+		p.doctypes = new Set([
+			...items.filter((i) => i.doctype).map((i) => i.doctype),
+			...p.extra_doctypes,
+		]);
 	});
 
 	function portal_for_route(route) {
 		if (!route || !route.length) return null;
-		return PORTALS.find((p) => p.pages.has(route[0])
-			|| (route[0] === 'query-report' && p.reports.has(route[1]))
-			|| (['List', 'Form', 'Report', 'Tree'].includes(route[0]) && p.doctypes.has(route[1]))) || null;
+		return (
+			PORTALS.find(
+				(p) =>
+					p.pages.has(route[0]) ||
+					(route[0] === "query-report" && p.reports.has(route[1])) ||
+					(["List", "Form", "Report", "Tree"].includes(route[0]) &&
+						p.doctypes.has(route[1]))
+			) || null
+		);
 	}
 
 	function can_see(item) {
@@ -212,9 +308,10 @@
 	// tables. These rules restyle that shared structure in one place, so
 	// the pages read as one product without editing six files. Scoped to
 	// body.cf-portal, so nothing outside the portal changes.
-	const PREFIXES = ['bsu', 'cfr', 'cfd', 'stt', 'cfs', 'nmm', 'iar'];
-	const S = (suffix, extra = '') => PREFIXES.map((p) => `body.cf-portal .${p}-${suffix}${extra}`).join(', ');
-	const T = (extra) => PREFIXES.map((p) => `body.cf-portal table.${p}-tbl${extra}`).join(', ');
+	const PREFIXES = ["bsu", "cfr", "cfd", "stt", "cfs", "nmm", "iar"];
+	const S = (suffix, extra = "") =>
+		PREFIXES.map((p) => `body.cf-portal .${p}-${suffix}${extra}`).join(", ");
+	const T = (extra) => PREFIXES.map((p) => `body.cf-portal table.${p}-tbl${extra}`).join(", ");
 
 	function design_css() {
 		return `
@@ -246,7 +343,10 @@
   /* Typography */
   body.cf-portal, body.cf-portal *:not(code):not(pre):not(kbd) { font-family: var(--cfp-font) !important; }
   body.cf-portal { letter-spacing: normal !important; }
-  ${S('type-btn', '.active')}, ${S('type-btn', '.selected')} { border-color: var(--primary) !important; background: var(--primary-tint) !important; }
+  ${S("type-btn", ".active")}, ${S(
+			"type-btn",
+			".selected"
+		)} { border-color: var(--primary) !important; background: var(--primary-tint) !important; }
 
   /* Frappe page bar: Timetabling's blue top bar with a thin amber line under it */
   body.cf-portal { --cfp-top: #2F57EB; --cfp-top-hover: #2850E0; --cfp-top-line: rgba(255, 255, 255, .35); }
@@ -276,44 +376,76 @@
   body.cf-portal .page-head .indicator-pill:empty { display: none !important; }
 
   /* Page frame + header: a white title card with a tinted icon badge */
-  ${S('wrap')} { background: transparent !important; padding: 24px 28px 64px !important; }
-  ${S('page-header')} { display: flex !important; align-items: center !important; gap: 16px !important;
+  ${S("wrap")} { background: transparent !important; padding: 24px 28px 64px !important; }
+  ${S(
+		"page-header"
+  )} { display: flex !important; align-items: center !important; gap: 16px !important;
     background: #fff !important; border: 1px solid var(--line) !important; border-radius: 12px !important;
     padding: 20px 24px !important; margin: 0 0 20px !important; box-shadow: var(--sh-sm) !important; }
-  ${S('page-header-icon')} { display: flex !important; width: 46px !important; height: 46px !important; border-radius: 12px !important;
+  ${S(
+		"page-header-icon"
+  )} { display: flex !important; width: 46px !important; height: 46px !important; border-radius: 12px !important;
     background: var(--primary-tint) !important; color: var(--primary) !important; border: 0 !important; flex-shrink: 0; }
-  ${S('page-header-icon', ' svg')} { width: 22px; height: 22px; }
-  ${S('page-title')} { font-size: 22px !important; font-weight: 700 !important; letter-spacing: -.35px !important;
+  ${S("page-header-icon", " svg")} { width: 22px; height: 22px; }
+  ${S(
+		"page-title"
+  )} { font-size: 22px !important; font-weight: 700 !important; letter-spacing: -.35px !important;
     color: var(--ink) !important; line-height: 1.25 !important; margin: 0 0 3px !important; }
   /* Timetabling's second brand colour: a short amber underline under the title */
-  ${S('page-title', '::after')} { content: ''; display: block; width: 44px; height: 4px; margin-top: 8px;
+  ${S(
+		"page-title",
+		"::after"
+  )} { content: ''; display: block; width: 44px; height: 4px; margin-top: 8px;
     border-radius: 99px; background: var(--cfp-brand-2, #F5AB00); }
-  ${S('page-sub')} { font-size: 13px !important; color: var(--ink-500) !important; line-height: 1.5; margin: 0 !important; }
+  ${S(
+		"page-sub"
+  )} { font-size: 13px !important; color: var(--ink-500) !important; line-height: 1.5; margin: 0 !important; }
 
   /* Cards */
-  ${S('card')} { background: #fff !important; border: 1px solid var(--line) !important; border-radius: 12px !important;
+  ${S(
+		"card"
+  )} { background: #fff !important; border: 1px solid var(--line) !important; border-radius: 12px !important;
     box-shadow: var(--sh-sm) !important; margin-bottom: 20px !important; }
-  ${S('card-header')} { background: #fff !important; padding: 15px 22px !important; border-bottom: 1px solid var(--line) !important; }
-  ${S('card-header', ' h3')} { font-size: 15px !important; font-weight: 600 !important; text-transform: none !important;
+  ${S(
+		"card-header"
+  )} { background: #fff !important; padding: 15px 22px !important; border-bottom: 1px solid var(--line) !important; }
+  ${S(
+		"card-header",
+		" h3"
+  )} { font-size: 15px !important; font-weight: 600 !important; text-transform: none !important;
     letter-spacing: -.1px !important; color: var(--ink) !important; }
-  ${S('card-header-icon')} { width: 30px; height: 30px; border-radius: 8px; justify-content: center;
+  ${S(
+		"card-header-icon"
+  )} { width: 30px; height: 30px; border-radius: 8px; justify-content: center;
     background: var(--canvas) !important; color: var(--ink-700) !important; }
-  ${S('card-header', ' .cfs-hint')} { font-size: 12.5px !important; margin-top: 2px !important; color: var(--ink-500) !important; }
-  ${S('card-body')} { padding: 22px !important; }
+  ${S(
+		"card-header",
+		" .cfs-hint"
+  )} { font-size: 12.5px !important; margin-top: 2px !important; color: var(--ink-500) !important; }
+  ${S("card-body")} { padding: 22px !important; }
 
   /* Stat tiles: icon badge + label + figure */
-  ${S('stat-row')} { gap: 16px !important; margin-bottom: 20px !important; }
-  ${S('stat')} { display: flex !important; align-items: center !important; gap: 14px !important;
+  ${S("stat-row")} { gap: 16px !important; margin-bottom: 20px !important; }
+  ${S("stat")} { display: flex !important; align-items: center !important; gap: 14px !important;
     background: #fff !important; border: 1px solid var(--line) !important; border-left: 1px solid var(--line) !important;
     border-radius: 12px !important; padding: 18px 20px !important; box-shadow: var(--sh-sm) !important;
     transition: border-color .15s, box-shadow .15s, transform .15s !important; }
-  ${S('stat', ':hover')} { box-shadow: var(--sh) !important; }
-  ${S('stat', '.active')} { border-color: var(--primary) !important; box-shadow: 0 0 0 1px var(--primary), var(--sh-sm) !important; }
-  ${S('stat-icon')} { width: 46px !important; height: 46px !important; border-radius: 12px !important; flex-shrink: 0; }
-  ${S('stat-icon', ' svg')} { width: 21px; height: 21px; }
-  ${S('stat-lbl')} { font-size: 12px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important;
+  ${S("stat", ":hover")} { box-shadow: var(--sh) !important; }
+  ${S(
+		"stat",
+		".active"
+  )} { border-color: var(--primary) !important; box-shadow: 0 0 0 1px var(--primary), var(--sh-sm) !important; }
+  ${S(
+		"stat-icon"
+  )} { width: 46px !important; height: 46px !important; border-radius: 12px !important; flex-shrink: 0; }
+  ${S("stat-icon", " svg")} { width: 21px; height: 21px; }
+  ${S(
+		"stat-lbl"
+  )} { font-size: 12px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important;
     color: var(--ink-500) !important; margin-bottom: 4px !important; }
-  ${S('stat-val')} { font-size: 26px !important; font-weight: 700 !important; letter-spacing: -.5px !important;
+  ${S(
+		"stat-val"
+  )} { font-size: 26px !important; font-weight: 700 !important; letter-spacing: -.5px !important;
     line-height: 1.15 !important; color: var(--ink) !important; }
   /* Summary tiles have no icon: use a coloured top rule instead */
   body.cf-portal .cfs-stat { display: block !important; border-top: 3px solid var(--line) !important; }
@@ -321,52 +453,87 @@
   body.cf-portal .cfs-stat.green { border-top-color: var(--green) !important; }
   body.cf-portal .cfs-stat.blue { border-top-color: var(--primary) !important; }
   body.cf-portal .cfs-stat.grey { border-top-color: var(--ink-500) !important; }
-  ${PREFIXES.map((p) => `body.cf-portal .${p}-stat.green .${p}-stat-val`).join(', ')} { color: var(--green) !important; }
-  ${PREFIXES.map((p) => `body.cf-portal .${p}-stat.red .${p}-stat-val`).join(', ')} { color: var(--red) !important; }
+  ${PREFIXES.map((p) => `body.cf-portal .${p}-stat.green .${p}-stat-val`).join(
+		", "
+  )} { color: var(--green) !important; }
+  ${PREFIXES.map((p) => `body.cf-portal .${p}-stat.red .${p}-stat-val`).join(
+		", "
+  )} { color: var(--red) !important; }
 
   /* ── Compact density: less vertical space above the data ── */
-  ${S('wrap')} { padding: 18px 24px 48px !important; }
-  ${S('page-header')} { padding: 12px 18px !important; margin-bottom: 14px !important; gap: 12px !important; border-radius: 10px !important; }
-  ${S('page-header-icon')} { width: 36px !important; height: 36px !important; border-radius: 9px !important; }
-  ${S('page-header-icon', ' svg')} { width: 18px; height: 18px; }
-  ${S('page-title')} { font-size: 18px !important; margin: 0 0 1px !important; }
-  ${S('page-sub')} { font-size: 12.5px !important; line-height: 1.4 !important; }
-  ${S('stat-row')} { gap: 12px !important; margin-bottom: 14px !important; }
-  ${S('stat')} { padding: 12px 16px !important; gap: 12px !important; border-radius: 10px !important; }
-  ${S('stat-icon')} { width: 36px !important; height: 36px !important; border-radius: 9px !important; }
-  ${S('stat-icon', ' svg')} { width: 17px; height: 17px; }
-  ${S('stat-lbl')} { font-size: 11.5px !important; margin-bottom: 1px !important; }
-  ${S('stat-val')} { font-size: 21px !important; }
+  ${S("wrap")} { padding: 18px 24px 48px !important; }
+  ${S(
+		"page-header"
+  )} { padding: 12px 18px !important; margin-bottom: 14px !important; gap: 12px !important; border-radius: 10px !important; }
+  ${S(
+		"page-header-icon"
+  )} { width: 36px !important; height: 36px !important; border-radius: 9px !important; }
+  ${S("page-header-icon", " svg")} { width: 18px; height: 18px; }
+  ${S("page-title")} { font-size: 18px !important; margin: 0 0 1px !important; }
+  ${S("page-sub")} { font-size: 12.5px !important; line-height: 1.4 !important; }
+  ${S("stat-row")} { gap: 12px !important; margin-bottom: 14px !important; }
+  ${S(
+		"stat"
+  )} { padding: 12px 16px !important; gap: 12px !important; border-radius: 10px !important; }
+  ${S(
+		"stat-icon"
+  )} { width: 36px !important; height: 36px !important; border-radius: 9px !important; }
+  ${S("stat-icon", " svg")} { width: 17px; height: 17px; }
+  ${S("stat-lbl")} { font-size: 11.5px !important; margin-bottom: 1px !important; }
+  ${S("stat-val")} { font-size: 21px !important; }
   body.cf-portal .cfs-stat { padding-top: 10px !important; }
-  ${S('card')} { margin-bottom: 14px !important; border-radius: 10px !important; }
-  ${S('card-header')} { padding: 10px 18px !important; }
-  ${S('card-header', ' h3')} { font-size: 14px !important; }
-  ${S('card-header-icon')} { width: 26px !important; height: 26px !important; border-radius: 7px !important; }
-  ${S('card-body')} { padding: 14px 18px !important; }
-  ${S('toolbar')} { padding: 10px 18px !important; }
+  ${S("card")} { margin-bottom: 14px !important; border-radius: 10px !important; }
+  ${S("card-header")} { padding: 10px 18px !important; }
+  ${S("card-header", " h3")} { font-size: 14px !important; }
+  ${S(
+		"card-header-icon"
+  )} { width: 26px !important; height: 26px !important; border-radius: 7px !important; }
+  ${S("card-body")} { padding: 14px 18px !important; }
+  ${S("toolbar")} { padding: 10px 18px !important; }
   /* Filters: fields and the Reset / Apply buttons on one row */
-  ${PREFIXES.map((p) => `body.cf-portal .${p}-card-body:has(> .${p}-filter-grid)`).join(', ')} {
+  ${PREFIXES.map((p) => `body.cf-portal .${p}-card-body:has(> .${p}-filter-grid)`).join(", ")} {
     display: flex !important; align-items: flex-end !important; gap: 12px !important; flex-wrap: wrap; }
-  ${S('filter-grid')} { flex: 1 1 560px; gap: 10px 12px !important; }
-  ${S('filter-actions')} { margin: 0 !important; padding: 0 !important; border: 0 !important; flex: 0 0 auto; padding-bottom: 1px !important; }
-  ${S('filter-grid', ' .frappe-control')}, ${S('filter-grid', ' .form-group')} { margin-bottom: 0 !important; }
-  ${S('filter-grid', ' .control-label')} { margin-bottom: 4px !important; }
-  ${S('filter-grid', ' .help-box')} { display: none !important; }
+  ${S("filter-grid")} { flex: 1 1 560px; gap: 10px 12px !important; }
+  ${S(
+		"filter-actions"
+  )} { margin: 0 !important; padding: 0 !important; border: 0 !important; flex: 0 0 auto; padding-bottom: 1px !important; }
+  ${S("filter-grid", " .frappe-control")}, ${S(
+			"filter-grid",
+			" .form-group"
+		)} { margin-bottom: 0 !important; }
+  ${S("filter-grid", " .control-label")} { margin-bottom: 4px !important; }
+  ${S("filter-grid", " .help-box")} { display: none !important; }
 
   /* Toolbars + buttons */
-  ${S('toolbar')} { background: #fff !important; padding: 14px 22px !important; border-bottom: 1px solid var(--line-soft) !important; }
-  ${S('btn')}, ${S('toolbar-btn')}, ${S('export-btn')}, ${S('add-btn')} {
+  ${S(
+		"toolbar"
+  )} { background: #fff !important; padding: 14px 22px !important; border-bottom: 1px solid var(--line-soft) !important; }
+  ${S("btn")}, ${S("toolbar-btn")}, ${S("export-btn")}, ${S("add-btn")} {
     height: 34px !important; padding: 0 14px !important; border-radius: 8px !important; font-size: 13px !important; font-weight: 500 !important;
     background: #fff !important; color: var(--ink-700) !important; border: 1px solid var(--line) !important; box-shadow: none !important;
     transition: background .12s, border-color .12s !important; }
-  ${S('btn', ':hover')}, ${S('toolbar-btn', ':hover')}, ${S('export-btn', ':hover')}, ${S('add-btn', ':hover')} {
+  ${S("btn", ":hover")}, ${S("toolbar-btn", ":hover")}, ${S("export-btn", ":hover")}, ${S(
+			"add-btn",
+			":hover"
+		)} {
     background: var(--canvas-alt) !important; border-color: #d1d5db !important; color: var(--ink) !important; }
-  ${S('btn-primary')}, ${S('btn', '.primary')} { background: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; }
-  ${S('btn-primary', ':hover')} { background: var(--primary-dk) !important; border-color: var(--primary-dk) !important; color: #fff !important; }
-  ${S('btn', ':disabled')}, ${S('toolbar-btn', ':disabled')}, ${S('btn-primary', ':disabled')} { opacity: .45 !important; cursor: not-allowed !important; }
+  ${S("btn-primary")}, ${S(
+			"btn",
+			".primary"
+		)} { background: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; }
+  ${S(
+		"btn-primary",
+		":hover"
+  )} { background: var(--primary-dk) !important; border-color: var(--primary-dk) !important; color: #fff !important; }
+  ${S("btn", ":disabled")}, ${S("toolbar-btn", ":disabled")}, ${S(
+			"btn-primary",
+			":disabled"
+		)} { opacity: .45 !important; cursor: not-allowed !important; }
   body.cf-portal .btn-primary { background: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; }
   body.cf-portal .btn-primary:hover { background: var(--primary-dk) !important; }
-  ${S('selected-count')} { font-size: 13px !important; color: var(--ink-500) !important; font-weight: 500 !important; }
+  ${S(
+		"selected-count"
+  )} { font-size: 13px !important; color: var(--ink-500) !important; font-weight: 500 !important; }
 
   /* Tables */
   /* DataTables scrollX keeps a hidden copy of the header inside the body for
@@ -386,14 +553,18 @@
   body.cf-portal table.dataTable thead th.sorting, body.cf-portal table.dataTable thead th.sorting_asc,
   body.cf-portal table.dataTable thead th.sorting_desc { padding-right: 26px !important; }
   body.cf-portal td.cfp-nowrap div, body.cf-portal td.cfp-nowrap small { white-space: nowrap; }
-  ${S('tbl-scroll')} { border: 1px solid var(--line) !important; border-radius: 10px !important; }
-  ${T(' thead th')} { background: var(--canvas-alt) !important; color: var(--ink-500) !important; font-size: 11px !important;
+  ${S("tbl-scroll")} { border: 1px solid var(--line) !important; border-radius: 10px !important; }
+  ${T(
+		" thead th"
+  )} { background: var(--canvas-alt) !important; color: var(--ink-500) !important; font-size: 11px !important;
     font-weight: 600 !important; letter-spacing: .06em !important; text-transform: uppercase !important;
     padding: 11px 12px !important; border-bottom: 1px solid var(--line) !important; }
-  ${T(' td')} { padding: 11px 12px !important; font-size: 13px !important; color: var(--ink-700) !important;
+  ${T(
+		" td"
+  )} { padding: 11px 12px !important; font-size: 13px !important; color: var(--ink-700) !important;
     border-bottom: 1px solid var(--line-soft) !important; vertical-align: top; }
-  ${T(' tbody tr:last-child td')} { border-bottom: 0 !important; }
-  ${T(' tbody tr:hover td')} { background: #f9fafb !important; }
+  ${T(" tbody tr:last-child td")} { border-bottom: 0 !important; }
+  ${T(" tbody tr:hover td")} { background: #f9fafb !important; }
   ${T(' tr[class$="-parent-row"] td')} { background: var(--canvas-alt) !important; }
   body.cf-portal table.dataTable { border: 1px solid var(--line) !important; border-radius: 10px !important; overflow: hidden; }
   body.cf-portal .dataTables_length, body.cf-portal .dataTables_filter, body.cf-portal .dataTables_info { font-size: 12.5px !important; color: var(--ink-500) !important; }
@@ -404,21 +575,34 @@
   /* Form controls: white, bordered, one height everywhere */
   body.cf-portal .form-control, body.cf-portal select.form-control,
   body.cf-portal .dataTables_filter input, body.cf-portal .dataTables_length select,
-  ${S('yearselect-btn')}, ${S('field', ' input')}, ${S('field', ' select')} {
+  ${S("yearselect-btn")}, ${S("field", " input")}, ${S("field", " select")} {
     background: #fff !important; border: 1px solid var(--line) !important; border-radius: 8px !important;
     min-height: 34px; font-size: 13px !important; color: var(--ink) !important; box-shadow: none !important; }
-  body.cf-portal .form-control:hover, ${S('yearselect-btn', ':hover')} { border-color: #d1d5db !important; }
+  body.cf-portal .form-control:hover, ${S(
+		"yearselect-btn",
+		":hover"
+  )} { border-color: #d1d5db !important; }
   body.cf-portal .form-control:focus, body.cf-portal input:focus, body.cf-portal select:focus, body.cf-portal textarea:focus {
     border-color: var(--primary) !important; box-shadow: 0 0 0 3px var(--primary-tint) !important; outline: none !important; }
-  body.cf-portal .control-label, ${S('yearselect', ' label')} { font-size: 12px !important; font-weight: 500 !important;
+  body.cf-portal .control-label, ${S(
+		"yearselect",
+		" label"
+  )} { font-size: 12px !important; font-weight: 500 !important;
     color: var(--ink-700) !important; margin-bottom: 6px !important; }
   body.cf-portal .frappe-control .help-box:empty { display: none !important; }
   body.cf-portal input[type="checkbox"]:checked { background-color: var(--primary) !important; border-color: var(--primary) !important; }
-  ${S('drill-hint')} { background: var(--canvas-alt) !important; border: 1px dashed var(--line) !important; color: var(--ink-500) !important; }
+  ${S(
+		"drill-hint"
+  )} { background: var(--canvas-alt) !important; border: 1px dashed var(--line) !important; color: var(--ink-500) !important; }
 
   /* Upload wizard bits on Bank Statement Upload */
-  ${S('dropzone')} { background: var(--canvas) !important; border: 1.5px dashed #d1d5db !important; border-radius: 12px !important; }
-  ${S('dropzone', ':hover')} { border-color: var(--primary) !important; background: var(--primary-tint) !important; }
+  ${S(
+		"dropzone"
+  )} { background: var(--canvas) !important; border: 1.5px dashed #d1d5db !important; border-radius: 12px !important; }
+  ${S(
+		"dropzone",
+		":hover"
+  )} { border-color: var(--primary) !important; background: var(--primary-tint) !important; }
 
   /* Endowment dashboards bring their own blue palette as CSS variables
      (declared on :root or their wrap). Inside a portal, swap the accent to
@@ -446,13 +630,18 @@
 	}
 
 	function inject_styles() {
-		if (document.getElementById('cfp-styles')) return;
-		if (!document.getElementById('cfp-fonts')) {
+		if (document.getElementById("cfp-styles")) return;
+		if (!document.getElementById("cfp-fonts")) {
 			$('<link id="cfp-fonts" rel="stylesheet">')
-				.attr('href', 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Merriweather:wght@300;400;700;900&display=swap')
-				.appendTo('head');
+				.attr(
+					"href",
+					"https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Merriweather:wght@300;400;700;900&display=swap"
+				)
+				.appendTo("head");
 		}
-		$('<style id="cfp-styles">').text(`
+		$('<style id="cfp-styles">')
+			.text(
+				`
   /* Same palette and type as the Timetabling app: white sidebar, blue
      accent, amber as the second brand colour, Merriweather. */
   :root {
@@ -577,7 +766,9 @@ ${design_css()}
       width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--cfp-accent); color: var(--cfp-accent-ink);
       align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
   }
-`).appendTo('head');
+`
+			)
+			.appendTo("head");
 	}
 
 	let $sidebar = null;
@@ -596,8 +787,9 @@ ${design_css()}
 	// workspace (e.g. "/app/build"), which sent every link into Build. Build a
 	// real path and strip the last segment: "/app/x" -> "/app", "/desk/x" -> "/desk".
 	function desk_base() {
-		const url = (frappe.router && frappe.router.make_url && frappe.router.make_url(['x'])) || '/app/x';
-		return url.slice(0, url.lastIndexOf('/')) || '/app';
+		const url =
+			(frappe.router && frappe.router.make_url && frappe.router.make_url(["x"])) || "/app/x";
+		return url.slice(0, url.lastIndexOf("/")) || "/app";
 	}
 	function item_href(item) {
 		const base = desk_base();
@@ -634,29 +826,46 @@ ${design_css()}
 		// Switching portal: drop the other portal's sidebar and rebuild.
 		if ($sidebar) {
 			$sidebar.remove();
-			$('#cfp-toggle').remove();
-			$(document).off('click.cfpmenu');
+			$("#cfp-toggle").remove();
+			$(document).off("click.cfpmenu");
 		}
 		current = portal;
 		last_badge_fetch = 0;
 
-		const nav = portal.sections.map((section) => {
-			const items = section.items.filter(can_see);
-			if (!items.length) return '';
-			return `<div class="cfp-section-label">${__(section.label)}</div>` + items.map((item) => `
-				<a class="cfp-item" href="${item_href(item)}" data-key="${frappe.utils.escape_html(item_key(item))}">
+		const nav = portal.sections
+			.map((section) => {
+				const items = section.items.filter(can_see);
+				if (!items.length) return "";
+				return (
+					`<div class="cfp-section-label">${__(section.label)}</div>` +
+					items
+						.map(
+							(item) => `
+				<a class="cfp-item" href="${item_href(item)}" data-key="${frappe.utils.escape_html(
+								item_key(item)
+							)}">
 					${icon(item.icon)}<span class="cfp-label">${__(item.label)}</span>
-					${item.badge ? `<span class="cfp-badge" data-badge="${item.badge}"></span>` : ''}
-				</a>`).join('');
-		}).join('');
+					${item.badge ? `<span class="cfp-badge" data-badge="${item.badge}"></span>` : ""}
+				</a>`
+						)
+						.join("")
+				);
+			})
+			.join("");
 
 		const full_name = frappe.session.user_fullname || frappe.session.user;
-		const initial = (full_name || '?').trim().charAt(0).toUpperCase();
+		const initial = (full_name || "?").trim().charAt(0).toUpperCase();
 
 		$sidebar = $(`
 			<aside id="cfp-sidebar" data-portal="${portal.key}" aria-label="${__(portal.nav_label)}">
-				${portal.key !== 'endowment' && can_see({ portal_page: 'endowment-home' })
-					? `<a class="cfp-back" href="${desk_base()}/endowment-home" data-key="pp:endowment-home">${icon('chevron', 12)}<span>${__('Endowment')}</span></a>` : ''}
+				${
+					portal.key !== "endowment" && can_see({ portal_page: "endowment-home" })
+						? `<a class="cfp-back" href="${desk_base()}/endowment-home" data-key="pp:endowment-home">${icon(
+								"chevron",
+								12
+						  )}<span>${__("Endowment")}</span></a>`
+						: ""
+				}
 				<a class="cfp-brand" href="${desk_base()}/${portal.landing}">
 					<span class="cfp-logo">${icon(portal.logo, 18)}</span>
 					<span class="cfp-brand-name">${__(portal.brand)}</span>
@@ -664,75 +873,90 @@ ${design_css()}
 				<nav class="cfp-nav">${nav}</nav>
 				<div class="cfp-footer">
 					<div class="cfp-menu" role="menu">
-						<a data-action="settings">${__('My Settings')}</a>
-						<a data-action="desk">${__('Switch to Desk')}</a>
+						<a data-action="settings">${__("My Settings")}</a>
+						<a data-action="desk">${__("Switch to Desk")}</a>
 						<hr>
-						<a data-action="logout">${__('Log out')}</a>
+						<a data-action="logout">${__("Log out")}</a>
 					</div>
 					<button class="cfp-user" type="button">
 						<span class="cfp-avatar">${frappe.utils.escape_html(initial)}</span>
 						<span class="cfp-label">${frappe.utils.escape_html(full_name)}</span>
-						${icon('chevron', 14)}
+						${icon("chevron", 14)}
 					</button>
 				</div>
 			</aside>
-			<button id="cfp-toggle" type="button" aria-label="${__('Menu')}">${icon('menu', 18)}</button>
-		`).prependTo('body');
-		$sidebar = $sidebar.filter('#cfp-sidebar');
+			<button id="cfp-toggle" type="button" aria-label="${__("Menu")}">${icon("menu", 18)}</button>
+		`).prependTo("body");
+		$sidebar = $sidebar.filter("#cfp-sidebar");
 
 		// Route through Frappe's router so pages switch without a full reload.
-		$sidebar.on('click', '.cfp-item, .cfp-brand, .cfp-back', function (e) {
+		$sidebar.on("click", ".cfp-item, .cfp-brand, .cfp-back", function (e) {
 			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; // allow open-in-new-tab
 			e.preventDefault();
-			const key = String($(this).data('key') || '');
+			const key = String($(this).data("key") || "");
 			if (!key) frappe.set_route(portal.landing);
-			else if (key.startsWith('dt:')) open_list_clean(key.slice(3));
-			else if (key.startsWith('ws:')) frappe.set_route('Workspaces', key.slice(3));
-			else if (key.startsWith('rp:')) frappe.set_route('query-report', key.slice(3));
-			else if (key.startsWith('pp:')) frappe.set_route(key.slice(3));
+			else if (key.startsWith("dt:")) open_list_clean(key.slice(3));
+			else if (key.startsWith("ws:")) frappe.set_route("Workspaces", key.slice(3));
+			else if (key.startsWith("rp:")) frappe.set_route("query-report", key.slice(3));
+			else if (key.startsWith("pp:")) frappe.set_route(key.slice(3));
 			else frappe.set_route(key);
-			$('body').removeClass('cfp-open');
+			$("body").removeClass("cfp-open");
 		});
 
-		const $menu = $sidebar.find('.cfp-menu');
-		$sidebar.find('.cfp-user').on('click', (e) => { e.stopPropagation(); $menu.toggleClass('open'); });
-		$(document).on('click.cfpmenu', () => $menu.removeClass('open'));
-		$menu.on('click', 'a', function () {
-			const action = $(this).data('action');
-			$menu.removeClass('open');
-			if (action === 'settings') frappe.set_route('Form', 'User', frappe.session.user);
+		const $menu = $sidebar.find(".cfp-menu");
+		$sidebar.find(".cfp-user").on("click", (e) => {
+			e.stopPropagation();
+			$menu.toggleClass("open");
+		});
+		$(document).on("click.cfpmenu", () => $menu.removeClass("open"));
+		$menu.on("click", "a", function () {
+			const action = $(this).data("action");
+			$menu.removeClass("open");
+			if (action === "settings") frappe.set_route("Form", "User", frappe.session.user);
 			// Desk home (v16: desktop icons, older: home workspace). A bare
 			// 'Workspaces' route renders an empty page on v16.
-			else if (action === 'desk') window.location.assign(desk_base());
-			else if (action === 'logout') frappe.app.logout();
+			else if (action === "desk") window.location.assign(desk_base());
+			else if (action === "logout") frappe.app.logout();
 		});
 
-		$('#cfp-toggle').on('click', (e) => { e.stopPropagation(); $('body').toggleClass('cfp-open'); });
+		$("#cfp-toggle").on("click", (e) => {
+			e.stopPropagation();
+			$("body").toggleClass("cfp-open");
+		});
 	}
 
 	function set_active(route) {
 		if (!$sidebar || !current) return;
-		const key = current.pages.has(route[0]) ? route[0]
-			: route[0] === 'query-report' ? `rp:${route[1]}` : `dt:${route[1]}`;
-		$sidebar.find('.cfp-item').removeClass('active')
-			.filter((_, el) => $(el).data('key') === key).addClass('active');
+		const key = current.pages.has(route[0])
+			? route[0]
+			: route[0] === "query-report"
+			? `rp:${route[1]}`
+			: `dt:${route[1]}`;
+		$sidebar
+			.find(".cfp-item")
+			.removeClass("active")
+			.filter((_, el) => $(el).data("key") === key)
+			.addClass("active");
 	}
 
 	let last_badge_fetch = 0;
 	function refresh_badges(route) {
 		if (!$sidebar || !current) return;
 		const portal = current;
-		const force = Object.values(portal.badges).some((b) => (b.refresh_on || []).includes(route[0]));
+		const force = Object.values(portal.badges).some((b) =>
+			(b.refresh_on || []).includes(route[0])
+		);
 		if (!force && Date.now() - last_badge_fetch < 30000) return;
 		last_badge_fetch = Date.now();
 		Object.entries(portal.badges).forEach(([name, badge]) => {
 			const $badge = $sidebar.find(`[data-badge="${name}"]`);
 			if (!$badge.length) return;
-			frappe.xcall(badge.method)
+			frappe
+				.xcall(badge.method)
 				.then((c) => {
 					if (current !== portal) return;
 					const n = badge.value(c);
-					$badge.text(n ? (n > 999 ? '999+' : n) : '');
+					$badge.text(n ? (n > 999 ? "999+" : n) : "");
 				})
 				.catch(() => {});
 		});
@@ -744,38 +968,49 @@ ${design_css()}
 	// amounts right-aligned, short fields kept on one line, narration given
 	// a sensible width. Re-runs whenever rows are redrawn.
 	const COL_RULES = [
-		['num', /^(debit|credit|total|amount|net|qty|quantity|unit cost|value|transactions|count|balance)\b/i],
-		['wide', /^(new mis|sub.?cat|category|transaction categ|classification|asset nature|fund)/i],
-		['text', /^(particulars|transaction|narration|description|reason|remarks)\b/i],
-		['nowrap', /^(id|bank|date|period|isin|status|matched via|conf|confidence|source|type|entity|map method|mapping|review|duplicate|ref)/i],
+		[
+			"num",
+			/^(debit|credit|total|amount|net|qty|quantity|unit cost|value|transactions|count|balance)\b/i,
+		],
+		[
+			"wide",
+			/^(new mis|sub.?cat|category|transaction categ|classification|asset nature|fund)/i,
+		],
+		["text", /^(particulars|transaction|narration|description|reason|remarks)\b/i],
+		[
+			"nowrap",
+			/^(id|bank|date|period|isin|status|matched via|conf|confidence|source|type|entity|map method|mapping|review|duplicate|ref)/i,
+		],
 	];
 	function column_kind(th) {
-		if (th.querySelector('input[type="checkbox"]')) return 'check';
-		const label = (th.textContent || '').trim();
-		if (!label) return '';
+		if (th.querySelector('input[type="checkbox"]')) return "check";
+		const label = (th.textContent || "").trim();
+		if (!label) return "";
 		const hit = COL_RULES.find(([, re]) => re.test(label));
-		return hit ? hit[0] : '';
+		return hit ? hit[0] : "";
 	}
 	function tune_tables() {
-		if (!document.body.classList.contains('cf-portal')) return;
-		document.querySelectorAll('.page-container table').forEach((table) => {
-			if (table.closest('.frappe-list, .form-grid, .grid-body')) return;
-			const ths = table.querySelectorAll('thead tr:last-child th');
+		if (!document.body.classList.contains("cf-portal")) return;
+		document.querySelectorAll(".page-container table").forEach((table) => {
+			if (table.closest(".frappe-list, .form-grid, .grid-body")) return;
+			const ths = table.querySelectorAll("thead tr:last-child th");
 			if (!ths.length) return;
 			const kinds = Array.from(ths, column_kind);
 			// Unlabelled-by-name columns (e.g. month columns in a pivot) whose
 			// cells are all amounts are treated as amount columns too.
-			const rows = Array.from(table.querySelectorAll('tbody tr')).filter((tr) => tr.children.length === kinds.length);
+			const rows = Array.from(table.querySelectorAll("tbody tr")).filter(
+				(tr) => tr.children.length === kinds.length
+			);
 			kinds.forEach((k, i) => {
 				if (k || !rows.length) return;
 				const vals = rows.map((tr) => tr.children[i].textContent.trim()).filter(Boolean);
 				if (vals.length && vals.every((v) => /^[-+]?[\d,]+(\.\d+)?$/.test(v))) {
-					kinds[i] = 'num';
-					ths[i].classList.add('cfp-num');
+					kinds[i] = "num";
+					ths[i].classList.add("cfp-num");
 				}
 			});
 			kinds.forEach((k, i) => k && ths[i].classList.add(`cfp-${k}`));
-			table.querySelectorAll('tbody tr').forEach((tr) => {
+			table.querySelectorAll("tbody tr").forEach((tr) => {
 				const cells = tr.children;
 				if (cells.length !== kinds.length) return; // "no data" / colspan rows
 				for (let i = 0; i < cells.length; i++) {
@@ -783,9 +1018,13 @@ ${design_css()}
 					const td = cells[i];
 					td.classList.add(`cfp-${kinds[i]}`);
 					// Long plain-text narration: show two lines, full text on hover.
-					if (kinds[i] === 'text' && !td.children.length && td.textContent.trim().length > 70) {
-						const span = document.createElement('span');
-						span.className = 'cfp-clamp';
+					if (
+						kinds[i] === "text" &&
+						!td.children.length &&
+						td.textContent.trim().length > 70
+					) {
+						const span = document.createElement("span");
+						span.className = "cfp-clamp";
 						span.title = td.textContent.trim();
 						span.textContent = td.textContent.trim();
 						td.replaceChildren(span);
@@ -805,18 +1044,20 @@ ${design_css()}
 
 		// A portal's workspace opens the portal instead. replaceState keeps
 		// the Back button from bouncing between the two.
-		const ws = route[0] === 'Workspaces' && route[route.length - 1];
-		const ws_portal = ws && PORTALS.find((p) => p.workspace === ws || (p.also_workspaces || {})[ws]);
+		const ws = route[0] === "Workspaces" && route[route.length - 1];
+		const ws_portal =
+			ws && PORTALS.find((p) => p.workspace === ws || (p.also_workspaces || {})[ws]);
 		if (ws_portal) {
-			const target = ws_portal.workspace === ws ? ws_portal.landing : ws_portal.also_workspaces[ws];
-			window.history.replaceState(null, '', `${desk_base()}/${target}`);
+			const target =
+				ws_portal.workspace === ws ? ws_portal.landing : ws_portal.also_workspaces[ws];
+			window.history.replaceState(null, "", `${desk_base()}/${target}`);
 			frappe.router.route();
 			return;
 		}
 
 		const portal = portal_for_route(route);
-		$('body').toggleClass('cf-portal', !!portal).removeClass('cfp-open');
-		PORTALS.forEach((p) => $('body').toggleClass(`cfp-portal-${p.key}`, portal === p));
+		$("body").toggleClass("cf-portal", !!portal).removeClass("cfp-open");
+		PORTALS.forEach((p) => $("body").toggleClass(`cfp-portal-${p.key}`, portal === p));
 		if (!portal) return;
 
 		build_sidebar(portal);
@@ -826,8 +1067,8 @@ ${design_css()}
 	}
 
 	$(document).ready(() => {
-		if (!frappe.router || !frappe.boot || frappe.session.user === 'Guest') return;
-		frappe.router.on('change', on_route_change);
+		if (!frappe.router || !frappe.boot || frappe.session.user === "Guest") return;
+		frappe.router.on("change", on_route_change);
 		table_observer.observe(document.body, { childList: true, subtree: true });
 		// Each portal's Desktop Icon (desktop_icon/*.json) is an External
 		// link, which Frappe opens in a new browser tab - open the portal in
@@ -838,7 +1079,7 @@ ${design_css()}
 			Object.assign(icon_routes, p.also_desktop_icons || {});
 		});
 		Object.entries(icon_routes).forEach(([icon_id, route]) => {
-			$(document).on('click', `.desktop-icon[data-id="${icon_id}"]`, (e) => {
+			$(document).on("click", `.desktop-icon[data-id="${icon_id}"]`, (e) => {
 				if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
 				if ($(e.currentTarget).closest('[data-mode="edit"], .edit-mode').length) return;
 				e.preventDefault();

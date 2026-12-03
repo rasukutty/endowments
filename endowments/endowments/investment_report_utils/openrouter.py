@@ -3,6 +3,7 @@
 Every call is logged to Investment AI Settings usage counters so the team can
 see what the reports cost.
 """
+
 import base64
 import json
 import re
@@ -64,7 +65,9 @@ def build_request(model, system_prompt, user_content, temperature=0.1, reasoning
 def send(request):
 	"""Pure HTTP - no frappe calls, so it is safe to run in worker threads.
 	Returns (parsed_json, usage)."""
-	resp = requests.post(OPENROUTER_URL, headers=request["headers"], json=request["payload"], timeout=request["timeout"])
+	resp = requests.post(
+		OPENROUTER_URL, headers=request["headers"], json=request["payload"], timeout=request["timeout"]
+	)
 	if resp.status_code != 200:
 		raise Exception(_friendly_error(resp.status_code, resp.text, request["model"]))
 	body = resp.json()
@@ -104,7 +107,9 @@ def record_usage(usage):
 		cost = float(usage.get("cost") or 0)
 		total = frappe.db.get_single_value("Investment AI Settings", "total_cost_usd") or 0
 		calls = frappe.db.get_single_value("Investment AI Settings", "total_calls") or 0
-		frappe.db.set_single_value("Investment AI Settings", {"total_cost_usd": total + cost, "total_calls": calls + 1})
+		frappe.db.set_single_value(
+			"Investment AI Settings", {"total_cost_usd": total + cost, "total_calls": calls + 1}
+		)
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), "Investment AI usage logging failed")
 
