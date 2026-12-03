@@ -1,69 +1,69 @@
-frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
+frappe.pages["mis-dashboard"].on_page_load = function (wrapper) {
+	// ============================================================
+	//  MIS DASHBOARD — Endowment Portfolio
+	//  Dynamic version — pulls data from get_mis_summary()
+	// ============================================================
 
-    // ============================================================
-    //  MIS DASHBOARD — Endowment Portfolio
-    //  Dynamic version — pulls data from get_mis_summary()
-    // ============================================================
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: "MIS Dashboard · Endowment Portfolio",
+		single_column: true,
+	});
 
-    const page = frappe.ui.make_app_page({
-        parent: wrapper,
-        title: "MIS Dashboard · Endowment Portfolio",
-        single_column: true
-    });
+	// Adjust this if your app/module path differs
+	const API_METHOD =
+		"endowments.endowments.report.transaction_report.mis_dashboard_data.get_mis_summary";
 
-    // Adjust this if your app/module path differs
-    const API_METHOD = "endowments.endowments.report.transaction_report.mis_dashboard_data.get_mis_summary";
+	// Default period — fiscal year start to current month-end
+	const defaultStart = "2024-04-01";
+	const defaultEnd = "2025-01-31";
 
-    // Default period — fiscal year start to current month-end
-    const defaultStart = "2024-04-01";
-    const defaultEnd = "2025-01-31";
+	// ================= FILTERS (page header) =================
+	const startField = page.add_field({
+		label: "Start Date",
+		fieldtype: "Date",
+		default: defaultStart,
+	});
 
+	const endField = page.add_field({
+		label: "End Date",
+		fieldtype: "Date",
+		default: defaultEnd,
+	});
 
-    // ================= FILTERS (page header) =================
-    const startField = page.add_field({
-        label: "Start Date",
-        fieldtype: "Date",
-        default: defaultStart
-    });
+	const refreshBtn = page.add_field({ fieldtype: "Button" });
+	refreshBtn.$input.addClass("btn-mis-refresh").text("Apply");
 
-    const endField = page.add_field({
-        label: "End Date",
-        fieldtype: "Date",
-        default: defaultEnd
-    });
+	// ================= MONTH-END-ONLY DATE PICKER =================
+	function isMonthEnd(date) {
+		const d = new Date(date);
+		d.setHours(0, 0, 0, 0);
+		const next = new Date(d);
+		next.setDate(d.getDate() + 1);
+		return next.getDate() === 1;
+	}
 
-    const refreshBtn = page.add_field({ fieldtype: "Button" });
-    refreshBtn.$input.addClass("btn-mis-refresh").text("Apply");
+	function snapToMonthEnd(date) {
+		const d = new Date(date);
+		return new Date(d.getFullYear(), d.getMonth() + 1, 0);
+	}
 
+	function ymd(date) {
+		const d = new Date(date);
+		const y = d.getFullYear();
+		const m = String(d.getMonth() + 1).padStart(2, "0");
+		const day = String(d.getDate()).padStart(2, "0");
+		return `${y}-${m}-${day}`;
+	}
 
-    // ================= MONTH-END-ONLY DATE PICKER =================
-    function isMonthEnd(date) {
-        const d = new Date(date);
-        d.setHours(0, 0, 0, 0);
-        const next = new Date(d);
-        next.setDate(d.getDate() + 1);
-        return next.getDate() === 1;
-    }
+	function restrictToMonthEnds(field) {
+		const $input = field.$input;
+		if (!$input || !$input.length) return;
 
-    function snapToMonthEnd(date) {
-        const d = new Date(date);
-        return new Date(d.getFullYear(), d.getMonth() + 1, 0);
-    }
-
-    function ymd(date) {
-        const d = new Date(date);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        return `${y}-${m}-${day}`;
-    }
-
-    function restrictToMonthEnds(field) {
-        const $input = field.$input;
-        if (!$input || !$input.length) return;
-
-        if (!document.getElementById("mis-datepicker-style")) {
-            $('<style id="mis-datepicker-style">').text(`
+		if (!document.getElementById("mis-datepicker-style")) {
+			$('<style id="mis-datepicker-style">')
+				.text(
+					`
                 .datepicker--cell.month-end-faded {
                     color: #cbd5e1 !important;
                     opacity: 0.4 !important;
@@ -72,100 +72,113 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                     background: transparent !important;
                     color: #cbd5e1 !important;
                 }
-            `).appendTo("head");
-        }
+            `
+				)
+				.appendTo("head");
+		}
 
-        const fadeCells = () => {
-            document.querySelectorAll(".datepicker--cell.-day-").forEach(cell => {
-                const yr = parseInt(cell.getAttribute("data-year"), 10);
-                const mo = parseInt(cell.getAttribute("data-month"), 10);
-                const dy = parseInt(cell.getAttribute("data-date"), 10);
-                if (isNaN(yr) || isNaN(mo) || isNaN(dy)) return;
-                if (!isMonthEnd(new Date(yr, mo, dy))) {
-                    cell.classList.add("month-end-faded");
-                } else {
-                    cell.classList.remove("month-end-faded");
-                }
-            });
-        };
+		const fadeCells = () => {
+			document.querySelectorAll(".datepicker--cell.-day-").forEach((cell) => {
+				const yr = parseInt(cell.getAttribute("data-year"), 10);
+				const mo = parseInt(cell.getAttribute("data-month"), 10);
+				const dy = parseInt(cell.getAttribute("data-date"), 10);
+				if (isNaN(yr) || isNaN(mo) || isNaN(dy)) return;
+				if (!isMonthEnd(new Date(yr, mo, dy))) {
+					cell.classList.add("month-end-faded");
+				} else {
+					cell.classList.remove("month-end-faded");
+				}
+			});
+		};
 
-        const snapValue = () => {
-            const cur = field.get_value();
-            if (!cur) return;
-            const d = new Date(cur);
-            if (isNaN(d) || isMonthEnd(d)) return;
-            field.set_value(ymd(snapToMonthEnd(d)));
-        };
+		const snapValue = () => {
+			const cur = field.get_value();
+			if (!cur) return;
+			const d = new Date(cur);
+			if (isNaN(d) || isMonthEnd(d)) return;
+			field.set_value(ymd(snapToMonthEnd(d)));
+		};
 
-        snapValue();
+		snapValue();
 
-        const tryHook = () => {
-            const dp = $input.data("datepicker");
-            if (!dp || !dp.opts || dp._misHooked) return !!dp;
-            const userOnSelect = dp.opts.onSelect;
-            dp.opts.onSelect = function(formattedDate, date, instance) {
-                if (date && !isMonthEnd(date)) {
-                    const snapped = snapToMonthEnd(date);
-                    field.set_value(ymd(snapped));
-                    try { instance.selectDate && instance.selectDate(snapped); } catch (e) {}
-                }
-                if (typeof userOnSelect === "function") {
-                    return userOnSelect.apply(this, arguments);
-                }
-            };
-            dp._misHooked = true;
-            return true;
-        };
+		const tryHook = () => {
+			const dp = $input.data("datepicker");
+			if (!dp || !dp.opts || dp._misHooked) return !!dp;
+			const userOnSelect = dp.opts.onSelect;
+			dp.opts.onSelect = function (formattedDate, date, instance) {
+				if (date && !isMonthEnd(date)) {
+					const snapped = snapToMonthEnd(date);
+					field.set_value(ymd(snapped));
+					try {
+						instance.selectDate && instance.selectDate(snapped);
+					} catch (e) {}
+				}
+				if (typeof userOnSelect === "function") {
+					return userOnSelect.apply(this, arguments);
+				}
+			};
+			dp._misHooked = true;
+			return true;
+		};
 
-        let calBound = false;
-        $input.on("focus click", () => {
-            tryHook();
-            fadeCells();
-            setTimeout(fadeCells, 60);
-            setTimeout(fadeCells, 200);
+		let calBound = false;
+		$input.on("focus click", () => {
+			tryHook();
+			fadeCells();
+			setTimeout(fadeCells, 60);
+			setTimeout(fadeCells, 200);
 
-            if (!calBound) {
-                const findCal = () => {
-                    const cals = document.querySelectorAll(".datepicker, .datepickers-container .datepicker");
-                    for (const c of cals) if (c.offsetParent !== null) return c;
-                    return null;
-                };
-                const cal = findCal();
-                if (cal && !cal._misNavBound) {
-                    cal._misNavBound = true;
-                    cal.addEventListener("click", (e) => {
-                        const t = e.target.closest(".datepicker--nav-action, .datepicker--nav-title");
-                        if (t) {
-                            setTimeout(fadeCells, 0);
-                            setTimeout(fadeCells, 50);
-                            setTimeout(fadeCells, 150);
-                        }
-                    }, true);
-                    calBound = true;
-                }
-            }
-        });
+			if (!calBound) {
+				const findCal = () => {
+					const cals = document.querySelectorAll(
+						".datepicker, .datepickers-container .datepicker"
+					);
+					for (const c of cals) if (c.offsetParent !== null) return c;
+					return null;
+				};
+				const cal = findCal();
+				if (cal && !cal._misNavBound) {
+					cal._misNavBound = true;
+					cal.addEventListener(
+						"click",
+						(e) => {
+							const t = e.target.closest(
+								".datepicker--nav-action, .datepicker--nav-title"
+							);
+							if (t) {
+								setTimeout(fadeCells, 0);
+								setTimeout(fadeCells, 50);
+								setTimeout(fadeCells, 150);
+							}
+						},
+						true
+					);
+					calBound = true;
+				}
+			}
+		});
 
-        $input.on("change blur", snapValue);
-    }
+		$input.on("change blur", snapValue);
+	}
 
-    restrictToMonthEnds(startField);
-    restrictToMonthEnds(endField);
+	restrictToMonthEnds(startField);
+	restrictToMonthEnds(endField);
 
+	// ================= FONTS =================
+	if (!document.getElementById("mis-dashboard-fonts")) {
+		const link = document.createElement("link");
+		link.id = "mis-dashboard-fonts";
+		link.rel = "stylesheet";
+		link.href =
+			"https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap";
+		document.head.appendChild(link);
+	}
 
-    // ================= FONTS =================
-    if (!document.getElementById("mis-dashboard-fonts")) {
-        const link = document.createElement("link");
-        link.id = "mis-dashboard-fonts";
-        link.rel = "stylesheet";
-        link.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap";
-        document.head.appendChild(link);
-    }
-
-
-    // ================= STYLES =================
-    if (!document.getElementById("mis-dashboard-style")) {
-        $('<style id="mis-dashboard-style">').text(`
+	// ================= STYLES =================
+	if (!document.getElementById("mis-dashboard-style")) {
+		$('<style id="mis-dashboard-style">')
+			.text(
+				`
 
             .mis-wrap {
                 --bg-0:       #f5f6f8;
@@ -240,7 +253,7 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 color: #64748b !important;
                 margin: 0 0 5px 0 !important;
             }
-            [data-page-route="mis-dashboard"] .page-form .frappe-control input.input-with-feedback, 
+            [data-page-route="mis-dashboard"] .page-form .frappe-control input.input-with-feedback,
             [data-page-route="mis-dashboard"] .page-form .frappe-control .form-control {
                 border: 1px solid #e5e7eb !important;
                 border-radius: 4px !important;
@@ -616,12 +629,13 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 .mis-wrap .donut-canvas-wrap { width: 180px; height: 180px; margin: 0 auto; }
             }
 
-        `).appendTo("head");
-    }
+        `
+			)
+			.appendTo("head");
+	}
 
-
-    // ================= MARKUP (placeholders only) =================
-    page.main.append(`
+	// ================= MARKUP (placeholders only) =================
+	page.main.append(`
         <div class="mis-wrap">
 
             <div class="topbar">
@@ -660,80 +674,77 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
         </div>
     `);
 
+	// ================= CHART.js (lazy-load) =================
+	function loadChartJs() {
+		return new Promise((resolve, reject) => {
+			if (typeof Chart !== "undefined") return resolve();
+			const s = document.createElement("script");
+			s.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js";
+			s.onload = () => resolve();
+			s.onerror = () => reject(new Error("Chart.js failed to load"));
+			document.head.appendChild(s);
+		});
+	}
 
-    // ================= CHART.js (lazy-load) =================
-    function loadChartJs() {
-        return new Promise((resolve, reject) => {
-            if (typeof Chart !== "undefined") return resolve();
-            const s = document.createElement("script");
-            s.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js";
-            s.onload = () => resolve();
-            s.onerror = () => reject(new Error("Chart.js failed to load"));
-            document.head.appendChild(s);
-        });
-    }
+	// ================= HELPERS =================
+	const PALETTE = {
+		equity: "#2563eb",
+		ltd: "#0891b2",
+		std: "#15803d",
+		aif: "#b45309",
+		pe: "#7c3aed",
+		AAA: "#15803d",
+		"AA+": "#0891b2",
+		AA: "#b45309",
+		"A+": "#dc2626",
+		A: "#dc2626",
+		BBB: "#7c2d12",
+		Other: "#64748b",
+	};
 
+	function fmt(v, decimals = 2) {
+		const n = parseFloat(v || 0);
+		return n.toLocaleString("en-IN", {
+			minimumFractionDigits: decimals,
+			maximumFractionDigits: decimals,
+		});
+	}
 
-    // ================= HELPERS =================
-    const PALETTE = {
-        equity: "#2563eb",
-        ltd:    "#0891b2",
-        std:    "#15803d",
-        aif:    "#b45309",
-        pe:     "#7c3aed",
-        AAA: "#15803d",
-        "AA+": "#0891b2",
-        AA: "#b45309",
-        "A+": "#dc2626",
-        A: "#dc2626",
-        BBB: "#7c2d12",
-        Other: "#64748b",
-    };
+	function pct(v, decimals = 2) {
+		return parseFloat(v || 0).toFixed(decimals);
+	}
 
-    function fmt(v, decimals = 2) {
-        const n = parseFloat(v || 0);
-        return n.toLocaleString("en-IN", {
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals
-        });
-    }
+	function bpsLabel(bps) {
+		const sign = bps > 0 ? "+" : bps < 0 ? "−" : "";
+		return `${sign}${Math.abs(bps)} bps`;
+	}
 
-    function pct(v, decimals = 2) {
-        return parseFloat(v || 0).toFixed(decimals);
-    }
+	function bpsClass(bps) {
+		if (bps > 0) return "beat";
+		if (bps < 0) return "miss";
+		return "flat";
+	}
 
-    function bpsLabel(bps) {
-        const sign = bps > 0 ? "+" : (bps < 0 ? "−" : "");
-        return `${sign}${Math.abs(bps)} bps`;
-    }
+	function returnClass(v) {
+		const n = parseFloat(v || 0);
+		if (n > 0) return "ret-pos";
+		if (n < 0) return "ret-neg";
+		return "";
+	}
 
-    function bpsClass(bps) {
-        if (bps > 0) return "beat";
-        if (bps < 0) return "miss";
-        return "flat";
-    }
+	function assetSwatch(key) {
+		if (key === "EQUITY") return PALETTE.equity;
+		if (key === "LONG TERM DEBT") return PALETTE.ltd;
+		if (key === "SHORT TERM DEBT") return PALETTE.std;
+		return "#64748b";
+	}
 
-    function returnClass(v) {
-        const n = parseFloat(v || 0);
-        if (n > 0) return "ret-pos";
-        if (n < 0) return "ret-neg";
-        return "";
-    }
+	// ================= RENDER FRAGMENTS =================
+	function renderHeadline(h, ac) {
+		const top = ac.rows.find((r) => r.key === "EQUITY") || ac.rows[0];
+		const ltd = ac.rows.find((r) => r.key === "LONG TERM DEBT");
 
-    function assetSwatch(key) {
-        if (key === "EQUITY") return PALETTE.equity;
-        if (key === "LONG TERM DEBT") return PALETTE.ltd;
-        if (key === "SHORT TERM DEBT") return PALETTE.std;
-        return "#64748b";
-    }
-
-
-    // ================= RENDER FRAGMENTS =================
-    function renderHeadline(h, ac) {
-        const top = ac.rows.find(r => r.key === "EQUITY") || ac.rows[0];
-        const ltd = ac.rows.find(r => r.key === "LONG TERM DEBT");
-
-        return `
+		return `
             <div class="section-title">
                 <div class="lhs">Portfolio Overview</div>
                 <div class="rhs">Annualized · period view</div>
@@ -752,7 +763,9 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                     </div>
                     <div class="meta">
                         <span>Across ${h.asset_class_count} asset classes</span>
-                        <span class="delta ${h.annualized_pct >= 0 ? "pos" : "neg"}">${pct(h.annualized_pct)}% annualized</span>
+                        <span class="delta ${h.annualized_pct >= 0 ? "pos" : "neg"}">${pct(
+			h.annualized_pct
+		)}% annualized</span>
                         <span>Avg AUM ₹${fmt(h.total_avg_aum_cr)} Cr</span>
                     </div>
                 </div>
@@ -760,67 +773,103 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 <div class="kpi-card">
                     <div>
                         <div class="label">Annualized Return</div>
-                        <div class="value ${h.annualized_pct >= 0 ? "pos" : "neg"}">${pct(h.annualized_pct)}<span class="unit">%</span></div>
+                        <div class="value ${h.annualized_pct >= 0 ? "pos" : "neg"}">${pct(
+			h.annualized_pct
+		)}<span class="unit">%</span></div>
                     </div>
                     <div class="foot">
                         <span class="vs">vs Bench</span>
                         <span>${pct(h.benchmark_pct)}%</span>
-                        <span class="alpha ${h.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(h.alpha_bps)}</span>
+                        <span class="alpha ${h.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(
+			h.alpha_bps
+		)}</span>
                     </div>
                 </div>
 
-                ${top ? `
+                ${
+					top
+						? `
                 <div class="kpi-card">
                     <div>
                         <div class="label">${top.name} Return</div>
-                        <div class="value ${top.annualized_pct >= 0 ? "pos" : "neg"}">${pct(top.annualized_pct)}<span class="unit">%</span></div>
+                        <div class="value ${top.annualized_pct >= 0 ? "pos" : "neg"}">${pct(
+								top.annualized_pct
+						  )}<span class="unit">%</span></div>
                     </div>
                     <div class="foot">
                         <span class="vs">vs ${top.benchmark_label}</span>
                         <span>${pct(top.benchmark_pct)}%</span>
-                        <span class="alpha ${top.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(top.alpha_bps)}</span>
+                        <span class="alpha ${top.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(
+								top.alpha_bps
+						  )}</span>
                     </div>
-                </div>` : ""}
+                </div>`
+						: ""
+				}
 
-                ${ltd ? `
+                ${
+					ltd
+						? `
                 <div class="kpi-card">
                     <div>
                         <div class="label">${ltd.name} Return</div>
-                        <div class="value ${ltd.annualized_pct >= 0 ? "pos" : "neg"}">${pct(ltd.annualized_pct)}<span class="unit">%</span></div>
+                        <div class="value ${ltd.annualized_pct >= 0 ? "pos" : "neg"}">${pct(
+								ltd.annualized_pct
+						  )}<span class="unit">%</span></div>
                     </div>
                     <div class="foot">
                         <span class="vs">vs ${ltd.benchmark_label}</span>
                         <span>${pct(ltd.benchmark_pct)}%</span>
-                        <span class="alpha ${ltd.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(ltd.alpha_bps)}</span>
+                        <span class="alpha ${ltd.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(
+								ltd.alpha_bps
+						  )}</span>
                     </div>
-                </div>` : ""}
+                </div>`
+						: ""
+				}
 
             </div>
         `;
-    }
+	}
 
-    function renderAllocation(ac) {
-        const bars = ac.rows.map(r => `
+	function renderAllocation(ac) {
+		const bars = ac.rows
+			.map(
+				(r) => `
             <div class="alloc-row">
-                <div class="name"><span class="swatch" style="background:${assetSwatch(r.key)}"></span>${r.name}</div>
-                <div class="bar"><div class="fill" style="width:${r.pct}%; background:${assetSwatch(r.key)}">${pct(r.pct)}%</div></div>
+                <div class="name"><span class="swatch" style="background:${assetSwatch(
+					r.key
+				)}"></span>${r.name}</div>
+                <div class="bar"><div class="fill" style="width:${
+					r.pct
+				}%; background:${assetSwatch(r.key)}">${pct(r.pct)}%</div></div>
                 <div class="vals">
                     <span class="aum">₹${fmt(r.aum_cr)} Cr</span>
                     <span class="pct">Avg ₹${fmt(r.avg_aum_cr)} Cr</span>
                 </div>
             </div>
-        `).join("");
+        `
+			)
+			.join("");
 
-        const tableRows = ac.rows.map(r => `
+		const tableRows = ac.rows
+			.map(
+				(r) => `
             <tr>
-                <td class="cat"><span class="swatch" style="background:${assetSwatch(r.key)}"></span>${r.name}</td>
+                <td class="cat"><span class="swatch" style="background:${assetSwatch(
+					r.key
+				)}"></span>${r.name}</td>
                 <td class="num">${pct(r.annualized_pct)}%</td>
                 <td class="num">${pct(r.benchmark_pct)}%</td>
-                <td class="num"><span class="bench-pill ${bpsClass(r.alpha_bps)}">${bpsLabel(r.alpha_bps)}</span></td>
+                <td class="num"><span class="bench-pill ${bpsClass(r.alpha_bps)}">${bpsLabel(
+					r.alpha_bps
+				)}</span></td>
             </tr>
-        `).join("");
+        `
+			)
+			.join("");
 
-        return `
+		return `
             <div class="section-title">
                 <div class="lhs">Asset Allocation</div>
                 <div class="rhs">By closing AUM</div>
@@ -858,7 +907,9 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                                 <td>Total Portfolio</td>
                                 <td class="num">${pct(ac.total.annualized_pct)}%</td>
                                 <td class="num">${pct(ac.total.benchmark_pct)}%</td>
-                                <td class="num"><span class="bench-pill ${bpsClass(ac.total.alpha_bps)}">${bpsLabel(ac.total.alpha_bps)}</span></td>
+                                <td class="num"><span class="bench-pill ${bpsClass(
+									ac.total.alpha_bps
+								)}">${bpsLabel(ac.total.alpha_bps)}</span></td>
                             </tr>
                         </tbody>
                     </table>
@@ -866,19 +917,25 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
 
             </div>
         `;
-    }
+	}
 
-    function renderEquityComposition(eq, mc, equityAum) {
-        const mcRows = mc.rows.map(r => `
+	function renderEquityComposition(eq, mc, equityAum) {
+		const mcRows = mc.rows
+			.map(
+				(r) => `
             <tr>
                 <td>${r.name}</td>
                 <td class="num">${pct(r.closing_pct)}%</td>
                 <td class="num">${pct(r.ytd_pct)}%</td>
-                <td class="num ${r.delta_bps > 0 ? "ret-pos" : (r.delta_bps < 0 ? "ret-neg" : "")}">${bpsLabel(r.delta_bps)}</td>
+                <td class="num ${
+					r.delta_bps > 0 ? "ret-pos" : r.delta_bps < 0 ? "ret-neg" : ""
+				}">${bpsLabel(r.delta_bps)}</td>
             </tr>
-        `).join("");
+        `
+			)
+			.join("");
 
-        return `
+		return `
             <div class="section-title">
                 <div class="lhs">Equity Composition</div>
                 <div class="rhs">₹${fmt(equityAum)} Cr</div>
@@ -934,21 +991,31 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
 
             </div>
         `;
-    }
+	}
 
-    function renderEquityDetail(eq) {
-        const detailRows = eq.rows.map(r => `
+	function renderEquityDetail(eq) {
+		const detailRows = eq.rows
+			.map(
+				(r) => `
             <tr>
-                <td class="cat"><span class="swatch" style="background:${r.swatch}"></span>${r.name}</td>
+                <td class="cat"><span class="swatch" style="background:${r.swatch}"></span>${
+					r.name
+				}</td>
                 <td class="num">${fmt(r.aum_cr)}</td>
                 <td class="num">${fmt(r.avg_aum_cr)}</td>
                 <td class="num">${pct(r.pct)}%</td>
-                <td><span class="pct-bar"><span class="fill" style="width:${r.pct}%; background:${r.swatch}"></span></span></td>
-                <td class="num"><span class="${returnClass(r.ret_pct)}">${pct(r.ret_pct)}%</span></td>
+                <td><span class="pct-bar"><span class="fill" style="width:${r.pct}%; background:${
+					r.swatch
+				}"></span></span></td>
+                <td class="num"><span class="${returnClass(r.ret_pct)}">${pct(
+					r.ret_pct
+				)}%</span></td>
             </tr>
-        `).join("");
+        `
+			)
+			.join("");
 
-        return `
+		return `
             <div class="section-title">
                 <div class="lhs">Equity Holdings · Detail</div>
                 <div class="rhs">By instrument type</div>
@@ -973,8 +1040,12 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                             <td class="num">${fmt(eq.listed_subtotal.aum_cr)}</td>
                             <td class="num">${fmt(eq.listed_subtotal.avg_aum_cr)}</td>
                             <td class="num">${pct(eq.listed_subtotal.pct)}%</td>
-                            <td><span class="pct-bar"><span class="fill" style="width:${eq.listed_subtotal.pct}%; background:#334155"></span></span></td>
-                            <td class="num"><span class="${returnClass(eq.listed_subtotal.ret_pct)}">${pct(eq.listed_subtotal.ret_pct)}%</span></td>
+                            <td><span class="pct-bar"><span class="fill" style="width:${
+								eq.listed_subtotal.pct
+							}%; background:#334155"></span></span></td>
+                            <td class="num"><span class="${returnClass(
+								eq.listed_subtotal.ret_pct
+							)}">${pct(eq.listed_subtotal.ret_pct)}%</span></td>
                         </tr>
                         <tr class="total">
                             <td>Equity Total</td>
@@ -988,27 +1059,35 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 </table>
             </div>
         `;
-    }
+	}
 
-    function renderFixedIncome(fi, fiPct) {
-        const rows = fi.rows.map(r => {
-            const cls = r.level === 1 ? "subtotal" : "";
-            const barColor = r.name.toLowerCase().includes("short") ? PALETTE.std :
-                             r.name.toLowerCase().includes("aif") ? PALETTE.aif :
-                             PALETTE.ltd;
-            return `
+	function renderFixedIncome(fi, fiPct) {
+		const rows = fi.rows
+			.map((r) => {
+				const cls = r.level === 1 ? "subtotal" : "";
+				const barColor = r.name.toLowerCase().includes("short")
+					? PALETTE.std
+					: r.name.toLowerCase().includes("aif")
+					? PALETTE.aif
+					: PALETTE.ltd;
+				return `
                 <tr class="${cls}">
                     <td>${r.name}</td>
                     <td class="num">${fmt(r.aum_cr)}</td>
                     <td class="num">${fmt(r.avg_aum_cr)}</td>
                     <td class="num">${pct(r.pct)}%</td>
-                    <td><span class="pct-bar"><span class="fill" style="width:${r.pct}%; background:${barColor}"></span></span></td>
-                    <td class="num"><span class="${returnClass(r.ret_pct)}">${pct(r.ret_pct)}%</span></td>
+                    <td><span class="pct-bar"><span class="fill" style="width:${
+						r.pct
+					}%; background:${barColor}"></span></span></td>
+                    <td class="num"><span class="${returnClass(r.ret_pct)}">${pct(
+					r.ret_pct
+				)}%</span></td>
                 </tr>
             `;
-        }).join("");
+			})
+			.join("");
 
-        return `
+		return `
             <div class="section-title">
                 <div class="lhs">Fixed Income Holdings · Detail</div>
                 <div class="rhs">₹${fmt(fi.total.aum_cr)} Cr · ${pct(fiPct)}% of portfolio</div>
@@ -1040,19 +1119,23 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 </table>
             </div>
         `;
-    }
+	}
 
-    function renderCreditRating(cr) {
-        const rows = cr.rows.map(r => `
+	function renderCreditRating(cr) {
+		const rows = cr.rows
+			.map(
+				(r) => `
             <tr>
                 <td><strong>${r.name}</strong></td>
                 <td class="num">${fmt(r.aum_cr)}</td>
                 <td class="num">${pct(r.closing_pct)}%</td>
                 <td class="num">${pct(r.ytd_pct)}%</td>
             </tr>
-        `).join("");
+        `
+			)
+			.join("");
 
-        return `
+		return `
             <div class="section-title">
                 <div class="lhs">Credit Quality</div>
                 <div class="rhs">₹${fmt(cr.total.aum_cr)} Cr rated debt</div>
@@ -1108,132 +1191,144 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
 
             </div>
         `;
-    }
+	}
 
+	// ================= CHART RENDERING =================
+	function renderDonut(canvasId, items, legendId) {
+		const canvas = document.getElementById(canvasId);
+		if (!canvas || typeof Chart === "undefined") return;
 
-    // ================= CHART RENDERING =================
-    function renderDonut(canvasId, items, legendId) {
-        const canvas = document.getElementById(canvasId);
-        if (!canvas || typeof Chart === "undefined") return;
+		// Destroy any prior chart on this canvas (re-render case)
+		const existing = Chart.getChart(canvas);
+		if (existing) existing.destroy();
 
-        // Destroy any prior chart on this canvas (re-render case)
-        const existing = Chart.getChart(canvas);
-        if (existing) existing.destroy();
+		new Chart(canvas, {
+			type: "doughnut",
+			data: {
+				labels: items.map((d) => d.name),
+				datasets: [
+					{
+						data: items.map((d) => d.value),
+						backgroundColor: items.map((d) => d.color),
+					},
+				],
+			},
+			options: {
+				responsive: true,
+				maintainAspectRatio: true,
+				cutout: "70%",
+				plugins: {
+					legend: { display: false },
+					tooltip: {
+						backgroundColor: "#0f172a",
+						titleFont: { family: "IBM Plex Mono", size: 11, weight: "600" },
+						bodyFont: { family: "IBM Plex Mono", size: 11 },
+						titleColor: "#e6ebf2",
+						bodyColor: "#a4adbd",
+						padding: 10,
+						cornerRadius: 4,
+						displayColors: true,
+						boxWidth: 8,
+						boxHeight: 8,
+						callbacks: {
+							label: function (ctx) {
+								const v = ctx.parsed;
+								const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+								const p = ((v / total) * 100).toFixed(2);
+								return `  ₹${v.toLocaleString("en-IN", {
+									maximumFractionDigits: 2,
+								})} Cr · ${p}%`;
+							},
+						},
+					},
+				},
+				elements: { arc: { borderWidth: 2, borderColor: "#ffffff" } },
+				animation: { duration: 700, easing: "easeOutCubic" },
+			},
+		});
 
-        new Chart(canvas, {
-            type: "doughnut",
-            data: {
-                labels: items.map(d => d.name),
-                datasets: [{
-                    data: items.map(d => d.value),
-                    backgroundColor: items.map(d => d.color)
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: true,
-                cutout: "70%",
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: "#0f172a",
-                        titleFont: { family: "IBM Plex Mono", size: 11, weight: "600" },
-                        bodyFont:  { family: "IBM Plex Mono", size: 11 },
-                        titleColor: "#e6ebf2",
-                        bodyColor:  "#a4adbd",
-                        padding: 10,
-                        cornerRadius: 4,
-                        displayColors: true,
-                        boxWidth: 8,
-                        boxHeight: 8,
-                        callbacks: {
-                            label: function(ctx) {
-                                const v = ctx.parsed;
-                                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-                                const p = ((v / total) * 100).toFixed(2);
-                                return `  ₹${v.toLocaleString("en-IN", {maximumFractionDigits:2})} Cr · ${p}%`;
-                            }
-                        }
-                    }
-                },
-                elements: { arc: { borderWidth: 2, borderColor: "#ffffff" } },
-                animation: { duration: 700, easing: "easeOutCubic" }
-            }
-        });
-
-        const total = items.reduce((a, d) => a + d.value, 0);
-        const legend = document.getElementById(legendId);
-        if (legend) {
-            legend.innerHTML = items.map(d => `
+		const total = items.reduce((a, d) => a + d.value, 0);
+		const legend = document.getElementById(legendId);
+		if (legend) {
+			legend.innerHTML = items
+				.map(
+					(d) => `
                 <div class="legend-item">
                     <span class="swatch" style="background:${d.color}"></span>
                     <span class="lbl">${d.name}</span>
-                    <span class="num">₹${d.value.toLocaleString("en-IN", {maximumFractionDigits:2})} <small>${((d.value / total) * 100).toFixed(2)}%</small></span>
+                    <span class="num">₹${d.value.toLocaleString("en-IN", {
+						maximumFractionDigits: 2,
+					})} <small>${((d.value / total) * 100).toFixed(2)}%</small></span>
                 </div>
-            `).join("");
-        }
-    }
+            `
+				)
+				.join("");
+		}
+	}
 
+	// ================= MAIN RENDER =================
+	function render(data) {
+		const equityRow = data.asset_classes.rows.find((r) => r.key === "EQUITY");
+		const equityAum = equityRow ? equityRow.aum_cr : 0;
 
-    // ================= MAIN RENDER =================
-    function render(data) {
-        const equityRow = data.asset_classes.rows.find(r => r.key === "EQUITY");
-        const equityAum = equityRow ? equityRow.aum_cr : 0;
+		const fiPct = data.headline.total_aum_cr
+			? (data.fixed_income.total.aum_cr / data.headline.total_aum_cr) * 100
+			: 0;
 
-        const fiPct = data.headline.total_aum_cr
-            ? (data.fixed_income.total.aum_cr / data.headline.total_aum_cr) * 100
-            : 0;
+		// Top-bar metadata
+		const m = data.meta;
+		page.main.find('[data-mis="period_label"]').text(`${m.start_date} → ${m.end_date}`);
+		page.main.find('[data-mis="period_range"]').text(`${m.start_date} → ${m.end_date}`);
+		page.main.find('[data-mis="as_of"]').text(m.end_date);
+		page.main.find('[data-mis="row_count"]').text(`${m.row_count} positions`);
 
-        // Top-bar metadata
-        const m = data.meta;
-        page.main.find('[data-mis="period_label"]').text(`${m.start_date} → ${m.end_date}`);
-        page.main.find('[data-mis="period_range"]').text(`${m.start_date} → ${m.end_date}`);
-        page.main.find('[data-mis="as_of"]').text(m.end_date);
-        page.main.find('[data-mis="row_count"]').text(`${m.row_count} positions`);
+		// Build content
+		const html = [
+			renderHeadline(data.headline, data.asset_classes),
+			renderAllocation(data.asset_classes),
+			renderEquityComposition(data.equity_instrument, data.market_cap, equityAum),
+			renderEquityDetail(data.equity_instrument),
+			renderFixedIncome(data.fixed_income, fiPct),
+			renderCreditRating(data.credit_rating),
+		].join("");
 
-        // Build content
-        const html = [
-            renderHeadline(data.headline, data.asset_classes),
-            renderAllocation(data.asset_classes),
-            renderEquityComposition(data.equity_instrument, data.market_cap, equityAum),
-            renderEquityDetail(data.equity_instrument),
-            renderFixedIncome(data.fixed_income, fiPct),
-            renderCreditRating(data.credit_rating),
-        ].join("");
+		page.main.find("#mis-content").html(html);
 
-        page.main.find("#mis-content").html(html);
+		// Charts after canvases mount
+		loadChartJs()
+			.then(() => {
+				const eqItems = data.equity_instrument.rows
+					.map((r) => ({
+						name: r.name,
+						value: r.aum_cr,
+						color: r.swatch,
+					}))
+					.sort((a, b) => b.value - a.value);
+				renderDonut("mis-equity-donut", eqItems, "mis-equity-legend");
 
-        // Charts after canvases mount
-        loadChartJs().then(() => {
-            const eqItems = data.equity_instrument.rows.map(r => ({
-                name: r.name,
-                value: r.aum_cr,
-                color: r.swatch
-            })).sort((a, b) => b.value - a.value);
-            renderDonut("mis-equity-donut", eqItems, "mis-equity-legend");
+				const crItems = data.credit_rating.rows.map((r) => ({
+					name: r.name,
+					value: r.aum_cr,
+					color: PALETTE[r.name] || PALETTE.Other,
+				}));
+				renderDonut("mis-credit-donut", crItems, "mis-credit-legend");
+			})
+			.catch((err) => {
+				console.error("MIS Dashboard: Chart.js load failed", err);
+				page.main.find(".donut-canvas-wrap").hide();
+			});
 
-            const crItems = data.credit_rating.rows.map(r => ({
-                name: r.name,
-                value: r.aum_cr,
-                color: PALETTE[r.name] || PALETTE.Other
-            }));
-            renderDonut("mis-credit-donut", crItems, "mis-credit-legend");
-        }).catch(err => {
-            console.error("MIS Dashboard: Chart.js load failed", err);
-            page.main.find(".donut-canvas-wrap").hide();
-        });
+		// Status bar
+		page.main.find("#mis-status-dot").addClass("green").removeClass("red");
+		page.main.find("#mis-status-text").text("Data loaded");
+		page.main
+			.find("#mis-gen-time")
+			.text(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
+	}
 
-        // Status bar
-        page.main.find("#mis-status-dot").addClass("green").removeClass("red");
-        page.main.find("#mis-status-text").text("Data loaded");
-        page.main.find("#mis-gen-time").text(
-            new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
-        );
-    }
-
-    function renderError(err) {
-        const msg = (err && err.message) || "Unknown error";
-        page.main.find("#mis-content").html(`
+	function renderError(err) {
+		const msg = (err && err.message) || "Unknown error";
+		page.main.find("#mis-content").html(`
             <div class="state-overlay error">
                 <div class="glyph">⚠</div>
                 <div class="label">Failed to load data</div>
@@ -1242,65 +1337,63 @@ frappe.pages['mis-dashboard'].on_page_load = function(wrapper) {
                 </div>
             </div>
         `);
-        page.main.find("#mis-status-dot").addClass("red").removeClass("green");
-        page.main.find("#mis-status-text").text("Connection error");
-    }
+		page.main.find("#mis-status-dot").addClass("red").removeClass("green");
+		page.main.find("#mis-status-text").text("Connection error");
+	}
 
-    function renderLoading() {
-        page.main.find("#mis-content").html(`
+	function renderLoading() {
+		page.main.find("#mis-content").html(`
             <div class="state-overlay">
                 <div class="spinner"></div>
                 <div class="label">Loading portfolio data…</div>
             </div>
         `);
-        page.main.find("#mis-status-dot").removeClass("green red");
-        page.main.find("#mis-status-text").text("Fetching…");
-    }
+		page.main.find("#mis-status-dot").removeClass("green red");
+		page.main.find("#mis-status-text").text("Fetching…");
+	}
 
+	// ================= FETCH =================
+	function fetchAndRender() {
+		const startVal = startField.get_value();
+		const endVal = endField.get_value();
 
-    // ================= FETCH =================
-    function fetchAndRender() {
-        const startVal = startField.get_value();
-        const endVal = endField.get_value();
+		if (!startVal || !endVal) {
+			frappe.show_alert({
+				message: __("Please pick both Start Date and End Date"),
+				indicator: "orange",
+			});
+			return;
+		}
 
-        if (!startVal || !endVal) {
-            frappe.show_alert({
-                message: __("Please pick both Start Date and End Date"),
-                indicator: "orange"
-            });
-            return;
-        }
+		renderLoading();
 
-        renderLoading();
+		frappe.call({
+			method: API_METHOD,
+			args: {
+				start_date: startVal,
+				end_date: endVal,
+			},
+			callback: function (r) {
+				if (r && r.message) {
+					try {
+						render(r.message);
+					} catch (err) {
+						console.error("MIS Dashboard render error:", err);
+						renderError(err);
+					}
+				} else {
+					renderError(new Error("Empty response from server"));
+				}
+			},
+			error: function (err) {
+				console.error("MIS Dashboard API error:", err);
+				renderError(err);
+			},
+		});
+	}
 
-        frappe.call({
-            method: API_METHOD,
-            args: {
-                start_date: startVal,
-                end_date: endVal,
-            },
-            callback: function(r) {
-                if (r && r.message) {
-                    try {
-                        render(r.message);
-                    } catch (err) {
-                        console.error("MIS Dashboard render error:", err);
-                        renderError(err);
-                    }
-                } else {
-                    renderError(new Error("Empty response from server"));
-                }
-            },
-            error: function(err) {
-                console.error("MIS Dashboard API error:", err);
-                renderError(err);
-            }
-        });
-    }
+	refreshBtn.$input.on("click", fetchAndRender);
 
-    refreshBtn.$input.on("click", fetchAndRender);
-
-
-    // ================= INITIAL LOAD =================
-    fetchAndRender();
+	// ================= INITIAL LOAD =================
+	fetchAndRender();
 };

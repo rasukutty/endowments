@@ -20,11 +20,15 @@ class subcategory(Document):
 		# (e.g. "Buy") legitimately repeats under several different New MIS
 		# categories, so the uniqueness check must be scoped to (new_mis,
 		# label) together, not just label.
-		duplicate = frappe.db.exists("Sub Category", {
-			"new_mis": self.new_mis,
-			"label": self.label,
-			"name": ["!=", self.name],
-		})
+		duplicate = frappe.db.exists(
+			"Sub Category",
+			{
+				"new_mis": self.new_mis,
+				"label": self.label,
+				"name": ["!=", self.name],
+			},
+		)
 		if duplicate:
-			frappe.throw(_("Sub Category \"{0}\" already exists under New MIS \"{1}\"").format(
-				self.label, self.new_mis))
+			frappe.throw(
+				_('Sub Category "{0}" already exists under New MIS "{1}"').format(self.label, self.new_mis)
+			)

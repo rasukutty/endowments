@@ -1,14 +1,18 @@
-frappe.pages['fund-document-dashboard'].on_page_load = function(wrapper) {
+frappe.pages["fund-document-dashboard"].on_page_load = function (wrapper) {
+	/* ── Load Inter font from Google Fonts (if not already loaded) ── */
+	if (!document.getElementById("fdd-inter-font")) {
+		$('<link id="fdd-inter-font" rel="stylesheet">')
+			.attr(
+				"href",
+				"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+			)
+			.appendTo("head");
+	}
 
-/* ── Load Inter font from Google Fonts (if not already loaded) ── */
-if (!document.getElementById('fdd-inter-font')) {
-    $('<link id="fdd-inter-font" rel="stylesheet">')
-        .attr('href', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap')
-        .appendTo('head');
-}
-
-/* ── Override Frappe's container constraints for this page ── */
-$('<style id="fdd-layout-override">').text(`
+	/* ── Override Frappe's container constraints for this page ── */
+	$('<style id="fdd-layout-override">')
+		.text(
+			`
   /* Force the Frappe page content area to be full-width */
   .page-content-wrapper,
   .page-content-wrapper > .container,
@@ -21,9 +25,13 @@ $('<style id="fdd-layout-override">').text(`
     padding-left: 0 !important;
     padding-right: 0 !important;
   }
-`).appendTo('head');
+`
+		)
+		.appendTo("head");
 
-$('<style id="fdd-styles">').text(`
+	$('<style id="fdd-styles">')
+		.text(
+			`
   /* ═══════════════════════════════════════════════════════
      DESIGN TOKENS
   ═══════════════════════════════════════════════════════ */
@@ -1442,93 +1450,143 @@ $('<style id="fdd-styles">').text(`
   .fdd-chart-row.fdd-charts-closed { display: none !important; }
   .fdd-chart-card { min-height: 0; padding: 10px 14px; }
   .fdd-bar-group { gap: 5px; }
-`).appendTo('head');
+`
+		)
+		.appendTo("head");
 
-/* ── Force parent wrappers to be full-width via JS ── */
-$(wrapper).css({ 'max-width': '100%', 'padding': '0' });
-$(wrapper).parents('.page-content, .container, .container-fluid').css({
-    'max-width': '100%',
-    'width': '100%',
-    'padding-left': '0',
-    'padding-right': '0'
-});
+	/* ── Force parent wrappers to be full-width via JS ── */
+	$(wrapper).css({ "max-width": "100%", padding: "0" });
+	$(wrapper).parents(".page-content, .container, .container-fluid").css({
+		"max-width": "100%",
+		width: "100%",
+		"padding-left": "0",
+		"padding-right": "0",
+	});
 
-const page = frappe.ui.make_app_page({
-    parent: wrapper,
-    title: 'Fund Documents',
-    single_column: true
-});
-page.add_action_item('Upload Documents', () => frappe.set_route('fund-document-upload'));
-if (frappe.user.has_role('System Manager')) {
-    page.add_action_item('Fix File Names', () => openFixFileNames());
-    page.add_action_item('Fix No-Extension Files', () => openNoExtFiles());
-}
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: "Fund Documents",
+		single_column: true,
+	});
+	page.add_action_item("Upload Documents", () => frappe.set_route("fund-document-upload"));
+	if (frappe.user.has_role("System Manager")) {
+		page.add_action_item("Fix File Names", () => openFixFileNames());
+		page.add_action_item("Fix No-Extension Files", () => openNoExtFiles());
+	}
 
-// Lists Clean documents whose filenames aren't standard (old format, long sub head,
-// or an old category code left by a category merge); the user ticks which to rename.
-function openFixFileNames(view = 'rename') {
-    const API = 'endowments.endowments.page.fund_document_upload.fund_document_api.fix_nonstandard_filenames';
-    const KEEP_API = 'endowments.endowments.page.fund_document_upload.fund_document_api.set_keep_filename';
-    frappe.call({
-        method: API, args: { dry_run: 1 }, freeze: true, freeze_message: 'Checking file names…',
-        callback: r => {
-            const plan = r.message || [];
-            if (!plan.length) { frappe.msgprint('All Clean documents already have standard file names.'); return; }
+	// Lists Clean documents whose filenames aren't standard (old format, long sub head,
+	// or an old category code left by a category merge); the user ticks which to rename.
+	function openFixFileNames(view = "rename") {
+		const API =
+			"endowments.endowments.page.fund_document_upload.fund_document_api.fix_nonstandard_filenames";
+		const KEEP_API =
+			"endowments.endowments.page.fund_document_upload.fund_document_api.set_keep_filename";
+		frappe.call({
+			method: API,
+			args: { dry_run: 1 },
+			freeze: true,
+			freeze_message: "Checking file names…",
+			callback: (r) => {
+				const plan = r.message || [];
+				if (!plan.length) {
+					frappe.msgprint("All Clean documents already have standard file names.");
+					return;
+				}
 
-            const esc = v => frappe.utils.escape_html(v || '');
-            const canRename = p => p.action === 'rename';
-            const isKept    = p => p.action === 'kept';
-            const canSelect = p => canRename(p) || isKept(p);
-            const selected = new Set();
-            const renameable = plan.filter(canRename).length;
-            const keptCount  = plan.filter(isKept).length;
-            const blocked    = plan.length - renameable - keptCount;
+				const esc = (v) => frappe.utils.escape_html(v || "");
+				const canRename = (p) => p.action === "rename";
+				const isKept = (p) => p.action === "kept";
+				const canSelect = (p) => canRename(p) || isKept(p);
+				const selected = new Set();
+				const renameable = plan.filter(canRename).length;
+				const keptCount = plan.filter(isKept).length;
+				const blocked = plan.length - renameable - keptCount;
 
-            const d = new frappe.ui.Dialog({
-                title: 'Fix File Names',
-                size: 'extra-large',
-                fields: [{ fieldtype: 'HTML', fieldname: 'body' }],
-                primary_action_label: 'Rename 0 selected',
-                primary_action: () => {
-                    const names = [...selected].filter(n => canRename(byName[n]));
-                    if (!names.length) { frappe.show_alert({ message: 'Tick the files to rename', indicator: 'orange' }); return; }
-                    frappe.confirm(`Rename ${names.length} selected file(s)? This runs in the background.`, () =>
-                        frappe.call({ method: API, args: { dry_run: 0, names: JSON.stringify(names) }, callback: () => {
-                            d.hide();
-                            frappe.msgprint('Renaming started in the background. You will get a message when it finishes.');
-                        }}));
-                },
-                secondary_action_label: 'Download CSV',
-                secondary_action: () => {
-                    const q = v => `"${String(v || '').replace(/"/g, '""')}"`;
-                    const csv = ['Fund Document,Current name,New name,Auto File Ref,Action']
-                        .concat(plan.map(p => [p.name, p.current, p.new, p.auto_file_reference, p.action].map(q).join(',')))
-                        .join('\n');
-                    const a = document.createElement('a');
-                    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-                    a.download = 'file-name-fixes.csv';
-                    a.click();
-                },
-            });
+				const d = new frappe.ui.Dialog({
+					title: "Fix File Names",
+					size: "extra-large",
+					fields: [{ fieldtype: "HTML", fieldname: "body" }],
+					primary_action_label: "Rename 0 selected",
+					primary_action: () => {
+						const names = [...selected].filter((n) => canRename(byName[n]));
+						if (!names.length) {
+							frappe.show_alert({
+								message: "Tick the files to rename",
+								indicator: "orange",
+							});
+							return;
+						}
+						frappe.confirm(
+							`Rename ${names.length} selected file(s)? This runs in the background.`,
+							() =>
+								frappe.call({
+									method: API,
+									args: { dry_run: 0, names: JSON.stringify(names) },
+									callback: () => {
+										d.hide();
+										frappe.msgprint(
+											"Renaming started in the background. You will get a message when it finishes."
+										);
+									},
+								})
+						);
+					},
+					secondary_action_label: "Download CSV",
+					secondary_action: () => {
+						const q = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+						const csv = ["Fund Document,Current name,New name,Auto File Ref,Action"]
+							.concat(
+								plan.map((p) =>
+									[p.name, p.current, p.new, p.auto_file_reference, p.action]
+										.map(q)
+										.join(",")
+								)
+							)
+							.join("\n");
+						const a = document.createElement("a");
+						a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+						a.download = "file-name-fixes.csv";
+						a.click();
+					},
+				});
 
-            const byName = Object.fromEntries(plan.map(p => [p.name, p]));
-            // Skip = keep the current name and hide from this list; Unskip brings it back
-            const setKeep = keep => {
-                const names = [...selected].filter(n => keep ? canRename(byName[n]) : isKept(byName[n]));
-                if (!names.length) { frappe.show_alert({ message: 'Tick the files first', indicator: 'orange' }); return; }
-                frappe.call({ method: KEEP_API, args: { names: JSON.stringify(names), keep: keep ? 1 : 0 }, callback: () => {
-                    frappe.show_alert({ message: `${names.length} file(s) ${keep ? 'skipped — they keep their current name' : 'moved back to the rename list'}`, indicator: 'green' });
-                    d.hide();
-                    openFixFileNames(keep ? 'rename' : 'kept');
-                }});
-            };
-            d.add_custom_action('Skip selected', () => setKeep(true), 'ffn-skip');
-            d.add_custom_action('Unskip selected', () => setKeep(false), 'ffn-unskip');
-            const $skipBtn   = d.custom_actions.find('.ffn-skip');
-            const $unskipBtn = d.custom_actions.find('.ffn-unskip');
+				const byName = Object.fromEntries(plan.map((p) => [p.name, p]));
+				// Skip = keep the current name and hide from this list; Unskip brings it back
+				const setKeep = (keep) => {
+					const names = [...selected].filter((n) =>
+						keep ? canRename(byName[n]) : isKept(byName[n])
+					);
+					if (!names.length) {
+						frappe.show_alert({
+							message: "Tick the files first",
+							indicator: "orange",
+						});
+						return;
+					}
+					frappe.call({
+						method: KEEP_API,
+						args: { names: JSON.stringify(names), keep: keep ? 1 : 0 },
+						callback: () => {
+							frappe.show_alert({
+								message: `${names.length} file(s) ${
+									keep
+										? "skipped — they keep their current name"
+										: "moved back to the rename list"
+								}`,
+								indicator: "green",
+							});
+							d.hide();
+							openFixFileNames(keep ? "rename" : "kept");
+						},
+					});
+				};
+				d.add_custom_action("Skip selected", () => setKeep(true), "ffn-skip");
+				d.add_custom_action("Unskip selected", () => setKeep(false), "ffn-unskip");
+				const $skipBtn = d.custom_actions.find(".ffn-skip");
+				const $unskipBtn = d.custom_actions.find(".ffn-unskip");
 
-            const $body = d.fields_dict.body.$wrapper;
-            $body.html(`
+				const $body = d.fields_dict.body.$wrapper;
+				$body.html(`
                 <p><b>${renameable}</b> can be renamed · <b>${keptCount}</b> skipped (keep current name) ·
                    <b>${blocked}</b> can't be renamed (reason in red — fix from Needs Review).<br>
                    Tick files, then <b>Rename</b> them or <b>Skip</b> them to keep their current name.</p>
@@ -1549,93 +1607,157 @@ function openFixFileNames(view = 'rename') {
                     <th>Current name</th><th>New name</th><th style="width:120px">Auto File Ref</th></tr></thead>
                   <tbody class="ffn-rows"></tbody></table></div>`);
 
-            const shown = () => {
-                const q = ($body.find('.ffn-search').val() || '').toLowerCase().trim();
-                const mode = $body.find('.ffn-show').val();
-                const inView = p => mode === 'all' || (mode === 'rename' && canRename(p))
-                    || (mode === 'kept' && isKept(p)) || (mode === 'blocked' && !canSelect(p));
-                return plan.filter(p => inView(p) &&
-                    (!q || (p.current || '').toLowerCase().includes(q) || (p.new || '').toLowerCase().includes(q)));
-            };
-            const refresh = () => {
-                const rows = shown();
-                const selectable = rows.filter(canSelect);
-                const allOn = selectable.length && selectable.every(p => selected.has(p.name));
-                $body.find('.ffn-all').prop('checked', !!allOn).prop('disabled', !selectable.length);
-                const nRename = [...selected].filter(n => canRename(byName[n])).length;
-                const nKept   = [...selected].filter(n => isKept(byName[n])).length;
-                $body.find('.ffn-count').text(`${rows.length} shown · ${selected.size} selected`);
-                d.get_primary_btn().text(`Rename ${nRename} selected`).prop('disabled', !nRename);
-                $skipBtn.text(`Skip ${nRename} selected`).prop('disabled', !nRename);
-                $unskipBtn.text(`Unskip ${nKept} selected`).prop('disabled', !nKept).toggle(keptCount > 0);
-            };
-            const render = () => {
-                $body.find('.ffn-rows').html(shown().map(p => `<tr>
+				const shown = () => {
+					const q = ($body.find(".ffn-search").val() || "").toLowerCase().trim();
+					const mode = $body.find(".ffn-show").val();
+					const inView = (p) =>
+						mode === "all" ||
+						(mode === "rename" && canRename(p)) ||
+						(mode === "kept" && isKept(p)) ||
+						(mode === "blocked" && !canSelect(p));
+					return plan.filter(
+						(p) =>
+							inView(p) &&
+							(!q ||
+								(p.current || "").toLowerCase().includes(q) ||
+								(p.new || "").toLowerCase().includes(q))
+					);
+				};
+				const refresh = () => {
+					const rows = shown();
+					const selectable = rows.filter(canSelect);
+					const allOn =
+						selectable.length && selectable.every((p) => selected.has(p.name));
+					$body
+						.find(".ffn-all")
+						.prop("checked", !!allOn)
+						.prop("disabled", !selectable.length);
+					const nRename = [...selected].filter((n) => canRename(byName[n])).length;
+					const nKept = [...selected].filter((n) => isKept(byName[n])).length;
+					$body
+						.find(".ffn-count")
+						.text(`${rows.length} shown · ${selected.size} selected`);
+					d.get_primary_btn()
+						.text(`Rename ${nRename} selected`)
+						.prop("disabled", !nRename);
+					$skipBtn.text(`Skip ${nRename} selected`).prop("disabled", !nRename);
+					$unskipBtn
+						.text(`Unskip ${nKept} selected`)
+						.prop("disabled", !nKept)
+						.toggle(keptCount > 0);
+				};
+				const render = () => {
+					$body.find(".ffn-rows").html(
+						shown()
+							.map(
+								(p) => `<tr>
                     <td><input type="checkbox" class="ffn-cb" data-name="${esc(p.name)}"
-                        ${selected.has(p.name) ? 'checked' : ''} ${canSelect(p) ? '' : 'disabled'}></td>
+                        ${selected.has(p.name) ? "checked" : ""} ${
+									canSelect(p) ? "" : "disabled"
+								}></td>
                     <td style="word-break:break-all">${esc(p.current)}</td>
-                    <td style="word-break:break-all">${canRename(p) ? esc(p.new)
-                        : isKept(p) ? '<span class="text-muted">Skipped — keeps current name</span>'
-                        : `<span style="color:var(--red-600)">${esc(p.action)}</span>`}</td>
-                    <td>${esc(p.auto_file_reference)}</td></tr>`).join('')
-                    || '<tr><td colspan="4" class="text-muted text-center">No matching files</td></tr>');
-                refresh();
-            };
+                    <td style="word-break:break-all">${
+						canRename(p)
+							? esc(p.new)
+							: isKept(p)
+							? '<span class="text-muted">Skipped — keeps current name</span>'
+							: `<span style="color:var(--red-600)">${esc(p.action)}</span>`
+					}</td>
+                    <td>${esc(p.auto_file_reference)}</td></tr>`
+							)
+							.join("") ||
+							'<tr><td colspan="4" class="text-muted text-center">No matching files</td></tr>'
+					);
+					refresh();
+				};
 
-            $body.on('input', '.ffn-search', render);
-            $body.on('change', '.ffn-show', () => { selected.clear(); render(); });
-            $body.on('change', '.ffn-cb', e => {
-                const n = e.target.dataset.name;
-                e.target.checked ? selected.add(n) : selected.delete(n);
-                refresh();
-            });
-            $body.on('change', '.ffn-all', e => {
-                shown().filter(canSelect).forEach(p => e.target.checked ? selected.add(p.name) : selected.delete(p.name));
-                render();
-            });
+				$body.on("input", ".ffn-search", render);
+				$body.on("change", ".ffn-show", () => {
+					selected.clear();
+					render();
+				});
+				$body.on("change", ".ffn-cb", (e) => {
+					const n = e.target.dataset.name;
+					e.target.checked ? selected.add(n) : selected.delete(n);
+					refresh();
+				});
+				$body.on("change", ".ffn-all", (e) => {
+					shown()
+						.filter(canSelect)
+						.forEach((p) =>
+							e.target.checked ? selected.add(p.name) : selected.delete(p.name)
+						);
+					render();
+				});
 
-            $body.find('.ffn-show').val(view);
-            d.show();
-            render();
-        }
-    });
-}
+				$body.find(".ffn-show").val(view);
+				d.show();
+				render();
+			},
+		});
+	}
 
-// Files with no extension can't be previewed. The server detects the real type
-// from the content; the user verifies (preview / change type) and fixes one
-// file at a time or all ticked files in bulk.
-function openNoExtFiles() {
-    const API = 'endowments.endowments.page.fund_document_upload.fund_document_api';
-    const TYPES = ['pdf', 'xlsx', 'xls', 'xlsm', 'docx', 'doc', 'pptx', 'csv', 'png', 'jpg', 'gif', 'webp', 'zip'];
-    const PAGE_LEN = 20;
-    const esc = v => frappe.utils.escape_html(v == null ? '' : String(v));
-    const state = { page: 1, total: 0, rows: [], search: '' };
-    const selected = new Map();     // name -> chosen ext (kept across pages)
-    const chosen = {};              // name -> ext picked in the dropdown
+	// Files with no extension can't be previewed. The server detects the real type
+	// from the content; the user verifies (preview / change type) and fixes one
+	// file at a time or all ticked files in bulk.
+	function openNoExtFiles() {
+		const API = "endowments.endowments.page.fund_document_upload.fund_document_api";
+		const TYPES = [
+			"pdf",
+			"xlsx",
+			"xls",
+			"xlsm",
+			"docx",
+			"doc",
+			"pptx",
+			"csv",
+			"png",
+			"jpg",
+			"gif",
+			"webp",
+			"zip",
+		];
+		const PAGE_LEN = 20;
+		const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+		const state = { page: 1, total: 0, rows: [], search: "" };
+		const selected = new Map(); // name -> chosen ext (kept across pages)
+		const chosen = {}; // name -> ext picked in the dropdown
 
-    const d = new frappe.ui.Dialog({
-        title: 'Files with No Extension',
-        size: 'extra-large',
-        fields: [{ fieldtype: 'HTML', fieldname: 'body' }],
-        primary_action_label: 'Update 0 selected',
-        primary_action: () => {
-            const items = [...selected].map(([name, ext]) => ({ name, ext }));
-            if (!items.length) { frappe.show_alert({ message: 'Tick the files to update', indicator: 'orange' }); return; }
-            const missing = items.filter(i => !i.ext).length;
-            if (missing) {
-                frappe.msgprint(`${missing} selected file(s) have no type chosen. Pick a type for them or untick them.`);
-                return;
-            }
-            frappe.confirm(`Add the chosen extension to ${items.length} selected file(s)?`, () => runFix(items));
-        },
-    });
-    // Esc / backdrop while the preview is open should close only the preview
-    d.$wrapper.on('hide.bs.modal', e => {
-        if (document.getElementById('fdd-preview-panel').classList.contains('open')) e.preventDefault();
-    });
+		const d = new frappe.ui.Dialog({
+			title: "Files with No Extension",
+			size: "extra-large",
+			fields: [{ fieldtype: "HTML", fieldname: "body" }],
+			primary_action_label: "Update 0 selected",
+			primary_action: () => {
+				const items = [...selected].map(([name, ext]) => ({ name, ext }));
+				if (!items.length) {
+					frappe.show_alert({
+						message: "Tick the files to update",
+						indicator: "orange",
+					});
+					return;
+				}
+				const missing = items.filter((i) => !i.ext).length;
+				if (missing) {
+					frappe.msgprint(
+						`${missing} selected file(s) have no type chosen. Pick a type for them or untick them.`
+					);
+					return;
+				}
+				frappe.confirm(
+					`Add the chosen extension to ${items.length} selected file(s)?`,
+					() => runFix(items)
+				);
+			},
+		});
+		// Esc / backdrop while the preview is open should close only the preview
+		d.$wrapper.on("hide.bs.modal", (e) => {
+			if (document.getElementById("fdd-preview-panel").classList.contains("open"))
+				e.preventDefault();
+		});
 
-    const $body = d.fields_dict.body.$wrapper;
-    $body.html(`
+		const $body = d.fields_dict.body.$wrapper;
+		$body.html(`
         <p class="text-muted" style="margin-bottom:8px">
           These files have no extension, so they can't be previewed. <b>Detected type</b> is read from the
           file's content. Preview to verify, change the type if needed, then <b>Update</b> one file or tick
@@ -1661,135 +1783,205 @@ function openNoExtFiles() {
           </div>
         </div>`);
 
-    const typeSelect = r => {
-        const cur = chosen[r.name] ?? r.detected ?? '';
-        const opts = ['<option value="">— choose —</option>']
-            .concat(TYPES.map(t => `<option value="${t}" ${t === cur ? 'selected' : ''}>${t.toUpperCase()}</option>`));
-        return `<select class="form-control input-xs nex-type" data-name="${esc(r.name)}" style="height:26px;padding:2px 4px;font-size:12px">${opts.join('')}</select>`;
-    };
+		const typeSelect = (r) => {
+			const cur = chosen[r.name] ?? r.detected ?? "";
+			const opts = ['<option value="">— choose —</option>'].concat(
+				TYPES.map(
+					(t) =>
+						`<option value="${t}" ${
+							t === cur ? "selected" : ""
+						}>${t.toUpperCase()}</option>`
+				)
+			);
+			return `<select class="form-control input-xs nex-type" data-name="${esc(
+				r.name
+			)}" style="height:26px;padding:2px 4px;font-size:12px">${opts.join("")}</select>`;
+		};
 
-    const refreshCounts = () => {
-        const pages = Math.max(1, Math.ceil(state.total / PAGE_LEN));
-        $body.find('.nex-count').text(`${state.total} file(s) · ${selected.size} selected`);
-        $body.find('.nex-pageinfo').text(`Page ${state.page} of ${pages}`);
-        $body.find('.nex-prev').prop('disabled', state.page <= 1);
-        $body.find('.nex-next').prop('disabled', state.page >= pages);
-        const onPage = state.rows.filter(r => !r.file_missing);
-        $body.find('.nex-all').prop('checked', onPage.length && onPage.every(r => selected.has(r.name)));
-        d.get_primary_btn().text(`Update ${selected.size} selected`).prop('disabled', !selected.size);
-    };
+		const refreshCounts = () => {
+			const pages = Math.max(1, Math.ceil(state.total / PAGE_LEN));
+			$body.find(".nex-count").text(`${state.total} file(s) · ${selected.size} selected`);
+			$body.find(".nex-pageinfo").text(`Page ${state.page} of ${pages}`);
+			$body.find(".nex-prev").prop("disabled", state.page <= 1);
+			$body.find(".nex-next").prop("disabled", state.page >= pages);
+			const onPage = state.rows.filter((r) => !r.file_missing);
+			$body
+				.find(".nex-all")
+				.prop("checked", onPage.length && onPage.every((r) => selected.has(r.name)));
+			d.get_primary_btn()
+				.text(`Update ${selected.size} selected`)
+				.prop("disabled", !selected.size);
+		};
 
-    const render = () => {
-        $body.find('.nex-rows').html(state.rows.map(r => {
-            const typeNow = chosen[r.name] ?? r.detected ?? '';
-            const detectedNote = r.file_missing ? '<div style="color:var(--red-600)">File missing</div>'
-                : r.detected ? `<div class="text-muted" style="font-size:10px">detected: ${esc(r.detected.toUpperCase())}</div>`
-                : '<div style="color:var(--orange-600);font-size:10px">not detected</div>';
-            return `<tr>
+		const render = () => {
+			$body.find(".nex-rows").html(
+				state.rows
+					.map((r) => {
+						const typeNow = chosen[r.name] ?? r.detected ?? "";
+						const detectedNote = r.file_missing
+							? '<div style="color:var(--red-600)">File missing</div>'
+							: r.detected
+							? `<div class="text-muted" style="font-size:10px">detected: ${esc(
+									r.detected.toUpperCase()
+							  )}</div>`
+							: '<div style="color:var(--orange-600);font-size:10px">not detected</div>';
+						return `<tr>
               <td><input type="checkbox" class="nex-cb" data-name="${esc(r.name)}"
-                  ${selected.has(r.name) ? 'checked' : ''} ${r.file_missing ? 'disabled' : ''}></td>
+                  ${selected.has(r.name) ? "checked" : ""} ${
+							r.file_missing ? "disabled" : ""
+						}></td>
               <td style="word-break:break-all">${esc(r.original_filename || r.file)}
-                  <div class="text-muted" style="font-size:10px">${esc(r.name)} · ${esc(r.source || '')}${r.parseable ? '' : ' · Needs Review'}</div></td>
+                  <div class="text-muted" style="font-size:10px">${esc(r.name)} · ${esc(
+							r.source || ""
+						)}${r.parseable ? "" : " · Needs Review"}</div></td>
               <td>${esc(r.fund_name)}</td>
               <td>${esc(r.financial_year)} ${esc(r.quarter)}</td>
               <td>${esc(r.category)}</td>
-              <td>${r.file_missing ? '' : typeSelect(r)}${detectedNote}</td>
+              <td>${r.file_missing ? "" : typeSelect(r)}${detectedNote}</td>
               <td style="white-space:nowrap">
                 <button class="btn btn-default btn-xs nex-preview" data-name="${esc(r.name)}"
-                    ${r.file_missing || !typeNow ? 'disabled' : ''}>👁 Preview</button>
+                    ${r.file_missing || !typeNow ? "disabled" : ""}>👁 Preview</button>
                 <button class="btn btn-primary btn-xs nex-one" data-name="${esc(r.name)}"
-                    ${r.file_missing || !typeNow ? 'disabled' : ''}>Update</button>
+                    ${r.file_missing || !typeNow ? "disabled" : ""}>Update</button>
               </td></tr>`;
-        }).join('') || '<tr><td colspan="7" class="text-center text-muted">No files without an extension 🎉</td></tr>');
-        refreshCounts();
-    };
+					})
+					.join("") ||
+					'<tr><td colspan="7" class="text-center text-muted">No files without an extension 🎉</td></tr>'
+			);
+			refreshCounts();
+		};
 
-    const load = () => {
-        $body.find('.nex-rows').html('<tr><td colspan="7" class="text-center text-muted">Loading…</td></tr>');
-        frappe.call({
-            method: `${API}.get_no_extension_documents`,
-            args: { page: state.page, page_length: PAGE_LEN, search: state.search },
-            callback: r => {
-                const m = r.message || {};
-                state.total = m.total || 0;
-                state.rows = m.rows || [];
-                // Went past the last page (e.g. after fixing its last files) → step back
-                if (!state.rows.length && state.page > 1 && state.total) { state.page--; load(); return; }
-                render();
-            },
-        });
-    };
+		const load = () => {
+			$body
+				.find(".nex-rows")
+				.html('<tr><td colspan="7" class="text-center text-muted">Loading…</td></tr>');
+			frappe.call({
+				method: `${API}.get_no_extension_documents`,
+				args: { page: state.page, page_length: PAGE_LEN, search: state.search },
+				callback: (r) => {
+					const m = r.message || {};
+					state.total = m.total || 0;
+					state.rows = m.rows || [];
+					// Went past the last page (e.g. after fixing its last files) → step back
+					if (!state.rows.length && state.page > 1 && state.total) {
+						state.page--;
+						load();
+						return;
+					}
+					render();
+				},
+			});
+		};
 
-    const runFix = items => {
-        frappe.call({
-            method: `${API}.fix_document_extensions`,
-            args: { items: JSON.stringify(items) },
-            freeze: true, freeze_message: 'Updating files…',
-            callback: r => {
-                const m = r.message || {};
-                items.forEach(i => { selected.delete(i.name); delete chosen[i.name]; });
-                (m.failed || []).length
-                    ? frappe.msgprint({
-                        title: `${m.fixed} updated, ${m.failed.length} failed`, indicator: 'orange',
-                        message: m.failed.map(f => `<div><b>${esc(f.name)}</b>: ${esc(f.error)}</div>`).join(''),
-                    })
-                    : frappe.show_alert({ message: `${m.fixed} file(s) updated`, indicator: 'green' });
-                load();
-                if (typeof fetchDocuments === 'function') fetchDocuments();   // refresh dashboard list
-            },
-        });
-    };
+		const runFix = (items) => {
+			frappe.call({
+				method: `${API}.fix_document_extensions`,
+				args: { items: JSON.stringify(items) },
+				freeze: true,
+				freeze_message: "Updating files…",
+				callback: (r) => {
+					const m = r.message || {};
+					items.forEach((i) => {
+						selected.delete(i.name);
+						delete chosen[i.name];
+					});
+					(m.failed || []).length
+						? frappe.msgprint({
+								title: `${m.fixed} updated, ${m.failed.length} failed`,
+								indicator: "orange",
+								message: m.failed
+									.map(
+										(f) => `<div><b>${esc(f.name)}</b>: ${esc(f.error)}</div>`
+									)
+									.join(""),
+						  })
+						: frappe.show_alert({
+								message: `${m.fixed} file(s) updated`,
+								indicator: "green",
+						  });
+					load();
+					if (typeof fetchDocuments === "function") fetchDocuments(); // refresh dashboard list
+				},
+			});
+		};
 
-    const rowBy = name => state.rows.find(r => r.name === name);
-    let searchTimer;
-    $body.on('input', '.nex-search', e => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => { state.search = e.target.value.trim(); state.page = 1; load(); }, 350);
-    });
-    $body.on('change', '.nex-type', e => {
-        const name = e.target.dataset.name;
-        chosen[name] = e.target.value;
-        if (selected.has(name)) selected.set(name, e.target.value);
-        render();
-    });
-    $body.on('change', '.nex-cb', e => {
-        const r = rowBy(e.target.dataset.name);
-        e.target.checked ? selected.set(r.name, chosen[r.name] ?? r.detected ?? '') : selected.delete(r.name);
-        refreshCounts();
-    });
-    $body.on('change', '.nex-all', e => {
-        state.rows.filter(r => !r.file_missing).forEach(r =>
-            e.target.checked ? selected.set(r.name, chosen[r.name] ?? r.detected ?? '') : selected.delete(r.name));
-        render();
-    });
-    $body.on('click', '.nex-one', e => {
-        const r = rowBy(e.currentTarget.dataset.name);
-        const ext = chosen[r.name] ?? r.detected;
-        frappe.confirm(`Save <b>${esc(r.original_filename || r.name)}</b> as <b>.${esc(ext)}</b>?`,
-            () => runFix([{ name: r.name, ext }]));
-    });
-    $body.on('click', '.nex-preview', e => {
-        const r = rowBy(e.currentTarget.dataset.name);
-        openPreviewPanel(r.file, r.original_filename || r.name, {
-            fund: r.fund_name, fy: r.financial_year, qtr: r.quarter, cat: r.category,
-            ext: chosen[r.name] ?? r.detected,
-        });
-    });
-    $body.on('click', '.nex-prev', () => { if (state.page > 1) { state.page--; load(); } });
-    $body.on('click', '.nex-next', () => { state.page++; load(); });
+		const rowBy = (name) => state.rows.find((r) => r.name === name);
+		let searchTimer;
+		$body.on("input", ".nex-search", (e) => {
+			clearTimeout(searchTimer);
+			searchTimer = setTimeout(() => {
+				state.search = e.target.value.trim();
+				state.page = 1;
+				load();
+			}, 350);
+		});
+		$body.on("change", ".nex-type", (e) => {
+			const name = e.target.dataset.name;
+			chosen[name] = e.target.value;
+			if (selected.has(name)) selected.set(name, e.target.value);
+			render();
+		});
+		$body.on("change", ".nex-cb", (e) => {
+			const r = rowBy(e.target.dataset.name);
+			e.target.checked
+				? selected.set(r.name, chosen[r.name] ?? r.detected ?? "")
+				: selected.delete(r.name);
+			refreshCounts();
+		});
+		$body.on("change", ".nex-all", (e) => {
+			state.rows
+				.filter((r) => !r.file_missing)
+				.forEach((r) =>
+					e.target.checked
+						? selected.set(r.name, chosen[r.name] ?? r.detected ?? "")
+						: selected.delete(r.name)
+				);
+			render();
+		});
+		$body.on("click", ".nex-one", (e) => {
+			const r = rowBy(e.currentTarget.dataset.name);
+			const ext = chosen[r.name] ?? r.detected;
+			frappe.confirm(
+				`Save <b>${esc(r.original_filename || r.name)}</b> as <b>.${esc(ext)}</b>?`,
+				() => runFix([{ name: r.name, ext }])
+			);
+		});
+		$body.on("click", ".nex-preview", (e) => {
+			const r = rowBy(e.currentTarget.dataset.name);
+			openPreviewPanel(r.file, r.original_filename || r.name, {
+				fund: r.fund_name,
+				fy: r.financial_year,
+				qtr: r.quarter,
+				cat: r.category,
+				ext: chosen[r.name] ?? r.detected,
+			});
+		});
+		$body.on("click", ".nex-prev", () => {
+			if (state.page > 1) {
+				state.page--;
+				load();
+			}
+		});
+		$body.on("click", ".nex-next", () => {
+			state.page++;
+			load();
+		});
 
-    d.show();
-    load();
-}
+		d.show();
+		load();
+	}
 
-/* Also override after page renders */
-setTimeout(() => {
-    $(wrapper).parents('.page-content, .container, .container-fluid').css({
-        'max-width': '100%', 'width': '100%', 'padding-left': '0', 'padding-right': '0'
-    });
-}, 100);
+	/* Also override after page renders */
+	setTimeout(() => {
+		$(wrapper).parents(".page-content, .container, .container-fluid").css({
+			"max-width": "100%",
+			width: "100%",
+			"padding-left": "0",
+			"padding-right": "0",
+		});
+	}, 100);
 
-page.main.html(`
+	page.main.html(`
 <div class="fdd-wrap">
 
   <!-- PAGE HEADER -->
@@ -2364,342 +2556,492 @@ page.main.html(`
 </div><!-- /.fdd-wrap -->
 `);
 
-// ── STATE ─────────────────────────────────────────────────────────────────────
-let allRows = [], filteredRows = [], reviewRows = [];
-let allCats = [];
+	// ── STATE ─────────────────────────────────────────────────────────────────────
+	let allRows = [],
+		filteredRows = [],
+		reviewRows = [];
+	let allCats = [];
 
+	// Returns "CODE — Name" if a category name exists (even if same as code when user updates it)
+	// Once the user sets a proper name in Document Category, it will show automatically.
+	function _catLabel(code) {
+		if (!code) return "";
+		const doc = allCats.find((c) => c.category_code === code);
+		if (doc && doc.category_name && doc.category_name.trim() && doc.category_name !== code) {
+			return `${code} — ${doc.category_name}`;
+		}
+		return code;
+	}
+	let allAssetHeads = []; // [{id, label, shortcode}]
+	let subHeadCache = {}; // { asset_head_id: [{id, label}] }
+	let sortCol = "creation",
+		sortAsc = false;
+	let currentPage = 1,
+		currentTab = "clean";
+	const PAGE_SIZE = 50;
+	const MONTH_ORDER = [
+		"Apr",
+		"May",
+		"Jun",
+		"Jul",
+		"Aug",
+		"Sep",
+		"Oct",
+		"Nov",
+		"Dec",
+		"Jan",
+		"Feb",
+		"Mar",
+	];
+	const QTR_ORDER = ["Q1", "Q2", "Q3", "Q4"];
+	const selections = {
+		ah: new Set(),
+		sh: new Set(),
+		fund: new Set(),
+		fy: new Set(),
+		qtr: new Set(),
+		mon: new Set(),
+		cat: new Set(),
+		ext: new Set(),
+		"comp-fy": new Set(),
+		"comp-fund": new Set(),
+		"comp-cat": new Set(),
+	};
 
-// Returns "CODE — Name" if a category name exists (even if same as code when user updates it)
-// Once the user sets a proper name in Document Category, it will show automatically.
-function _catLabel(code) {
-    if (!code) return '';
-    const doc = allCats.find(c => c.category_code === code);
-    if (doc && doc.category_name && doc.category_name.trim() && doc.category_name !== code) {
-        return `${code} — ${doc.category_name}`;
-    }
-    return code;
-}
-let allAssetHeads = [];           // [{id, label, shortcode}]
-let subHeadCache  = {};           // { asset_head_id: [{id, label}] }
-let sortCol = 'creation', sortAsc = false;
-let currentPage = 1, currentTab = 'clean';
-const PAGE_SIZE   = 50;
-const MONTH_ORDER = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
-const QTR_ORDER   = ['Q1','Q2','Q3','Q4'];
-const selections  = { ah: new Set(), sh: new Set(), fund: new Set(), fy: new Set(), qtr: new Set(), mon: new Set(), cat: new Set(), ext: new Set(), 'comp-fy': new Set(), 'comp-fund': new Set(), 'comp-cat': new Set() };
+	// ── TABS ──────────────────────────────────────────────────────────────────────
+	document.querySelectorAll(".fdd-tab").forEach((tab) => {
+		tab.addEventListener("click", () => {
+			document.querySelectorAll(".fdd-tab").forEach((t) => t.classList.remove("active"));
+			tab.classList.add("active");
+			currentTab = tab.dataset.tab;
+			switchTab();
+		});
+	});
 
-// ── TABS ──────────────────────────────────────────────────────────────────────
-document.querySelectorAll('.fdd-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-        document.querySelectorAll('.fdd-tab').forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        currentTab = tab.dataset.tab;
-        switchTab();
-    });
-});
+	function switchTab() {
+		const isReview = currentTab === "review";
+		const isCompliance = currentTab === "compliance";
+		const isEmail = currentTab === "email";
+		const isData = !isReview && !isCompliance && !isEmail;
+		const isAll = currentTab === "all";
 
-function switchTab() {
-    const isReview     = currentTab === 'review';
-    const isCompliance = currentTab === 'compliance';
-    const isEmail      = currentTab === 'email';
-    const isData       = !isReview && !isCompliance && !isEmail;
-    const isAll        = currentTab === 'all';
+		document.getElementById("fdd-filter-bar").style.display = isData ? "" : "none";
+		document.getElementById("fdd-main-bulk").style.display =
+			isData && mainSelected.size ? "flex" : "none";
+		document.getElementById("fdd-results-panel").style.display = isData ? "" : "none";
+		document.getElementById("fdd-charts").style.display =
+			isData && filteredRows.length ? "grid" : "none";
+		document.getElementById("fdd-charts-toggle").style.display =
+			isData && filteredRows.length ? "flex" : "none";
+		document.getElementById("fdd-review-panel").style.display = isReview ? "" : "none";
+		document.getElementById("fdd-compliance-panel").style.display = isCompliance ? "" : "none";
+		document.getElementById("fdd-email-panel").style.display = isEmail ? "" : "none";
+		// Show Action column only on All Documents tab
+		document
+			.querySelectorAll(".c-action-col")
+			.forEach((el) => (el.style.display = isAll ? "" : "none"));
 
-    document.getElementById('fdd-filter-bar').style.display       = isData ? '' : 'none';
-    document.getElementById('fdd-main-bulk').style.display         = (isData && mainSelected.size) ? 'flex' : 'none';
-    document.getElementById('fdd-results-panel').style.display     = isData ? '' : 'none';
-    document.getElementById('fdd-charts').style.display            = isData && filteredRows.length ? 'grid' : 'none';
-    document.getElementById('fdd-charts-toggle').style.display     = isData && filteredRows.length ? 'flex' : 'none';
-    document.getElementById('fdd-review-panel').style.display      = isReview ? '' : 'none';
-    document.getElementById('fdd-compliance-panel').style.display  = isCompliance ? '' : 'none';
-    document.getElementById('fdd-email-panel').style.display       = isEmail ? '' : 'none';
-    // Show Action column only on All Documents tab
-    document.querySelectorAll('.c-action-col').forEach(el => el.style.display = isAll ? '' : 'none');
+		if (isReview) renderReviewTable();
+		else if (isCompliance) renderComplianceTab();
+		else if (isEmail) renderEmailLog();
+		else applyFilters();
+	}
 
-    if (isReview)          renderReviewTable();
-    else if (isCompliance) renderComplianceTab();
-    else if (isEmail)      renderEmailLog();
-    else                   applyFilters();
-}
+	// ── TRIGGER LABEL — canvas-based smart truncation ─────────────────────────────
+	// Uses OffscreenCanvas when available, falls back to a hidden <canvas>.
+	const _ms_canvas =
+		typeof OffscreenCanvas !== "undefined"
+			? new OffscreenCanvas(0, 0)
+			: document.createElement("canvas");
+	const _ms_ctx = _ms_canvas.getContext("2d");
 
-// ── TRIGGER LABEL — canvas-based smart truncation ─────────────────────────────
-// Uses OffscreenCanvas when available, falls back to a hidden <canvas>.
-const _ms_canvas = (typeof OffscreenCanvas !== 'undefined')
-    ? new OffscreenCanvas(0, 0)
-    : document.createElement('canvas');
-const _ms_ctx = _ms_canvas.getContext('2d');
+	function _measureText(text) {
+		_ms_ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
+		return _ms_ctx.measureText(text).width;
+	}
 
-function _measureText(text) {
-    _ms_ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
-    return _ms_ctx.measureText(text).width;
-}
+	/**
+	 * Writes the smartest possible label into `trigger`:
+	 *  - 0 selected  → defaultLabel (gray)
+	 *  - 1 selected  → the value itself
+	 *  - N selected  → "Val1, Val2 +N more" — as many values as fit the trigger width,
+	 *                  with a "+N more" suffix reserving space in the measurement loop.
+	 * Always sets `title` to the full comma-separated list for native tooltip.
+	 */
+	function _buildTriggerLabel(trigger, values, defaultLabel) {
+		if (!values.length) {
+			trigger.textContent = defaultLabel;
+			trigger.classList.remove("has-sel");
+			trigger.removeAttribute("title");
+			return;
+		}
 
-/**
- * Writes the smartest possible label into `trigger`:
- *  - 0 selected  → defaultLabel (gray)
- *  - 1 selected  → the value itself
- *  - N selected  → "Val1, Val2 +N more" — as many values as fit the trigger width,
- *                  with a "+N more" suffix reserving space in the measurement loop.
- * Always sets `title` to the full comma-separated list for native tooltip.
- */
-function _buildTriggerLabel(trigger, values, defaultLabel) {
-    if (!values.length) {
-        trigger.textContent = defaultLabel;
-        trigger.classList.remove('has-sel');
-        trigger.removeAttribute('title');
-        return;
-    }
+		values = values.map((v) => (v === NO_EXT ? "No Extension" : v));
+		trigger.classList.add("has-sel");
+		trigger.title = values.join(", "); // native hover tooltip shows everything
 
-    values = values.map(v => v === NO_EXT ? 'No Extension' : v);
-    trigger.classList.add('has-sel');
-    trigger.title = values.join(', ');   // native hover tooltip shows everything
+		if (values.length === 1) {
+			trigger.textContent = values[0];
+			return;
+		}
 
-    if (values.length === 1) {
-        trigger.textContent = values[0];
-        return;
-    }
+		// Available px inside the trigger.
+		// Trigger has: padding-left 11px + padding-right 28px (arrow) + 6px buffer = 45px overhead.
+		const avail = (trigger.offsetWidth || 180) - 45;
 
-    // Available px inside the trigger.
-    // Trigger has: padding-left 11px + padding-right 28px (arrow) + 6px buffer = 45px overhead.
-    const avail = (trigger.offsetWidth || 180) - 45;
+		let shown = 0;
+		let runW = 0;
 
-    let shown   = 0;
-    let runW    = 0;
+		for (let i = 0; i < values.length; i++) {
+			const sep = i === 0 ? "" : ", ";
+			const chunk = sep + values[i];
+			const chunkW = _measureText(chunk);
+			const left = values.length - i - 1;
+			// Pre-measure the "+N more" suffix that would appear after this item
+			const moreW = left > 0 ? _measureText(` +${left} more`) : 0;
 
-    for (let i = 0; i < values.length; i++) {
-        const sep    = i === 0 ? '' : ', ';
-        const chunk  = sep + values[i];
-        const chunkW = _measureText(chunk);
-        const left   = values.length - i - 1;
-        // Pre-measure the "+N more" suffix that would appear after this item
-        const moreW  = left > 0 ? _measureText(` +${left} more`) : 0;
+			if (runW + chunkW + moreW <= avail) {
+				runW += chunkW;
+				shown = i + 1;
+			} else {
+				break;
+			}
+		}
 
-        if (runW + chunkW + moreW <= avail) {
-            runW += chunkW;
-            shown = i + 1;
-        } else {
-            break;
-        }
-    }
+		// Always display at least the first value even if it overflows
+		if (shown === 0) shown = 1;
 
-    // Always display at least the first value even if it overflows
-    if (shown === 0) shown = 1;
+		const hidden = values.length - shown;
+		trigger.textContent =
+			values.slice(0, shown).join(", ") + (hidden > 0 ? ` +${hidden} more` : "");
+	}
 
-    const hidden = values.length - shown;
-    trigger.textContent = values.slice(0, shown).join(', ') + (hidden > 0 ? ` +${hidden} more` : '');
-}
+	// ── MULTISELECT ───────────────────────────────────────────────────────────────
+	function makeMultiselect(triggerId, dropId, itemsId, key, searchId) {
+		const trigger = document.getElementById(triggerId);
+		const drop = document.getElementById(dropId);
+		const itemsEl = document.getElementById(itemsId);
 
-// ── MULTISELECT ───────────────────────────────────────────────────────────────
-function makeMultiselect(triggerId, dropId, itemsId, key, searchId) {
-    const trigger = document.getElementById(triggerId);
-    const drop    = document.getElementById(dropId);
-    const itemsEl = document.getElementById(itemsId);
+		trigger.addEventListener("click", (e) => {
+			e.stopPropagation();
+			document.querySelectorAll(".fdd-ms-dropdown.open").forEach((d) => {
+				if (d !== drop) d.classList.remove("open");
+			});
+			drop.classList.toggle("open");
+		});
+		drop.addEventListener("click", (e) => e.stopPropagation());
 
-    trigger.addEventListener('click', e => {
-        e.stopPropagation();
-        document.querySelectorAll('.fdd-ms-dropdown.open').forEach(d => { if (d !== drop) d.classList.remove('open'); });
-        drop.classList.toggle('open');
-    });
-    drop.addEventListener('click', e => e.stopPropagation());
+		// Current search text is kept here so it can be reapplied after every
+		// populate() rebuild (populate() wipes and recreates the item nodes on
+		// each filter change, which used to silently drop the active search).
+		let searchQuery = "";
+		const applySearchFilter = () => {
+			if (!searchId) return;
+			itemsEl.querySelectorAll(".fdd-ms-item").forEach((item) => {
+				item.style.display = item.dataset.val.toLowerCase().includes(searchQuery)
+					? ""
+					: "none";
+			});
+		};
+		if (searchId) {
+			document.getElementById(searchId).addEventListener("input", function () {
+				searchQuery = this.value.toLowerCase();
+				applySearchFilter();
+			});
+		}
 
-    // Current search text is kept here so it can be reapplied after every
-    // populate() rebuild (populate() wipes and recreates the item nodes on
-    // each filter change, which used to silently drop the active search).
-    let searchQuery = '';
-    const applySearchFilter = () => {
-        if (!searchId) return;
-        itemsEl.querySelectorAll('.fdd-ms-item').forEach(item => {
-            item.style.display = item.dataset.val.toLowerCase().includes(searchQuery) ? '' : 'none';
-        });
-    };
-    if (searchId) {
-        document.getElementById(searchId).addEventListener('input', function() {
-            searchQuery = this.value.toLowerCase();
-            applySearchFilter();
-        });
-    }
+		const labels = {
+			ah: "All Asset Classes",
+			sh: "All Sub Asset Classes",
+			fund: "All Funds",
+			fy: "All Years",
+			qtr: "All Quarters",
+			mon: "All Months",
+			cat: "All Categories",
+			ext: "All Extensions",
+			"comp-fy": "All Years",
+			"comp-fund": "All Funds",
+			"comp-cat": "All Categories",
+		};
 
-    const labels = { ah:'All Asset Classes', sh:'All Sub Asset Classes', fund:'All Funds', fy:'All Years', qtr:'All Quarters', mon:'All Months', cat:'All Categories', ext:'All Extensions', 'comp-fy':'All Years', 'comp-fund':'All Funds', 'comp-cat':'All Categories' };
+		// Central refresh — called after every toggle, clear, and window-resize
+		const refresh = () => _buildTriggerLabel(trigger, [...selections[key]], labels[key]);
 
-    // Central refresh — called after every toggle, clear, and window-resize
-    const refresh = () => _buildTriggerLabel(trigger, [...selections[key]], labels[key]);
+		const selectAllBtn = drop.querySelector(".fdd-ms-selectall");
+		const clearAllBtn = drop.querySelector(".fdd-ms-clearall");
+		if (selectAllBtn) {
+			selectAllBtn.addEventListener("click", () => {
+				itemsEl.querySelectorAll(".fdd-ms-item").forEach((item) => {
+					if (item.style.display === "none") return; // respect active search filter
+					selections[key].add(item.dataset.val);
+					const cb = item.querySelector("input");
+					if (cb) cb.checked = true;
+				});
+				refresh();
+				cascadeFilters();
+			});
+		}
+		if (clearAllBtn) {
+			clearAllBtn.addEventListener("click", () => {
+				selections[key].clear();
+				itemsEl.querySelectorAll("input").forEach((cb) => (cb.checked = false));
+				refresh();
+				cascadeFilters();
+			});
+		}
 
-    const selectAllBtn = drop.querySelector('.fdd-ms-selectall');
-    const clearAllBtn  = drop.querySelector('.fdd-ms-clearall');
-    if (selectAllBtn) {
-        selectAllBtn.addEventListener('click', () => {
-            itemsEl.querySelectorAll('.fdd-ms-item').forEach(item => {
-                if (item.style.display === 'none') return; // respect active search filter
-                selections[key].add(item.dataset.val);
-                const cb = item.querySelector('input');
-                if (cb) cb.checked = true;
-            });
-            refresh();
-            cascadeFilters();
-        });
-    }
-    if (clearAllBtn) {
-        clearAllBtn.addEventListener('click', () => {
-            selections[key].clear();
-            itemsEl.querySelectorAll('input').forEach(cb => cb.checked = false);
-            refresh();
-            cascadeFilters();
-        });
-    }
+		return {
+			populate(values) {
+				itemsEl.innerHTML = "";
+				values.forEach((v) => {
+					// Support both plain strings and {value, label} objects
+					const val = v && typeof v === "object" ? v.value : v;
+					const label = v && typeof v === "object" ? v.label : v;
+					const item = document.createElement("div");
+					item.className = "fdd-ms-item";
+					item.dataset.val = val;
+					const cb = document.createElement("input");
+					cb.type = "checkbox";
+					cb.checked = selections[key].has(val);
+					cb.addEventListener("change", () => {
+						if (cb.checked) selections[key].add(val);
+						else selections[key].delete(val);
+						refresh();
+						cascadeFilters();
+					});
+					item.appendChild(cb);
+					item.appendChild(document.createTextNode(label));
+					item.addEventListener("click", (e) => {
+						if (e.target !== cb) cb.click();
+					});
+					itemsEl.appendChild(item);
+				});
+				applySearchFilter(); // keep the dropdown filtered after a rebuild
+				refresh(); // re-render label after options change (e.g. tab switch)
+			},
+			clear() {
+				selections[key].clear();
+				itemsEl.querySelectorAll("input").forEach((cb) => (cb.checked = false));
+				_buildTriggerLabel(trigger, [], labels[key]);
+			},
+			refresh, // exposed so window-resize can recompute all triggers
+		};
+	}
 
-    return {
-        populate(values) {
-            itemsEl.innerHTML = '';
-            values.forEach(v => {
-                // Support both plain strings and {value, label} objects
-                const val   = (v && typeof v === 'object') ? v.value : v;
-                const label = (v && typeof v === 'object') ? v.label  : v;
-                const item = document.createElement('div');
-                item.className = 'fdd-ms-item'; item.dataset.val = val;
-                const cb = document.createElement('input');
-                cb.type = 'checkbox'; cb.checked = selections[key].has(val);
-                cb.addEventListener('change', () => {
-                    if (cb.checked) selections[key].add(val); else selections[key].delete(val);
-                    refresh();
-                    cascadeFilters();
-                });
-                item.appendChild(cb);
-                item.appendChild(document.createTextNode(label));
-                item.addEventListener('click', e => { if (e.target !== cb) cb.click(); });
-                itemsEl.appendChild(item);
-            });
-            applySearchFilter(); // keep the dropdown filtered after a rebuild
-            refresh(); // re-render label after options change (e.g. tab switch)
-        },
-        clear() {
-            selections[key].clear();
-            itemsEl.querySelectorAll('input').forEach(cb => cb.checked = false);
-            _buildTriggerLabel(trigger, [], labels[key]);
-        },
-        refresh // exposed so window-resize can recompute all triggers
-    };
-}
+	document.addEventListener("click", () =>
+		document
+			.querySelectorAll(".fdd-ms-dropdown.open")
+			.forEach((d) => d.classList.remove("open"))
+	);
 
-document.addEventListener('click', () => document.querySelectorAll('.fdd-ms-dropdown.open').forEach(d => d.classList.remove('open')));
+	const msAh = makeMultiselect(
+		"ms-ah-trigger",
+		"ms-ah-drop",
+		"ms-ah-items",
+		"ah",
+		"ms-ah-search"
+	);
+	const msSh = makeMultiselect(
+		"ms-sh-trigger",
+		"ms-sh-drop",
+		"ms-sh-items",
+		"sh",
+		"ms-sh-search"
+	);
+	const msFund = makeMultiselect(
+		"ms-fund-trigger",
+		"ms-fund-drop",
+		"ms-fund-items",
+		"fund",
+		"ms-fund-search"
+	);
+	const msFy = makeMultiselect(
+		"ms-fy-trigger",
+		"ms-fy-drop",
+		"ms-fy-items",
+		"fy",
+		"ms-fy-search"
+	);
+	const msQtr = makeMultiselect(
+		"ms-qtr-trigger",
+		"ms-qtr-drop",
+		"ms-qtr-items",
+		"qtr",
+		"ms-qtr-search"
+	);
+	const msMon = makeMultiselect(
+		"ms-mon-trigger",
+		"ms-mon-drop",
+		"ms-mon-items",
+		"mon",
+		"ms-mon-search"
+	);
+	const msCat = makeMultiselect(
+		"ms-cat-trigger",
+		"ms-cat-drop",
+		"ms-cat-items",
+		"cat",
+		"ms-cat-search"
+	);
+	const msExt = makeMultiselect(
+		"ms-ext-trigger",
+		"ms-ext-drop",
+		"ms-ext-items",
+		"ext",
+		"ms-ext-search"
+	);
 
-const msAh   = makeMultiselect('ms-ah-trigger','ms-ah-drop','ms-ah-items','ah','ms-ah-search');
-const msSh   = makeMultiselect('ms-sh-trigger','ms-sh-drop','ms-sh-items','sh','ms-sh-search');
-const msFund = makeMultiselect('ms-fund-trigger','ms-fund-drop','ms-fund-items','fund','ms-fund-search');
-const msFy   = makeMultiselect('ms-fy-trigger','ms-fy-drop','ms-fy-items','fy','ms-fy-search');
-const msQtr  = makeMultiselect('ms-qtr-trigger','ms-qtr-drop','ms-qtr-items','qtr','ms-qtr-search');
-const msMon  = makeMultiselect('ms-mon-trigger','ms-mon-drop','ms-mon-items','mon','ms-mon-search');
-const msCat  = makeMultiselect('ms-cat-trigger','ms-cat-drop','ms-cat-items','cat','ms-cat-search');
-const msExt  = makeMultiselect('ms-ext-trigger','ms-ext-drop','ms-ext-items','ext','ms-ext-search');
+	// Recompute "+N more" truncation whenever the viewport is resized
+	window.addEventListener("resize", () => {
+		[msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach((ms) => ms.refresh());
+	});
 
-// Recompute "+N more" truncation whenever the viewport is resized
-window.addEventListener('resize', () => {
-    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach(ms => ms.refresh());
-});
+	// ── FETCH ─────────────────────────────────────────────────────────────────────
+	function fetchDocuments() {
+		frappe.call({
+			method: "endowments.endowments.page.fund_document_upload.fund_document_api.get_all_fund_documents",
+			callback: (r) => {
+				allRows = r.message || [];
+				reviewRows = allRows.filter((x) => !x.parseable);
+				updateKPICards();
+				updateTabBadges();
+				populateFilters();
+				applyFilters();
+			},
+		});
+	}
 
-// ── FETCH ─────────────────────────────────────────────────────────────────────
-function fetchDocuments() {
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.get_all_fund_documents',
-        callback: r => {
-            allRows    = r.message || [];
-            reviewRows = allRows.filter(x => !x.parseable);
-            updateKPICards();
-            updateTabBadges();
-            populateFilters();
-            applyFilters();
-        }
-    });
-}
+	function fetchCategories(cb) {
+		frappe.call({
+			method: "endowments.endowments.page.fund_document_upload.fund_document_api.get_categories",
+			callback: (r) => {
+				allCats = r.message || [];
+				if (cb) cb();
+			},
+		});
+	}
 
-function fetchCategories(cb) {
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.get_categories',
-        callback: r => { allCats = r.message || []; if (cb) cb(); }
-    });
-}
+	function fetchAssetHeads(cb) {
+		frappe.call({
+			method: "endowments.endowments.page.fund_document_upload.fund_document_api.get_asset_heads",
+			callback: (r) => {
+				allAssetHeads = r.message || [];
+				if (cb) cb();
+			},
+		});
+	}
 
-function fetchAssetHeads(cb) {
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.get_asset_heads',
-        callback: r => { allAssetHeads = r.message || []; if (cb) cb(); }
-    });
-}
+	function fetchSubHeads(assetHeadId, cb) {
+		if (!assetHeadId) {
+			cb([]);
+			return;
+		}
+		if (subHeadCache[assetHeadId]) {
+			cb(subHeadCache[assetHeadId]);
+			return;
+		}
+		frappe.call({
+			method: "endowments.endowments.page.fund_document_upload.fund_document_api.get_valid_sub_heads",
+			args: { asset_head_id: assetHeadId },
+			callback: (r) => {
+				subHeadCache[assetHeadId] = r.message || [];
+				cb(subHeadCache[assetHeadId]);
+			},
+		});
+	}
 
-function fetchSubHeads(assetHeadId, cb) {
-    if (!assetHeadId) { cb([]); return; }
-    if (subHeadCache[assetHeadId]) { cb(subHeadCache[assetHeadId]); return; }
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.get_valid_sub_heads',
-        args: { asset_head_id: assetHeadId },
-        callback: r => {
-            subHeadCache[assetHeadId] = r.message || [];
-            cb(subHeadCache[assetHeadId]);
-        }
-    });
-}
+	let allFundStatuses = []; // loaded from Current Fund Status doctype
 
-let allFundStatuses = [];   // loaded from Current Fund Status doctype
+	function fetchFundStatuses(cb) {
+		frappe.call({
+			method: "endowments.endowments.page.fund_document_upload.fund_document_api.get_fund_statuses",
+			callback: (r) => {
+				allFundStatuses = r.message || [];
+				if (cb) cb();
+			},
+		});
+	}
 
-function fetchFundStatuses(cb) {
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.get_fund_statuses',
-        callback: r => { allFundStatuses = r.message || []; if (cb) cb(); }
-    });
-}
+	function buildStatusSelect(selected, style) {
+		const opts = [{ name: "", shortcode: "" }, ...allFundStatuses]
+			.map(
+				(s) =>
+					`<option value="${_esc(s.name)}" ${s.name === selected ? "selected" : ""}>${
+						s.name || "— Status —"
+					}</option>`
+			)
+			.join("");
+		return `<select name="current_fund_status" style="${
+			style || "width:110px"
+		}">${opts}</select>`;
+	}
 
-function buildStatusSelect(selected, style) {
-    const opts = [{ name: '', shortcode: '' }, ...allFundStatuses].map(s =>
-        `<option value="${_esc(s.name)}" ${s.name === selected ? 'selected' : ''}>${s.name || '— Status —'}</option>`
-    ).join('');
-    return `<select name="current_fund_status" style="${style||'width:110px'}">${opts}</select>`;
-}
+	function buildAhSelect(selectedId) {
+		const opts = allAssetHeads
+			.map(
+				(ah) =>
+					`<option value="${_esc(ah.id)}" ${
+						ah.id == selectedId ? "selected" : ""
+					}>${_esc(ah.label)}</option>`
+			)
+			.join("");
+		return `<option value="">— Asset Class —</option>${opts}`;
+	}
 
-function buildAhSelect(selectedId) {
-    const opts = allAssetHeads.map(ah =>
-        `<option value="${_esc(ah.id)}" ${ah.id == selectedId ? 'selected' : ''}>${_esc(ah.label)}</option>`
-    ).join('');
-    return `<option value="">— Asset Class —</option>${opts}`;
-}
+	function buildShSelect(shList, selectedId) {
+		const opts = shList
+			.map(
+				(sh) =>
+					`<option value="${_esc(sh.id)}" ${
+						sh.id == selectedId ? "selected" : ""
+					}>${_esc(sh.label)}</option>`
+			)
+			.join("");
+		return `<option value="">— Sub Asset Class —</option>${opts}`;
+	}
 
-function buildShSelect(shList, selectedId) {
-    const opts = shList.map(sh =>
-        `<option value="${_esc(sh.id)}" ${sh.id == selectedId ? 'selected' : ''}>${_esc(sh.label)}</option>`
-    ).join('');
-    return `<option value="">— Sub Asset Class —</option>${opts}`;
-}
+	// ── KPI CARDS ─────────────────────────────────────────────────────────────────
+	function updateKPICards() {
+		const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+		const lastWeek = allRows.filter(
+			(r) => r.creation && new Date(r.creation) >= weekAgo
+		).length;
 
-// ── KPI CARDS ─────────────────────────────────────────────────────────────────
-function updateKPICards() {
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const lastWeek = allRows.filter(r => r.creation && new Date(r.creation) >= weekAgo).length;
+		document.getElementById("kpi-total").textContent = allRows.length.toLocaleString("en-IN");
+		document.getElementById("kpi-funds").textContent = new Set(
+			allRows.map((r) => r.fund_name).filter(Boolean)
+		).size;
+		document.getElementById("kpi-house").textContent = new Set(
+			allRows.map((r) => (r.fund_name || "").split(" ")[0]).filter(Boolean)
+		).size;
+		document.getElementById("kpi-lastweek").textContent = lastWeek.toLocaleString("en-IN");
+	}
 
-    document.getElementById('kpi-total').textContent    = allRows.length.toLocaleString('en-IN');
-    document.getElementById('kpi-funds').textContent    = new Set(allRows.map(r => r.fund_name).filter(Boolean)).size;
-    document.getElementById('kpi-house').textContent    = new Set(allRows.map(r => (r.fund_name || '').split(' ')[0]).filter(Boolean)).size;
-    document.getElementById('kpi-lastweek').textContent = lastWeek.toLocaleString('en-IN');
-}
+	function showKpiDrillDown(title, rows) {
+		const overlay = document.createElement("div");
+		overlay.className = "fdd-drill-overlay";
+		let visibleRows = rows;
 
-function showKpiDrillDown(title, rows) {
-    const overlay = document.createElement('div');
-    overlay.className = 'fdd-drill-overlay';
-    let visibleRows = rows;
-
-    function buildRows(list) {
-        if (!list.length) return `<div class="fdd-drill-empty">No results found</div>`;
-        return list.map((r, i) => `
+		function buildRows(list) {
+			if (!list.length) return `<div class="fdd-drill-empty">No results found</div>`;
+			return list
+				.map(
+					(r, i) => `
             <div class="fdd-drill-row">
               <span class="fdd-drill-idx">${i + 1}</span>
               <div style="flex:1;min-width:0">
                 <div class="fdd-drill-name">${_esc(r.name)}</div>
-                ${r.sub ? `<div class="fdd-drill-sub">${_esc(r.sub)}</div>` : ''}
+                ${r.sub ? `<div class="fdd-drill-sub">${_esc(r.sub)}</div>` : ""}
               </div>
-              <span class="fdd-drill-count">${r.count} doc${r.count !== 1 ? 's' : ''}</span>
-            </div>`).join('');
-    }
+              <span class="fdd-drill-count">${r.count} doc${r.count !== 1 ? "s" : ""}</span>
+            </div>`
+				)
+				.join("");
+		}
 
-    const hasSub = rows.some(r => r.sub);
+		const hasSub = rows.some((r) => r.sub);
 
-    overlay.innerHTML = `
+		overlay.innerHTML = `
       <div class="fdd-drill-modal">
         <div class="fdd-drill-hdr">
           <span class="fdd-drill-title">${title}</span>
@@ -2714,1033 +3056,1544 @@ function showKpiDrillDown(title, rows) {
         <div class="fdd-drill-body" id="fdd-drill-body">${buildRows(rows)}</div>
       </div>`;
 
-    document.body.appendChild(overlay);
+		document.body.appendChild(overlay);
 
-    overlay.querySelector('.fdd-drill-close').addEventListener('click', () => overlay.remove());
-    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+		overlay
+			.querySelector(".fdd-drill-close")
+			.addEventListener("click", () => overlay.remove());
+		overlay.addEventListener("click", (e) => {
+			if (e.target === overlay) overlay.remove();
+		});
 
-    overlay.querySelector('#fdd-drill-search-input').addEventListener('input', function() {
-        const q = this.value.toLowerCase();
-        visibleRows = q ? rows.filter(r => r.name.toLowerCase().includes(q) || (r.sub||'').toLowerCase().includes(q)) : rows;
-        overlay.querySelector('#fdd-drill-body').innerHTML = buildRows(visibleRows);
-    });
+		overlay.querySelector("#fdd-drill-search-input").addEventListener("input", function () {
+			const q = this.value.toLowerCase();
+			visibleRows = q
+				? rows.filter(
+						(r) =>
+							r.name.toLowerCase().includes(q) ||
+							(r.sub || "").toLowerCase().includes(q)
+				  )
+				: rows;
+			overlay.querySelector("#fdd-drill-body").innerHTML = buildRows(visibleRows);
+		});
 
-    overlay.querySelector('#fdd-drill-dl-btn').addEventListener('click', () => {
-        const headers = hasSub ? ['#','Name','Sub','Docs'] : ['#','Name','Docs'];
-        const csvRows = [
-            headers.join(','),
-            ...visibleRows.map((r, i) => {
-                const cells = hasSub
-                    ? [i+1, `"${(r.name||'').replace(/"/g,'""')}"`, `"${(r.sub||'').replace(/"/g,'""')}"`, r.count]
-                    : [i+1, `"${(r.name||'').replace(/"/g,'""')}"`, r.count];
-                return cells.join(',');
-            })
-        ];
-        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
-        const url  = URL.createObjectURL(blob);
-        const a    = document.createElement('a');
-        a.href     = url;
-        a.download = `${title.replace(/[^a-z0-9]/gi,'_')}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-    });
-}
+		overlay.querySelector("#fdd-drill-dl-btn").addEventListener("click", () => {
+			const headers = hasSub ? ["#", "Name", "Sub", "Docs"] : ["#", "Name", "Docs"];
+			const csvRows = [
+				headers.join(","),
+				...visibleRows.map((r, i) => {
+					const cells = hasSub
+						? [
+								i + 1,
+								`"${(r.name || "").replace(/"/g, '""')}"`,
+								`"${(r.sub || "").replace(/"/g, '""')}"`,
+								r.count,
+						  ]
+						: [i + 1, `"${(r.name || "").replace(/"/g, '""')}"`, r.count];
+					return cells.join(",");
+				}),
+			];
+			const blob = new Blob([csvRows.join("\n")], { type: "text/csv" });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement("a");
+			a.href = url;
+			a.download = `${title.replace(/[^a-z0-9]/gi, "_")}.csv`;
+			a.click();
+			URL.revokeObjectURL(url);
+		});
+	}
 
-function updateTabBadges() {
-    const clean = allRows.filter(r => r.parseable);
-    document.getElementById('tab-badge-clean').textContent  = clean.length;
-    document.getElementById('tab-badge-review').textContent = reviewRows.length;
-    document.getElementById('tab-badge-all').textContent    = allRows.length;
-}
+	function updateTabBadges() {
+		const clean = allRows.filter((r) => r.parseable);
+		document.getElementById("tab-badge-clean").textContent = clean.length;
+		document.getElementById("tab-badge-review").textContent = reviewRows.length;
+		document.getElementById("tab-badge-all").textContent = allRows.length;
+	}
 
-// ── FILTERS ───────────────────────────────────────────────────────────────────
-function populateFilters() {
-    cascadeFilters();
-}
+	// ── FILTERS ───────────────────────────────────────────────────────────────────
+	function populateFilters() {
+		cascadeFilters();
+	}
 
-function cascadeFilters() {
-    const src = currentTab === 'all' ? allRows : allRows.filter(r => r.parseable);
+	function cascadeFilters() {
+		const src = currentTab === "all" ? allRows : allRows.filter((r) => r.parseable);
 
-    // Returns true if row satisfies all active selections except the one named by exceptKey
-    function matchExcept(r, exceptKey) {
-        if (exceptKey !== 'ah'   && selections.ah.size   && !selections.ah.has(r.asset_head_name))  return false;
-        if (exceptKey !== 'sh'   && selections.sh.size   && !selections.sh.has(r.sub_head_name))    return false;
-        if (exceptKey !== 'fund' && selections.fund.size && !selections.fund.has(r.fund_name))      return false;
-        if (exceptKey !== 'fy'   && selections.fy.size   && !selections.fy.has(r.financial_year))   return false;
-        if (exceptKey !== 'qtr'  && selections.qtr.size  && !selections.qtr.has(r.quarter))        return false;
-        if (exceptKey !== 'mon'  && selections.mon.size  && !selections.mon.has(r.month))           return false;
-        if (exceptKey !== 'cat'  && selections.cat.size  && !selections.cat.has(r.category))        return false;
-        if (exceptKey !== 'ext'  && selections.ext.size  && !selections.ext.has(extKey(r))) return false;
-        return true;
-    }
+		// Returns true if row satisfies all active selections except the one named by exceptKey
+		function matchExcept(r, exceptKey) {
+			if (exceptKey !== "ah" && selections.ah.size && !selections.ah.has(r.asset_head_name))
+				return false;
+			if (exceptKey !== "sh" && selections.sh.size && !selections.sh.has(r.sub_head_name))
+				return false;
+			if (exceptKey !== "fund" && selections.fund.size && !selections.fund.has(r.fund_name))
+				return false;
+			if (exceptKey !== "fy" && selections.fy.size && !selections.fy.has(r.financial_year))
+				return false;
+			if (exceptKey !== "qtr" && selections.qtr.size && !selections.qtr.has(r.quarter))
+				return false;
+			if (exceptKey !== "mon" && selections.mon.size && !selections.mon.has(r.month))
+				return false;
+			if (exceptKey !== "cat" && selections.cat.size && !selections.cat.has(r.category))
+				return false;
+			if (exceptKey !== "ext" && selections.ext.size && !selections.ext.has(extKey(r)))
+				return false;
+			return true;
+		}
 
-    const ahVals   = [...new Set(src.filter(r => matchExcept(r,'ah')).map(r => r.asset_head_name).filter(Boolean))].sort();
-    const shVals   = [...new Set(src.filter(r => matchExcept(r,'sh')).map(r => r.sub_head_name).filter(Boolean))].sort();
-    const fundVals = [...new Set(src.filter(r => matchExcept(r,'fund')).map(r => r.fund_name).filter(Boolean))].sort();
-    const fyVals   = [...new Set(src.filter(r => matchExcept(r,'fy')).map(r => r.financial_year).filter(Boolean))].sort().reverse();
-    const catVals  = [...new Set(src.filter(r => matchExcept(r,'cat')).map(r => r.category).filter(Boolean))].sort();
-    const extVals  = [...new Set(src.filter(r => matchExcept(r,'ext')).map(r => extKey(r)))].sort();
+		const ahVals = [
+			...new Set(
+				src
+					.filter((r) => matchExcept(r, "ah"))
+					.map((r) => r.asset_head_name)
+					.filter(Boolean)
+			),
+		].sort();
+		const shVals = [
+			...new Set(
+				src
+					.filter((r) => matchExcept(r, "sh"))
+					.map((r) => r.sub_head_name)
+					.filter(Boolean)
+			),
+		].sort();
+		const fundVals = [
+			...new Set(
+				src
+					.filter((r) => matchExcept(r, "fund"))
+					.map((r) => r.fund_name)
+					.filter(Boolean)
+			),
+		].sort();
+		const fyVals = [
+			...new Set(
+				src
+					.filter((r) => matchExcept(r, "fy"))
+					.map((r) => r.financial_year)
+					.filter(Boolean)
+			),
+		]
+			.sort()
+			.reverse();
+		const catVals = [
+			...new Set(
+				src
+					.filter((r) => matchExcept(r, "cat"))
+					.map((r) => r.category)
+					.filter(Boolean)
+			),
+		].sort();
+		const extVals = [
+			...new Set(src.filter((r) => matchExcept(r, "ext")).map((r) => extKey(r))),
+		].sort();
 
-    // Remove stale selections that are no longer valid given other active filters
-    selections.ah.forEach(v   => { if (!ahVals.includes(v))   selections.ah.delete(v); });
-    selections.sh.forEach(v   => { if (!shVals.includes(v))   selections.sh.delete(v); });
-    selections.fund.forEach(v => { if (!fundVals.includes(v)) selections.fund.delete(v); });
-    selections.fy.forEach(v   => { if (!fyVals.includes(v))   selections.fy.delete(v); });
-    selections.cat.forEach(v  => { if (!catVals.includes(v))  selections.cat.delete(v); });
-    selections.ext.forEach(v  => { if (!extVals.includes(v))  selections.ext.delete(v); });
+		// Remove stale selections that are no longer valid given other active filters
+		selections.ah.forEach((v) => {
+			if (!ahVals.includes(v)) selections.ah.delete(v);
+		});
+		selections.sh.forEach((v) => {
+			if (!shVals.includes(v)) selections.sh.delete(v);
+		});
+		selections.fund.forEach((v) => {
+			if (!fundVals.includes(v)) selections.fund.delete(v);
+		});
+		selections.fy.forEach((v) => {
+			if (!fyVals.includes(v)) selections.fy.delete(v);
+		});
+		selections.cat.forEach((v) => {
+			if (!catVals.includes(v)) selections.cat.delete(v);
+		});
+		selections.ext.forEach((v) => {
+			if (!extVals.includes(v)) selections.ext.delete(v);
+		});
 
-    msAh.populate(ahVals);
-    msSh.populate(shVals);
-    msFund.populate(fundVals);
-    msFy.populate(fyVals);
-    msQtr.populate(['Q1','Q2','Q3','Q4']);
-    msMon.populate(MONTH_ORDER);
-    msCat.populate(catVals.map(code => ({ value: code, label: _catLabel(code) })));
-    msExt.populate(extVals.map(e => ({ value: e, label: e === NO_EXT ? 'No Extension (can\'t preview)' : e.toUpperCase() })));
-}
+		msAh.populate(ahVals);
+		msSh.populate(shVals);
+		msFund.populate(fundVals);
+		msFy.populate(fyVals);
+		msQtr.populate(["Q1", "Q2", "Q3", "Q4"]);
+		msMon.populate(MONTH_ORDER);
+		msCat.populate(catVals.map((code) => ({ value: code, label: _catLabel(code) })));
+		msExt.populate(
+			extVals.map((e) => ({
+				value: e,
+				label: e === NO_EXT ? "No Extension (can't preview)" : e.toUpperCase(),
+			}))
+		);
+	}
 
-function applyFilters() {
-    const src    = currentTab === 'all' ? allRows : allRows.filter(r => r.parseable);
-    const search = document.getElementById('fdd-search').value.toLowerCase().trim();
+	function applyFilters() {
+		const src = currentTab === "all" ? allRows : allRows.filter((r) => r.parseable);
+		const search = document.getElementById("fdd-search").value.toLowerCase().trim();
 
-    filteredRows = src.filter(r => {
-        if (selections.ah.size   && !selections.ah.has(r.asset_head_name)) return false;
-        if (selections.sh.size   && !selections.sh.has(r.sub_head_name)) return false;
-        if (selections.fund.size && !selections.fund.has(r.fund_name)) return false;
-        if (selections.fy.size   && !selections.fy.has(r.financial_year)) return false;
-        if (selections.qtr.size  && !selections.qtr.has(r.quarter)) return false;
-        if (selections.mon.size  && !selections.mon.has(r.month)) return false;
-        if (selections.cat.size  && !selections.cat.has(r.category)) return false;
-        if (selections.ext.size  && !selections.ext.has(extKey(r))) return false;
-        if (search) {
-            const hay = [r.current_fund_status,r.asset_head_name,r.sub_head_name,r.fund_name,r.financial_year,r.month,r.quarter,r.category,r.file_reference,r.original_filename].join(' ').toLowerCase();
-            if (!hay.includes(search)) return false;
-        }
-        return true;
-    });
+		filteredRows = src.filter((r) => {
+			if (selections.ah.size && !selections.ah.has(r.asset_head_name)) return false;
+			if (selections.sh.size && !selections.sh.has(r.sub_head_name)) return false;
+			if (selections.fund.size && !selections.fund.has(r.fund_name)) return false;
+			if (selections.fy.size && !selections.fy.has(r.financial_year)) return false;
+			if (selections.qtr.size && !selections.qtr.has(r.quarter)) return false;
+			if (selections.mon.size && !selections.mon.has(r.month)) return false;
+			if (selections.cat.size && !selections.cat.has(r.category)) return false;
+			if (selections.ext.size && !selections.ext.has(extKey(r))) return false;
+			if (search) {
+				const hay = [
+					r.current_fund_status,
+					r.asset_head_name,
+					r.sub_head_name,
+					r.fund_name,
+					r.financial_year,
+					r.month,
+					r.quarter,
+					r.category,
+					r.file_reference,
+					r.original_filename,
+				]
+					.join(" ")
+					.toLowerCase();
+				if (!hay.includes(search)) return false;
+			}
+			return true;
+		});
 
-    filteredRows.sort((a, b) => {
-        if (sortCol === 'modified' || sortCol === 'creation') {
-            // Date sort — latest first by default
-            const av = (a[sortCol] || ''), bv = (b[sortCol] || '');
-            return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
-        }
-        if (['financial_year','quarter','month'].includes(sortCol)) {
-            const fyD = sortAsc
-                ? (a.financial_year||'').localeCompare(b.financial_year||'')
-                : (b.financial_year||'').localeCompare(a.financial_year||'');
-            if (fyD) return fyD;
-            const qA = QTR_ORDER.indexOf(a.quarter), qB = QTR_ORDER.indexOf(b.quarter);
-            if (qA !== qB) return sortAsc ? qA - qB : qB - qA;
-            const mA = MONTH_ORDER.indexOf(a.month), mB = MONTH_ORDER.indexOf(b.month);
-            return sortAsc ? mA - mB : mB - mA;
-        }
-        const av = (a[sortCol]||'').toString(), bv = (b[sortCol]||'').toString();
-        return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
-    });
+		filteredRows.sort((a, b) => {
+			if (sortCol === "modified" || sortCol === "creation") {
+				// Date sort — latest first by default
+				const av = a[sortCol] || "",
+					bv = b[sortCol] || "";
+				return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+			}
+			if (["financial_year", "quarter", "month"].includes(sortCol)) {
+				const fyD = sortAsc
+					? (a.financial_year || "").localeCompare(b.financial_year || "")
+					: (b.financial_year || "").localeCompare(a.financial_year || "");
+				if (fyD) return fyD;
+				const qA = QTR_ORDER.indexOf(a.quarter),
+					qB = QTR_ORDER.indexOf(b.quarter);
+				if (qA !== qB) return sortAsc ? qA - qB : qB - qA;
+				const mA = MONTH_ORDER.indexOf(a.month),
+					mB = MONTH_ORDER.indexOf(b.month);
+				return sortAsc ? mA - mB : mB - mA;
+			}
+			const av = (a[sortCol] || "").toString(),
+				bv = (b[sortCol] || "").toString();
+			return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+		});
 
-    updateResultsHeader();
-    renderCharts();
-    currentPage = 1;
-    renderPage();
-}
+		updateResultsHeader();
+		renderCharts();
+		currentPage = 1;
+		renderPage();
+	}
 
-function updateResultsHeader() {
-    const n   = filteredRows.length;
-    const src = currentTab === 'all' ? allRows : allRows.filter(r => r.parseable);
-    document.getElementById('fdd-results-title').textContent =
-        n === src.length ? (currentTab === 'clean' ? 'Clean Documents' : 'All Documents') : 'Filtered Results';
-    document.getElementById('fdd-count-chip').textContent = n.toLocaleString('en-IN');
-    document.getElementById('fdd-charts').style.display   = n ? 'grid' : 'none';
-    document.getElementById('fdd-charts-toggle').style.display = n ? 'flex' : 'none';
-}
+	function updateResultsHeader() {
+		const n = filteredRows.length;
+		const src = currentTab === "all" ? allRows : allRows.filter((r) => r.parseable);
+		document.getElementById("fdd-results-title").textContent =
+			n === src.length
+				? currentTab === "clean"
+					? "Clean Documents"
+					: "All Documents"
+				: "Filtered Results";
+		document.getElementById("fdd-count-chip").textContent = n.toLocaleString("en-IN");
+		document.getElementById("fdd-charts").style.display = n ? "grid" : "none";
+		document.getElementById("fdd-charts-toggle").style.display = n ? "flex" : "none";
+	}
 
-// Charts toggle: closed by default; this browser remembers the choice.
-(function setupChartsToggle() {
-    const KEY = 'fdd-charts-open';
-    const btn = document.getElementById('fdd-charts-toggle');
-    const box = document.getElementById('fdd-charts');
-    if (!btn || !box) return;
-    const apply = (open) => {
-        box.classList.toggle('fdd-charts-closed', !open);
-        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        document.getElementById('fdd-charts-toggle-label').textContent = open ? 'Hide charts' : 'Show charts';
-    };
-    let open = false;
-    try { open = localStorage.getItem(KEY) === '1'; } catch (e) { /* storage blocked */ }
-    apply(open);
-    btn.addEventListener('click', () => {
-        open = !open;
-        apply(open);
-        try { localStorage.setItem(KEY, open ? '1' : '0'); } catch (e) { /* storage blocked */ }
-    });
-})();
+	// Charts toggle: closed by default; this browser remembers the choice.
+	(function setupChartsToggle() {
+		const KEY = "fdd-charts-open";
+		const btn = document.getElementById("fdd-charts-toggle");
+		const box = document.getElementById("fdd-charts");
+		if (!btn || !box) return;
+		const apply = (open) => {
+			box.classList.toggle("fdd-charts-closed", !open);
+			btn.setAttribute("aria-expanded", open ? "true" : "false");
+			document.getElementById("fdd-charts-toggle-label").textContent = open
+				? "Hide charts"
+				: "Show charts";
+		};
+		let open = false;
+		try {
+			open = localStorage.getItem(KEY) === "1";
+		} catch (e) {
+			/* storage blocked */
+		}
+		apply(open);
+		btn.addEventListener("click", () => {
+			open = !open;
+			apply(open);
+			try {
+				localStorage.setItem(KEY, open ? "1" : "0");
+			} catch (e) {
+				/* storage blocked */
+			}
+		});
+	})();
 
-// ── CHARTS ────────────────────────────────────────────────────────────────────
-function renderCharts() {
-    if (!filteredRows.length) return;
+	// ── CHARTS ────────────────────────────────────────────────────────────────────
+	function renderCharts() {
+		if (!filteredRows.length) return;
 
-    const qtrCounts = {};
-    QTR_ORDER.forEach(q => qtrCounts[q] = 0);
-    filteredRows.forEach(r => { if (r.quarter) qtrCounts[r.quarter] = (qtrCounts[r.quarter]||0)+1; });
-    const qtrEntries = Object.entries(qtrCounts).filter(([,v])=>v);
-    renderBarChart('chart-qtr', qtrEntries, 'teal');
-    document.getElementById('chart-qtr-total').textContent = filteredRows.length + ' docs';
+		const qtrCounts = {};
+		QTR_ORDER.forEach((q) => (qtrCounts[q] = 0));
+		filteredRows.forEach((r) => {
+			if (r.quarter) qtrCounts[r.quarter] = (qtrCounts[r.quarter] || 0) + 1;
+		});
+		const qtrEntries = Object.entries(qtrCounts).filter(([, v]) => v);
+		renderBarChart("chart-qtr", qtrEntries, "teal");
+		document.getElementById("chart-qtr-total").textContent = filteredRows.length + " docs";
 
-    const fundCounts = {};
-    filteredRows.forEach(r => { if (r.fund_name) fundCounts[r.fund_name] = (fundCounts[r.fund_name]||0)+1; });
-    const fundEntries = Object.entries(fundCounts).sort((a,b)=>b[1]-a[1]).slice(0,6);
-    renderBarChart('chart-fund', fundEntries, 'blue');
-    document.getElementById('chart-fund-total').textContent = fundEntries.length + ' funds';
+		const fundCounts = {};
+		filteredRows.forEach((r) => {
+			if (r.fund_name) fundCounts[r.fund_name] = (fundCounts[r.fund_name] || 0) + 1;
+		});
+		const fundEntries = Object.entries(fundCounts)
+			.sort((a, b) => b[1] - a[1])
+			.slice(0, 6);
+		renderBarChart("chart-fund", fundEntries, "blue");
+		document.getElementById("chart-fund-total").textContent = fundEntries.length + " funds";
 
-    const catCounts = {};
-    filteredRows.forEach(r => { if (r.category) catCounts[r.category] = (catCounts[r.category]||0)+1; });
-    const catEntries = Object.entries(catCounts).sort((a,b)=>b[1]-a[1]).slice(0,6)
-        .map(([code, count]) => [_catLabel(code), count]);
-    renderBarChart('chart-cat', catEntries, 'violet');
-    document.getElementById('chart-cat-total').textContent = catEntries.length + ' types';
-}
+		const catCounts = {};
+		filteredRows.forEach((r) => {
+			if (r.category) catCounts[r.category] = (catCounts[r.category] || 0) + 1;
+		});
+		const catEntries = Object.entries(catCounts)
+			.sort((a, b) => b[1] - a[1])
+			.slice(0, 6)
+			.map(([code, count]) => [_catLabel(code), count]);
+		renderBarChart("chart-cat", catEntries, "violet");
+		document.getElementById("chart-cat-total").textContent = catEntries.length + " types";
+	}
 
-function renderBarChart(id, entries, color) {
-    const el = document.getElementById(id);
-    if (!entries.length) { el.innerHTML = '<div class="fdd-chart-empty">No data</div>'; return; }
-    const max = Math.max(...entries.map(([,v])=>v)) || 1;
-    el.innerHTML = entries.map(([label, count]) => `
+	function renderBarChart(id, entries, color) {
+		const el = document.getElementById(id);
+		if (!entries.length) {
+			el.innerHTML = '<div class="fdd-chart-empty">No data</div>';
+			return;
+		}
+		const max = Math.max(...entries.map(([, v]) => v)) || 1;
+		el.innerHTML = entries
+			.map(
+				([label, count]) => `
         <div class="fdd-bar-row">
-          <div class="fdd-bar-label" title="${label}">${label.length > 10 ? label.slice(0,9)+'…' : label}</div>
+          <div class="fdd-bar-label" title="${label}">${
+					label.length > 10 ? label.slice(0, 9) + "…" : label
+				}</div>
           <div class="fdd-bar-track">
-            <div class="fdd-bar-fill ${color}" style="width:${Math.round((count/max)*100)}%"></div>
+            <div class="fdd-bar-fill ${color}" style="width:${Math.round(
+					(count / max) * 100
+				)}%"></div>
           </div>
           <div class="fdd-bar-count">${count}</div>
-        </div>`).join('');
-}
+        </div>`
+			)
+			.join("");
+	}
 
-// ── TABLE ─────────────────────────────────────────────────────────────────────
-// original_filename/file_extension can be blank or a bare descriptive name with
-// no ".ext" suffix — fall back to the extension on the actual stored file URL.
-function resolveExt(fileExtension, fileUrl) {
-    if (fileExtension) return fileExtension.toLowerCase();
-    const parts = (fileUrl || '').split('.');
-    if (parts.length < 2) return '';
-    const last = parts.pop();
-    return /^[A-Za-z0-9]{1,5}$/.test(last) ? last.toLowerCase() : '';
-}
+	// ── TABLE ─────────────────────────────────────────────────────────────────────
+	// original_filename/file_extension can be blank or a bare descriptive name with
+	// no ".ext" suffix — fall back to the extension on the actual stored file URL.
+	function resolveExt(fileExtension, fileUrl) {
+		if (fileExtension) return fileExtension.toLowerCase();
+		const parts = (fileUrl || "").split(".");
+		if (parts.length < 2) return "";
+		const last = parts.pop();
+		return /^[A-Za-z0-9]{1,5}$/.test(last) ? last.toLowerCase() : "";
+	}
 
-// Filter key for the Extensions multiselect: files with no resolvable
-// extension (can't be previewed) get their own selectable "No Extension" value.
-var NO_EXT = '__none__';
-function extKey(r) {
-    return resolveExt(r.file_extension, r.file) || NO_EXT;
-}
+	// Filter key for the Extensions multiselect: files with no resolvable
+	// extension (can't be previewed) get their own selectable "No Extension" value.
+	var NO_EXT = "__none__";
+	function extKey(r) {
+		return resolveExt(r.file_extension, r.file) || NO_EXT;
+	}
 
-function extClass(ext) {
-    if (!ext) return 'fdd-ext-other';
-    const e = ext.toLowerCase();
-    if (e === 'pdf') return 'fdd-ext-pdf';
-    if (['xlsx','xls','xlsm'].includes(e)) return 'fdd-ext-xlsx';
-    return 'fdd-ext-other';
-}
+	function extClass(ext) {
+		if (!ext) return "fdd-ext-other";
+		const e = ext.toLowerCase();
+		if (e === "pdf") return "fdd-ext-pdf";
+		if (["xlsx", "xls", "xlsm"].includes(e)) return "fdd-ext-xlsx";
+		return "fdd-ext-other";
+	}
 
-// ── FILE VIEWER — fetch blob → open inline in new tab ─────────────────────────
-// The download_file endpoint sends Content-Disposition: attachment which forces
-// a save dialog. Fetching as a Blob and opening via createObjectURL lets the
-// browser render the file inline (PDF viewer, image viewer, etc.).
-function openFileInTab(fileUrl, filename) {
-    frappe.show_alert({ message: 'Opening file…', indicator: 'blue' });
-    fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
-        credentials: 'same-origin',
-        headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
-    })
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-    .then(blob => {
-        // Wrap in a File (not a plain Blob) so Chrome's built-in PDF/image viewer
-        // uses the real filename — instead of the random blob:// id — as the
-        // suggested name when the user hits its own Download/Save button.
-        const name = _downloadName(filename, fileUrl);
-        const namedFile = new File([blob], name, { type: blob.type });
-        const blobUrl = URL.createObjectURL(namedFile);
-        const tab = window.open(blobUrl, '_blank');
-        if (!tab) {
-            // popup blocked — fall back to a temporary anchor click
-            const a = document.createElement('a');
-            a.href = blobUrl; a.target = '_blank'; document.body.appendChild(a);
-            a.click(); document.body.removeChild(a);
-        }
-        // Revoke after 2 min — long enough for the tab to fully load
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
-    })
-    .catch(() => frappe.show_alert({ message: 'Could not open file', indicator: 'red' }));
-}
-window.openFileInTab = openFileInTab;
+	// ── FILE VIEWER — fetch blob → open inline in new tab ─────────────────────────
+	// The download_file endpoint sends Content-Disposition: attachment which forces
+	// a save dialog. Fetching as a Blob and opening via createObjectURL lets the
+	// browser render the file inline (PDF viewer, image viewer, etc.).
+	function openFileInTab(fileUrl, filename) {
+		frappe.show_alert({ message: "Opening file…", indicator: "blue" });
+		fetch(
+			`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(
+				fileUrl
+			)}`,
+			{
+				credentials: "same-origin",
+				headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
+			}
+		)
+			.then((r) => {
+				if (!r.ok) throw new Error(r.status);
+				return r.blob();
+			})
+			.then((blob) => {
+				// Wrap in a File (not a plain Blob) so Chrome's built-in PDF/image viewer
+				// uses the real filename — instead of the random blob:// id — as the
+				// suggested name when the user hits its own Download/Save button.
+				const name = _downloadName(filename, fileUrl);
+				const namedFile = new File([blob], name, { type: blob.type });
+				const blobUrl = URL.createObjectURL(namedFile);
+				const tab = window.open(blobUrl, "_blank");
+				if (!tab) {
+					// popup blocked — fall back to a temporary anchor click
+					const a = document.createElement("a");
+					a.href = blobUrl;
+					a.target = "_blank";
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+				}
+				// Revoke after 2 min — long enough for the tab to fully load
+				setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
+			})
+			.catch(() => frappe.show_alert({ message: "Could not open file", indicator: "red" }));
+	}
+	window.openFileInTab = openFileInTab;
 
-// Name a downloaded file exactly as shown in the dashboard (original_filename).
-// Only characters no OS allows in a filename are replaced, and the extension of
-// the stored file is appended when original_filename has none.
-function _downloadName(filename, fileUrl) {
-    const stored = decodeURIComponent((fileUrl || '').split('/').pop() || '');
-    let name = (filename || '').trim() || stored || 'document';
-    name = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
-    const ext = (stored.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1];
-    if (ext && !name.toLowerCase().endsWith('.' + ext.toLowerCase())) name += '.' + ext;
-    return name;
-}
+	// Name a downloaded file exactly as shown in the dashboard (original_filename).
+	// Only characters no OS allows in a filename are replaced, and the extension of
+	// the stored file is appended when original_filename has none.
+	function _downloadName(filename, fileUrl) {
+		const stored = decodeURIComponent((fileUrl || "").split("/").pop() || "");
+		let name = (filename || "").trim() || stored || "document";
+		name = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
+		const ext = (stored.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1];
+		if (ext && !name.toLowerCase().endsWith("." + ext.toLowerCase())) name += "." + ext;
+		return name;
+	}
 
-function _fetchFileBlob(fileUrl) {
-    return fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
-        credentials: 'same-origin',
-        headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
-    }).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); });
-}
+	function _fetchFileBlob(fileUrl) {
+		return fetch(
+			`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(
+				fileUrl
+			)}`,
+			{
+				credentials: "same-origin",
+				headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
+			}
+		).then((r) => {
+			if (!r.ok) throw new Error(r.status);
+			return r.blob();
+		});
+	}
 
-function _saveBlob(blob, name) {
-    const blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
-}
+	function _saveBlob(blob, name) {
+		const blobUrl = URL.createObjectURL(blob);
+		const a = document.createElement("a");
+		a.href = blobUrl;
+		a.download = name;
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
+	}
 
-// Fetch as a Blob and save it using the original filename (instead of the
-// blob:// URL's random name, which is what a plain window.open download gets).
-function downloadFileWithName(fileUrl, filename, { quiet = false } = {}) {
-    if (!quiet) frappe.show_alert({ message: 'Downloading…', indicator: 'blue' });
-    return _fetchFileBlob(fileUrl)
-        .then(blob => _saveBlob(blob, _downloadName(filename, fileUrl)))
-        .catch(e => {
-            if (!quiet) frappe.show_alert({ message: 'Could not download file', indicator: 'red' });
-            throw e;
-        });
-}
-window.downloadFileWithName = downloadFileWithName;
+	// Fetch as a Blob and save it using the original filename (instead of the
+	// blob:// URL's random name, which is what a plain window.open download gets).
+	function downloadFileWithName(fileUrl, filename, { quiet = false } = {}) {
+		if (!quiet) frappe.show_alert({ message: "Downloading…", indicator: "blue" });
+		return _fetchFileBlob(fileUrl)
+			.then((blob) => _saveBlob(blob, _downloadName(filename, fileUrl)))
+			.catch((e) => {
+				if (!quiet)
+					frappe.show_alert({ message: "Could not download file", indicator: "red" });
+				throw e;
+			});
+	}
+	window.downloadFileWithName = downloadFileWithName;
 
-function renderPage() {
-    const tbody    = document.getElementById('fdd-tbody');
-    const pageRows = filteredRows.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE);
-    if (!pageRows.length) {
-        tbody.innerHTML = '<tr><td colspan="12" class="fdd-empty"><span class="fdd-empty-icon">🔍</span>No documents found</td></tr>';
-        document.getElementById('fdd-pagination').style.display = 'none';
-        return;
-    }
-    tbody.innerHTML = pageRows.map(r => {
-        const ext   = resolveExt(r.file_extension, r.file);
-        const link  = r.file
-            ? `<a href="#" class="fdd-file-open"
+	function renderPage() {
+		const tbody = document.getElementById("fdd-tbody");
+		const pageRows = filteredRows.slice(
+			(currentPage - 1) * PAGE_SIZE,
+			currentPage * PAGE_SIZE
+		);
+		if (!pageRows.length) {
+			tbody.innerHTML =
+				'<tr><td colspan="12" class="fdd-empty"><span class="fdd-empty-icon">🔍</span>No documents found</td></tr>';
+			document.getElementById("fdd-pagination").style.display = "none";
+			return;
+		}
+		tbody.innerHTML = pageRows
+			.map((r) => {
+				const ext = resolveExt(r.file_extension, r.file);
+				const link = r.file
+					? `<a href="#" class="fdd-file-open"
                    data-file-url="${encodeURIComponent(r.file)}"
-                   data-filename="${_esc(r.original_filename||'')}"
-                   data-status="${_esc(r.current_fund_status||'')}"
-                   data-ah="${_esc(r.asset_head_name||r.asset_head||'')}"
-                   data-sh="${_esc(r.sub_head_name||r.sub_head||'')}"
-                   data-fund="${_esc(r.fund_name||'')}"
-                   data-fy="${_esc(r.financial_year||'')}"
-                   data-qtr="${_esc(r.quarter||'')}"
-                   data-mon="${_esc(r.month||'')}"
-                   data-cat="${_esc(r.category||'')}"
-                   data-ref="${_esc(r.file_reference||'')}"
+                   data-filename="${_esc(r.original_filename || "")}"
+                   data-status="${_esc(r.current_fund_status || "")}"
+                   data-ah="${_esc(r.asset_head_name || r.asset_head || "")}"
+                   data-sh="${_esc(r.sub_head_name || r.sub_head || "")}"
+                   data-fund="${_esc(r.fund_name || "")}"
+                   data-fy="${_esc(r.financial_year || "")}"
+                   data-qtr="${_esc(r.quarter || "")}"
+                   data-mon="${_esc(r.month || "")}"
+                   data-cat="${_esc(r.category || "")}"
+                   data-ref="${_esc(r.file_reference || "")}"
                    data-ext="${_esc(ext)}"
-                   title="${_esc(r.original_filename||'Open')}"><span class="fdd-ext ${extClass(ext)}">${ext ? ext.toUpperCase() : '📄'}</span></a>`
-            : '<span style="color:var(--gray-300)">—</span>';
-        const isSel = mainSelected.has(r.name);
-        return `<tr data-name="${r.name}" class="${isSel ? 'fdd-row-sel' : ''}">
-            <td class="fdd-main-cb-col"><input type="checkbox" class="fdd-main-row-cb" ${isSel ? 'checked' : ''}></td>
+                   title="${_esc(r.original_filename || "Open")}"><span class="fdd-ext ${extClass(
+							ext
+					  )}">${ext ? ext.toUpperCase() : "📄"}</span></a>`
+					: '<span style="color:var(--gray-300)">—</span>';
+				const isSel = mainSelected.has(r.name);
+				return `<tr data-name="${r.name}" class="${isSel ? "fdd-row-sel" : ""}">
+            <td class="fdd-main-cb-col"><input type="checkbox" class="fdd-main-row-cb" ${
+				isSel ? "checked" : ""
+			}></td>
             <td class="c-file">${link}</td>
-            <td class="fund-name fdd-fund-link" data-fund="${_esc(r.fund_name||'')}" title="View all ${_esc(r.fund_name||'')} documents">${_esc(r.fund_name||'—')}</td>
-            <td class="c-fy">${r.financial_year ? `<span class="fdd-fy-chip">${r.financial_year}</span>` : '—'}</td>
-            <td class="c-qtr">${r.quarter ? `<span class="fdd-qtr-chip">${r.quarter}</span>` : '—'}</td>
-            <td class="c-mon">${r.month||'—'}</td>
-            <td class="c-cat">${r.category ? `<span class="fdd-cat-chip" title="${_esc(_catLabel(r.category))}">${_esc(_catLabel(r.category))}</span>` : '—'}</td>
-            <td class="c-status">${r.current_fund_status ? `<span class="fdd-cat-chip">${_esc(r.current_fund_status)}</span>` : '—'}</td>
-            <td class="c-ah">${_esc(r.asset_head_name||r.asset_head||'—')}</td>
-            <td class="c-sh">${_esc(r.sub_head_name||r.sub_head||'—')}</td>
-            <td class="c-ref">${_esc(r.file_reference||'—')}</td>
-            <td class="fdd-action-cell c-action-col">${currentTab === 'all' ? `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename this document">✏ Edit</button>` : ''}</td>
+            <td class="fund-name fdd-fund-link" data-fund="${_esc(
+				r.fund_name || ""
+			)}" title="View all ${_esc(r.fund_name || "")} documents">${_esc(
+					r.fund_name || "—"
+				)}</td>
+            <td class="c-fy">${
+				r.financial_year ? `<span class="fdd-fy-chip">${r.financial_year}</span>` : "—"
+			}</td>
+            <td class="c-qtr">${
+				r.quarter ? `<span class="fdd-qtr-chip">${r.quarter}</span>` : "—"
+			}</td>
+            <td class="c-mon">${r.month || "—"}</td>
+            <td class="c-cat">${
+				r.category
+					? `<span class="fdd-cat-chip" title="${_esc(_catLabel(r.category))}">${_esc(
+							_catLabel(r.category)
+					  )}</span>`
+					: "—"
+			}</td>
+            <td class="c-status">${
+				r.current_fund_status
+					? `<span class="fdd-cat-chip">${_esc(r.current_fund_status)}</span>`
+					: "—"
+			}</td>
+            <td class="c-ah">${_esc(r.asset_head_name || r.asset_head || "—")}</td>
+            <td class="c-sh">${_esc(r.sub_head_name || r.sub_head || "—")}</td>
+            <td class="c-ref">${_esc(r.file_reference || "—")}</td>
+            <td class="fdd-action-cell c-action-col">${
+				currentTab === "all"
+					? `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename this document">✏ Edit</button>`
+					: ""
+			}</td>
         </tr>`;
-    }).join('');
-    renderPagination();
-    syncMainHeadCb();
+			})
+			.join("");
+		renderPagination();
+		syncMainHeadCb();
 
-    // Wire checkboxes for this page's rows
-    tbody.querySelectorAll('.fdd-main-row-cb').forEach(cb => {
-        cb.addEventListener('change', () => {
-            const tr   = cb.closest('tr');
-            const name = tr.dataset.name;
-            if (cb.checked) { mainSelected.add(name); tr.classList.add('fdd-row-sel'); }
-            else            { mainSelected.delete(name); tr.classList.remove('fdd-row-sel'); }
-            syncMainHeadCb();
-            updateMainBulk();
-        });
-    });
+		// Wire checkboxes for this page's rows
+		tbody.querySelectorAll(".fdd-main-row-cb").forEach((cb) => {
+			cb.addEventListener("change", () => {
+				const tr = cb.closest("tr");
+				const name = tr.dataset.name;
+				if (cb.checked) {
+					mainSelected.add(name);
+					tr.classList.add("fdd-row-sel");
+				} else {
+					mainSelected.delete(name);
+					tr.classList.remove("fdd-row-sel");
+				}
+				syncMainHeadCb();
+				updateMainBulk();
+			});
+		});
 
-    // Wire per-row Edit buttons → inline editable row
-    tbody.querySelectorAll('.fdd-main-row-edit').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const name = btn.dataset.name;
-            const r    = allRows.find(x => x.name === name);
-            if (!r) return;
-            const tr = btn.closest('tr');
-            if (tr.classList.contains('fdd-row-editing')) return; // already editing
-            enterEditMode(tr, r);
-        });
-    });
-}
+		// Wire per-row Edit buttons → inline editable row
+		tbody.querySelectorAll(".fdd-main-row-edit").forEach((btn) => {
+			btn.addEventListener("click", () => {
+				const name = btn.dataset.name;
+				const r = allRows.find((x) => x.name === name);
+				if (!r) return;
+				const tr = btn.closest("tr");
+				if (tr.classList.contains("fdd-row-editing")) return; // already editing
+				enterEditMode(tr, r);
+			});
+		});
+	}
 
-function syncMainHeadCb() {
-    const headCb = document.getElementById('fdd-head-cb');
-    if (!headCb) return;
-    const pageNames = [...document.querySelectorAll('#fdd-tbody tr[data-name]')].map(tr => tr.dataset.name);
-    if (!pageNames.length) { headCb.checked = false; headCb.indeterminate = false; return; }
-    const allSel = pageNames.every(n => mainSelected.has(n));
-    const anySel = pageNames.some(n => mainSelected.has(n));
-    headCb.checked       = allSel;
-    headCb.indeterminate = !allSel && anySel;
-}
+	function syncMainHeadCb() {
+		const headCb = document.getElementById("fdd-head-cb");
+		if (!headCb) return;
+		const pageNames = [...document.querySelectorAll("#fdd-tbody tr[data-name]")].map(
+			(tr) => tr.dataset.name
+		);
+		if (!pageNames.length) {
+			headCb.checked = false;
+			headCb.indeterminate = false;
+			return;
+		}
+		const allSel = pageNames.every((n) => mainSelected.has(n));
+		const anySel = pageNames.some((n) => mainSelected.has(n));
+		headCb.checked = allSel;
+		headCb.indeterminate = !allSel && anySel;
+	}
 
-function updateMainBulk() {
-    const n    = mainSelected.size;
-    const bulk = document.getElementById('fdd-main-bulk');
-    if (!bulk) return;
-    const isDataTab = currentTab !== 'review' && currentTab !== 'compliance';
-    bulk.style.display = (n > 0 && isDataTab) ? 'flex' : 'none';
-    const cnt = document.getElementById('fdd-main-bulk-count');
-    if (cnt) cnt.textContent = `${n} row${n !== 1 ? 's' : ''} selected`;
+	function updateMainBulk() {
+		const n = mainSelected.size;
+		const bulk = document.getElementById("fdd-main-bulk");
+		if (!bulk) return;
+		const isDataTab = currentTab !== "review" && currentTab !== "compliance";
+		bulk.style.display = n > 0 && isDataTab ? "flex" : "none";
+		const cnt = document.getElementById("fdd-main-bulk-count");
+		if (cnt) cnt.textContent = `${n} row${n !== 1 ? "s" : ""} selected`;
 
-    // Offer to extend the selection to every filtered row, across all pages
-    const selAll = document.getElementById('btn-main-sel-all');
-    if (selAll) {
-        const total = filteredRows.length;
-        const allSelected = total > 0 && filteredRows.every(r => mainSelected.has(r.name));
-        selAll.style.display = (n > 0 && total > n && !allSelected) ? '' : 'none';
-        selAll.textContent = `Select all ${total.toLocaleString('en-IN')} matching documents`;
-    }
-}
+		// Offer to extend the selection to every filtered row, across all pages
+		const selAll = document.getElementById("btn-main-sel-all");
+		if (selAll) {
+			const total = filteredRows.length;
+			const allSelected = total > 0 && filteredRows.every((r) => mainSelected.has(r.name));
+			selAll.style.display = n > 0 && total > n && !allSelected ? "" : "none";
+			selAll.textContent = `Select all ${total.toLocaleString("en-IN")} matching documents`;
+		}
+	}
 
-function selectAllFilteredRows() {
-    filteredRows.forEach(r => mainSelected.add(r.name));
-    document.querySelectorAll('#fdd-tbody tr[data-name]').forEach(tr => {
-        const cb = tr.querySelector('.fdd-main-row-cb');
-        tr.classList.add('fdd-row-sel'); if (cb) cb.checked = true;
-    });
-    syncMainHeadCb(); updateMainBulk();
-}
+	function selectAllFilteredRows() {
+		filteredRows.forEach((r) => mainSelected.add(r.name));
+		document.querySelectorAll("#fdd-tbody tr[data-name]").forEach((tr) => {
+			const cb = tr.querySelector(".fdd-main-row-cb");
+			tr.classList.add("fdd-row-sel");
+			if (cb) cb.checked = true;
+		});
+		syncMainHeadCb();
+		updateMainBulk();
+	}
 
-// Large selections download one by one / build the ZIP in browser memory — confirm first.
-function _confirmLargeDownload(count, what) {
-    return new Promise(res => {
-        if (count <= 100) { res(true); return; }
-        frappe.confirm(
-            `You are about to download ${count.toLocaleString('en-IN')} files ${what}. This may take a while. Continue?`,
-            () => res(true), () => res(false)
-        );
-    });
-}
+	// Large selections download one by one / build the ZIP in browser memory — confirm first.
+	function _confirmLargeDownload(count, what) {
+		return new Promise((res) => {
+			if (count <= 100) {
+				res(true);
+				return;
+			}
+			frappe.confirm(
+				`You are about to download ${count.toLocaleString(
+					"en-IN"
+				)} files ${what}. This may take a while. Continue?`,
+				() => res(true),
+				() => res(false)
+			);
+		});
+	}
 
-// ── MAIN TABLE INLINE EDIT + RENAME ──────────────────────────────────────────
-function enterEditMode(tr, r) {
-    tr.classList.add('fdd-row-editing');
+	// ── MAIN TABLE INLINE EDIT + RENAME ──────────────────────────────────────────
+	function enterEditMode(tr, r) {
+		tr.classList.add("fdd-row-editing");
 
-    // Look cells up by their column class (see renderPage), not by position —
-    // positions shift whenever a column is added or moved (e.g. the File column).
-    const COL = {
-        fund_name: 'fund-name', financial_year: 'c-fy', quarter: 'c-qtr', month: 'c-mon',
-        category: 'c-cat', current_fund_status: 'c-status', asset_head: 'c-ah', sub_head: 'c-sh',
-        file_reference: 'c-ref',
-    };
-    const cell = k => tr.querySelector(`td.${COL[k]}`);
-    const actionCell = tr.querySelector('td.c-action-col');
+		// Look cells up by their column class (see renderPage), not by position —
+		// positions shift whenever a column is added or moved (e.g. the File column).
+		const COL = {
+			fund_name: "fund-name",
+			financial_year: "c-fy",
+			quarter: "c-qtr",
+			month: "c-mon",
+			category: "c-cat",
+			current_fund_status: "c-status",
+			asset_head: "c-ah",
+			sub_head: "c-sh",
+			file_reference: "c-ref",
+		};
+		const cell = (k) => tr.querySelector(`td.${COL[k]}`);
+		const actionCell = tr.querySelector("td.c-action-col");
 
-    // Snapshot the current read-only cells so Cancel can restore them
-    const snap = Object.fromEntries(Object.keys(COL).map(k => [k, cell(k).innerHTML]));
+		// Snapshot the current read-only cells so Cancel can restore them
+		const snap = Object.fromEntries(Object.keys(COL).map((k) => [k, cell(k).innerHTML]));
 
-    const qtrOpts  = ['','Q1','Q2','Q3','Q4'].map(q => `<option value="${q}" ${r.quarter===q?'selected':''}>${q||'—'}</option>`).join('');
-    const monOpts  = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-                     .map(m => `<option value="${m}" ${r.month===m?'selected':''}>${m||'—'}</option>`).join('');
+		const qtrOpts = ["", "Q1", "Q2", "Q3", "Q4"]
+			.map(
+				(q) =>
+					`<option value="${q}" ${r.quarter === q ? "selected" : ""}>${
+						q || "—"
+					}</option>`
+			)
+			.join("");
+		const monOpts = [
+			"",
+			"Jan",
+			"Feb",
+			"Mar",
+			"Apr",
+			"May",
+			"Jun",
+			"Jul",
+			"Aug",
+			"Sep",
+			"Oct",
+			"Nov",
+			"Dec",
+		]
+			.map(
+				(m) =>
+					`<option value="${m}" ${r.month === m ? "selected" : ""}>${m || "—"}</option>`
+			)
+			.join("");
 
-    cell('fund_name').innerHTML = `<input name="fund_name"           value="${_esc(r.fund_name||'')}" placeholder="Fund Name" style="width:110px">`;
-    cell('financial_year').innerHTML = `<input name="financial_year"      value="${_esc(r.financial_year||'')}" placeholder="FY2526" style="width:70px">`;
-    cell('quarter').innerHTML = `<select name="quarter" style="width:68px">${qtrOpts}</select>`;
-    cell('month').innerHTML = `<select name="month"   style="width:70px">${monOpts}</select>`;
-    cell('category').innerHTML = `<input name="category"            value="${_esc(r.category||'')}" placeholder="Category" style="width:70px">`;
-    cell('current_fund_status').innerHTML = buildStatusSelect(r.current_fund_status||'', 'width:110px');
-    cell('asset_head').innerHTML = `<select name="asset_head" style="min-width:100px">${buildAhSelect(r.asset_head)}</select>`;
-    cell('sub_head').innerHTML = `<select name="sub_head"   style="min-width:100px"><option value="">Loading…</option></select>`;
-    // File column (icon / link) stays read-only
-    cell('file_reference').innerHTML = `<input name="file_reference"      value="${_esc(r.file_reference||'')}" placeholder="File Ref" style="width:70px">`;
+		cell("fund_name").innerHTML = `<input name="fund_name"           value="${_esc(
+			r.fund_name || ""
+		)}" placeholder="Fund Name" style="width:110px">`;
+		cell("financial_year").innerHTML = `<input name="financial_year"      value="${_esc(
+			r.financial_year || ""
+		)}" placeholder="FY2526" style="width:70px">`;
+		cell(
+			"quarter"
+		).innerHTML = `<select name="quarter" style="width:68px">${qtrOpts}</select>`;
+		cell("month").innerHTML = `<select name="month"   style="width:70px">${monOpts}</select>`;
+		cell("category").innerHTML = `<input name="category"            value="${_esc(
+			r.category || ""
+		)}" placeholder="Category" style="width:70px">`;
+		cell("current_fund_status").innerHTML = buildStatusSelect(
+			r.current_fund_status || "",
+			"width:110px"
+		);
+		cell(
+			"asset_head"
+		).innerHTML = `<select name="asset_head" style="min-width:100px">${buildAhSelect(
+			r.asset_head
+		)}</select>`;
+		cell(
+			"sub_head"
+		).innerHTML = `<select name="sub_head"   style="min-width:100px"><option value="">Loading…</option></select>`;
+		// File column (icon / link) stays read-only
+		cell("file_reference").innerHTML = `<input name="file_reference"      value="${_esc(
+			r.file_reference || ""
+		)}" placeholder="File Ref" style="width:70px">`;
 
-    // Load valid sub heads for current asset head, then wire change handler
-    const ahSel = cell('asset_head').querySelector('select[name="asset_head"]');
-    const shSel = cell('sub_head').querySelector('select[name="sub_head"]');
+		// Load valid sub heads for current asset head, then wire change handler
+		const ahSel = cell("asset_head").querySelector('select[name="asset_head"]');
+		const shSel = cell("sub_head").querySelector('select[name="sub_head"]');
 
-    function reloadSubHeads(ahId, keepCurrentSh) {
-        shSel.innerHTML = '<option value="">Loading…</option>';
-        fetchSubHeads(ahId, list => {
-            const currentSh = keepCurrentSh !== undefined ? keepCurrentSh : r.sub_head;
-            shSel.innerHTML = buildShSelect(list, currentSh);
-            // If current sub_head is not in valid list, still show it (with warning) so user can save unchanged
-            if (currentSh && !list.find(s => s.id == currentSh)) {
-                const shLabel = r.sub_head_name || currentSh;
-                shSel.innerHTML += `<option value="${_esc(currentSh)}" selected style="color:var(--amber)">${_esc(shLabel)} ⚠ not in mapping</option>`;
-                shSel.value = currentSh;
-            }
-        });
-    }
-    reloadSubHeads(r.asset_head);
-    ahSel.addEventListener('change', () => {
-        // When asset_head changes, reload sub_heads without keeping the old sub_head
-        reloadSubHeads(ahSel.value, '');
-    });
-    actionCell.innerHTML = `
+		function reloadSubHeads(ahId, keepCurrentSh) {
+			shSel.innerHTML = '<option value="">Loading…</option>';
+			fetchSubHeads(ahId, (list) => {
+				const currentSh = keepCurrentSh !== undefined ? keepCurrentSh : r.sub_head;
+				shSel.innerHTML = buildShSelect(list, currentSh);
+				// If current sub_head is not in valid list, still show it (with warning) so user can save unchanged
+				if (currentSh && !list.find((s) => s.id == currentSh)) {
+					const shLabel = r.sub_head_name || currentSh;
+					shSel.innerHTML += `<option value="${_esc(
+						currentSh
+					)}" selected style="color:var(--amber)">${_esc(
+						shLabel
+					)} ⚠ not in mapping</option>`;
+					shSel.value = currentSh;
+				}
+			});
+		}
+		reloadSubHeads(r.asset_head);
+		ahSel.addEventListener("change", () => {
+			// When asset_head changes, reload sub_heads without keeping the old sub_head
+			reloadSubHeads(ahSel.value, "");
+		});
+		actionCell.innerHTML = `
         <button class="fdd-main-row-save"   title="Save changes and rename file">↩ Save & Rename</button>
         <button class="fdd-main-row-cancel" title="Cancel editing">✕</button>`;
 
-    // Cancel
-    actionCell.querySelector('.fdd-main-row-cancel').addEventListener('click', () => {
-        Object.entries(snap).forEach(([k, v]) => {
-            cell(k).innerHTML = v;
-        });
-        actionCell.innerHTML = `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename">✏ Edit</button>`;
-        actionCell.querySelector('.fdd-main-row-edit').addEventListener('click', () => enterEditMode(tr, r));
-        tr.classList.remove('fdd-row-editing');
-    });
+		// Cancel
+		actionCell.querySelector(".fdd-main-row-cancel").addEventListener("click", () => {
+			Object.entries(snap).forEach(([k, v]) => {
+				cell(k).innerHTML = v;
+			});
+			actionCell.innerHTML = `<button class="fdd-main-row-edit" data-name="${r.name}" title="Edit and rename">✏ Edit</button>`;
+			actionCell
+				.querySelector(".fdd-main-row-edit")
+				.addEventListener("click", () => enterEditMode(tr, r));
+			tr.classList.remove("fdd-row-editing");
+		});
 
-    // Save & Rename
-    actionCell.querySelector('.fdd-main-row-save').addEventListener('click', async () => {
-        const btn = actionCell.querySelector('.fdd-main-row-save');
-        btn.disabled = true; btn.textContent = '…';
+		// Save & Rename
+		actionCell.querySelector(".fdd-main-row-save").addEventListener("click", async () => {
+			const btn = actionCell.querySelector(".fdd-main-row-save");
+			btn.disabled = true;
+			btn.textContent = "…";
 
-        // Read live values
-        const updated = {
-            name:                r.name,
-            current_fund_status: tr.querySelector('[name="current_fund_status"]').value.trim(),
-            asset_head:          tr.querySelector('[name="asset_head"]').value,
-            sub_head:            tr.querySelector('[name="sub_head"]').value,
-            fund_name:           tr.querySelector('[name="fund_name"]').value.trim(),
-            financial_year:      tr.querySelector('[name="financial_year"]').value.trim(),
-            quarter:             tr.querySelector('[name="quarter"]').value,
-            month:               tr.querySelector('[name="month"]').value,
-            category:            tr.querySelector('[name="category"]').value.trim(),
-            file_reference:      tr.querySelector('[name="file_reference"]').value.trim(),
-        };
+			// Read live values
+			const updated = {
+				name: r.name,
+				current_fund_status: tr.querySelector('[name="current_fund_status"]').value.trim(),
+				asset_head: tr.querySelector('[name="asset_head"]').value,
+				sub_head: tr.querySelector('[name="sub_head"]').value,
+				fund_name: tr.querySelector('[name="fund_name"]').value.trim(),
+				financial_year: tr.querySelector('[name="financial_year"]').value.trim(),
+				quarter: tr.querySelector('[name="quarter"]').value,
+				month: tr.querySelector('[name="month"]').value,
+				category: tr.querySelector('[name="category"]').value.trim(),
+				file_reference: tr.querySelector('[name="file_reference"]').value.trim(),
+			};
 
-        try {
-            // Save metadata
-            await new Promise((res, rej) => frappe.call({
-                method: 'endowments.endowments.page.fund_document_upload.fund_document_api.bulk_update_documents',
-                args: { records: JSON.stringify([{ ...updated, skip_combination_check: true }]) },
-                callback: resp => resp.message?.errors?.length ? rej(resp.message.errors[0].error) : res()
-            }));
-            // Rename file
-            const renameResp = await new Promise((res, rej) => frappe.call({
-                method: 'endowments.endowments.page.fund_document_upload.fund_document_api.rename_fund_document_file',
-                args: { name: r.name },
-                callback: resp => resp.message?.error ? rej(resp.message.error) : res(resp.message)
-            }));
-            frappe.show_alert({ message: `File renamed to: ${renameResp?.renamed || 'done'}`, indicator: 'green' });
-            fetchDocuments();
-        } catch(e) {
-            // Details are saved even when the rename is refused; the document may now be
-            // in Needs Review, so reload instead of leaving a stale row in edit mode.
-            frappe.msgprint({ title: 'Not renamed', message: _esc(String(e)), indicator: 'red' });
-            fetchDocuments();
-        }
-    });
-}
+			try {
+				// Save metadata
+				await new Promise((res, rej) =>
+					frappe.call({
+						method: "endowments.endowments.page.fund_document_upload.fund_document_api.bulk_update_documents",
+						args: {
+							records: JSON.stringify([
+								{ ...updated, skip_combination_check: true },
+							]),
+						},
+						callback: (resp) =>
+							resp.message?.errors?.length
+								? rej(resp.message.errors[0].error)
+								: res(),
+					})
+				);
+				// Rename file
+				const renameResp = await new Promise((res, rej) =>
+					frappe.call({
+						method: "endowments.endowments.page.fund_document_upload.fund_document_api.rename_fund_document_file",
+						args: { name: r.name },
+						callback: (resp) =>
+							resp.message?.error ? rej(resp.message.error) : res(resp.message),
+					})
+				);
+				frappe.show_alert({
+					message: `File renamed to: ${renameResp?.renamed || "done"}`,
+					indicator: "green",
+				});
+				fetchDocuments();
+			} catch (e) {
+				// Details are saved even when the rename is refused; the document may now be
+				// in Needs Review, so reload instead of leaving a stale row in edit mode.
+				frappe.msgprint({
+					title: "Not renamed",
+					message: _esc(String(e)),
+					indicator: "red",
+				});
+				fetchDocuments();
+			}
+		});
+	}
 
-function openBulkEditPanel(rows) { void rows; }
-function closeBulkEditPanel() {}
+	function openBulkEditPanel(rows) {
+		void rows;
+	}
+	function closeBulkEditPanel() {}
 
-function renderPagination() {
-    const total = filteredRows.length, totalPages = Math.ceil(total/PAGE_SIZE);
-    const s = (currentPage-1)*PAGE_SIZE+1, e = Math.min(currentPage*PAGE_SIZE, total);
-    document.getElementById('fdd-page-info').textContent = `Showing ${s.toLocaleString('en-IN')}–${e.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} records`;
-    const btns = document.getElementById('fdd-page-btns'); btns.innerHTML = '';
+	function renderPagination() {
+		const total = filteredRows.length,
+			totalPages = Math.ceil(total / PAGE_SIZE);
+		const s = (currentPage - 1) * PAGE_SIZE + 1,
+			e = Math.min(currentPage * PAGE_SIZE, total);
+		document.getElementById("fdd-page-info").textContent = `Showing ${s.toLocaleString(
+			"en-IN"
+		)}–${e.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")} records`;
+		const btns = document.getElementById("fdd-page-btns");
+		btns.innerHTML = "";
 
-    const prev = document.createElement('button');
-    prev.className = 'fdd-page-btn'; prev.textContent = '← Prev'; prev.disabled = currentPage===1;
-    prev.onclick = () => { currentPage--; renderPage(); }; btns.appendChild(prev);
+		const prev = document.createElement("button");
+		prev.className = "fdd-page-btn";
+		prev.textContent = "← Prev";
+		prev.disabled = currentPage === 1;
+		prev.onclick = () => {
+			currentPage--;
+			renderPage();
+		};
+		btns.appendChild(prev);
 
-    const lo = Math.max(1, currentPage-2), hi = Math.min(totalPages, lo+4);
-    for (let p=lo; p<=hi; p++) {
-        const b = document.createElement('button');
-        b.className = 'fdd-page-btn'+(p===currentPage?' active':''); b.textContent = p;
-        b.onclick = ((pg) => () => { currentPage=pg; renderPage(); })(p); btns.appendChild(b);
-    }
+		const lo = Math.max(1, currentPage - 2),
+			hi = Math.min(totalPages, lo + 4);
+		for (let p = lo; p <= hi; p++) {
+			const b = document.createElement("button");
+			b.className = "fdd-page-btn" + (p === currentPage ? " active" : "");
+			b.textContent = p;
+			b.onclick = ((pg) => () => {
+				currentPage = pg;
+				renderPage();
+			})(p);
+			btns.appendChild(b);
+		}
 
-    const next = document.createElement('button');
-    next.className = 'fdd-page-btn'; next.textContent = 'Next →'; next.disabled = currentPage===totalPages;
-    next.onclick = () => { currentPage++; renderPage(); }; btns.appendChild(next);
-    document.getElementById('fdd-pagination').style.display = 'flex';
-}
+		const next = document.createElement("button");
+		next.className = "fdd-page-btn";
+		next.textContent = "Next →";
+		next.disabled = currentPage === totalPages;
+		next.onclick = () => {
+			currentPage++;
+			renderPage();
+		};
+		btns.appendChild(next);
+		document.getElementById("fdd-pagination").style.display = "flex";
+	}
 
-// ── SORT ──────────────────────────────────────────────────────────────────────
-document.querySelectorAll('table.fdd-table thead th[data-col]').forEach(th => {
-    th.addEventListener('click', () => {
-        if (sortCol === th.dataset.col) sortAsc = !sortAsc;
-        else { sortCol = th.dataset.col; sortAsc = false; }
-        document.querySelectorAll('table.fdd-table thead th').forEach(t => t.classList.remove('sorted'));
-        th.classList.add('sorted');
-        applyFilters();
-    });
-});
+	// ── SORT ──────────────────────────────────────────────────────────────────────
+	document.querySelectorAll("table.fdd-table thead th[data-col]").forEach((th) => {
+		th.addEventListener("click", () => {
+			if (sortCol === th.dataset.col) sortAsc = !sortAsc;
+			else {
+				sortCol = th.dataset.col;
+				sortAsc = false;
+			}
+			document
+				.querySelectorAll("table.fdd-table thead th")
+				.forEach((t) => t.classList.remove("sorted"));
+			th.classList.add("sorted");
+			applyFilters();
+		});
+	});
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// REVIEW v2 — state
-// ═══════════════════════════════════════════════════════════════════════════════
-let rvDocs      = [];          // all unparseable docs
-let rvFiltered  = [];          // after search / card-filter
-let rvSelected  = new Set();   // set of doc.name strings
-let rvCardFilter = 'all';      // 'all' | 'ready' | 'partial' | 'selected'
-let rvSortKey   = 'filename';  // column being sorted
-let rvSortAsc   = true;
-let rvPage      = 1;           // current page in the review table
-const RV_PAGE_SIZE = 10;
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// REVIEW v2 — state
+	// ═══════════════════════════════════════════════════════════════════════════════
+	let rvDocs = []; // all unparseable docs
+	let rvFiltered = []; // after search / card-filter
+	let rvSelected = new Set(); // set of doc.name strings
+	let rvCardFilter = "all"; // 'all' | 'ready' | 'partial' | 'selected'
+	let rvSortKey = "filename"; // column being sorted
+	let rvSortAsc = true;
+	let rvPage = 1; // current page in the review table
+	const RV_PAGE_SIZE = 10;
 
-// ── helpers ──────────────────────────────────────────────────────────────────
-function _esc(s) {
-    return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
+	// ── helpers ──────────────────────────────────────────────────────────────────
+	function _esc(s) {
+		return String(s || "")
+			.replace(/&/g, "&amp;")
+			.replace(/"/g, "&quot;")
+			.replace(/</g, "&lt;")
+			.replace(/>/g, "&gt;");
+	}
 
-// A string literal safe to embed as a JS argument inside an HTML attribute.
-function _jsArg(s) { return _esc(JSON.stringify(String(s || ''))); }
+	// A string literal safe to embed as a JS argument inside an HTML attribute.
+	function _jsArg(s) {
+		return _esc(JSON.stringify(String(s || "")));
+	}
 
-function rvStatus(d) {
-    const ok = f => !!(f && String(f).trim());
-    const required = [d.current_fund_status, d.asset_head, d.sub_head, d.fund_name, d.financial_year, d.month, d.category, d.file_reference];
-    if (required.every(ok)) return 'ready';
-    if (required.some(ok))  return 'partial';
-    return 'missing';
-}
+	function rvStatus(d) {
+		const ok = (f) => !!(f && String(f).trim());
+		const required = [
+			d.current_fund_status,
+			d.asset_head,
+			d.sub_head,
+			d.fund_name,
+			d.financial_year,
+			d.month,
+			d.category,
+			d.file_reference,
+		];
+		if (required.every(ok)) return "ready";
+		if (required.some(ok)) return "partial";
+		return "missing";
+	}
 
-function rvStatusPill(status) {
-    const m = { ready:['🟢','Ready'], partial:['🟡','Partial'], missing:['🔴','Missing'] };
-    const [icon, label] = m[status] || m.missing;
-    return `<span class="fdd-status-pill ${status}">${icon} ${label}</span>`;
-}
+	function rvStatusPill(status) {
+		const m = {
+			ready: ["🟢", "Ready"],
+			partial: ["🟡", "Partial"],
+			missing: ["🔴", "Missing"],
+		};
+		const [icon, label] = m[status] || m.missing;
+		return `<span class="fdd-status-pill ${status}">${icon} ${label}</span>`;
+	}
 
-// Read live field values from a row
-function rvRowData(d) {
-    const row = document.querySelector(`#fdd-review-tbody tr[data-name="${d.name}"]`);
-    if (!row) return {...d};
-    return {
-        ...d,
-        current_fund_status: row.querySelector('[name="current_fund_status"]')?.value ?? d.current_fund_status,
-        asset_head:          row.querySelector('[name="asset_head"]')?.value          ?? d.asset_head,
-        sub_head:            row.querySelector('[name="sub_head"]')?.value            ?? d.sub_head,
-        fund_name:           row.querySelector('[name="fund_name"]')?.value           ?? d.fund_name,
-        financial_year:      row.querySelector('[name="financial_year"]')?.value      ?? d.financial_year,
-        month:               row.querySelector('[name="month"]')?.value               ?? d.month,
-        calendar_year:       row.querySelector('[name="calendar_year"]')?.value       ?? d.calendar_year,
-        quarter:             row.querySelector('[name="quarter"]')?.value             ?? d.quarter,
-        category:            row.querySelector('[name="category"]')?.value            ?? d.category,
-        file_reference:      row.querySelector('[name="file_reference"]')?.value      ?? d.file_reference,
-        notes:               row.querySelector('[name="notes"]')?.value               ?? d.notes,
-    };
-}
+	// Read live field values from a row
+	function rvRowData(d) {
+		const row = document.querySelector(`#fdd-review-tbody tr[data-name="${d.name}"]`);
+		if (!row) return { ...d };
+		return {
+			...d,
+			current_fund_status:
+				row.querySelector('[name="current_fund_status"]')?.value ?? d.current_fund_status,
+			asset_head: row.querySelector('[name="asset_head"]')?.value ?? d.asset_head,
+			sub_head: row.querySelector('[name="sub_head"]')?.value ?? d.sub_head,
+			fund_name: row.querySelector('[name="fund_name"]')?.value ?? d.fund_name,
+			financial_year:
+				row.querySelector('[name="financial_year"]')?.value ?? d.financial_year,
+			month: row.querySelector('[name="month"]')?.value ?? d.month,
+			calendar_year: row.querySelector('[name="calendar_year"]')?.value ?? d.calendar_year,
+			quarter: row.querySelector('[name="quarter"]')?.value ?? d.quarter,
+			category: row.querySelector('[name="category"]')?.value ?? d.category,
+			file_reference:
+				row.querySelector('[name="file_reference"]')?.value ?? d.file_reference,
+			notes: row.querySelector('[name="notes"]')?.value ?? d.notes,
+		};
+	}
 
-// ── summary cards ────────────────────────────────────────────────────────────
-function rvUpdateCards() {
-    const ready = rvDocs.filter(d => rvStatus(d) === 'ready').length;
-    const needs = rvDocs.length - ready;
-    document.getElementById('rv-c-total').textContent = rvDocs.length;
-    document.getElementById('rv-c-ready').textContent = ready;
-    document.getElementById('rv-c-needs').textContent = needs;
-    document.getElementById('rv-c-sel').textContent   = rvSelected.size;
-}
+	// ── summary cards ────────────────────────────────────────────────────────────
+	function rvUpdateCards() {
+		const ready = rvDocs.filter((d) => rvStatus(d) === "ready").length;
+		const needs = rvDocs.length - ready;
+		document.getElementById("rv-c-total").textContent = rvDocs.length;
+		document.getElementById("rv-c-ready").textContent = ready;
+		document.getElementById("rv-c-needs").textContent = needs;
+		document.getElementById("rv-c-sel").textContent = rvSelected.size;
+	}
 
-// ── bulk bar ─────────────────────────────────────────────────────────────────
-function rvUpdateBulk() {
-    const n = rvSelected.size;
-    const bulk = document.getElementById('rv-bulk');
-    if (!bulk) return;
-    bulk.style.display = n ? 'flex' : 'none';
-    const cnt = document.getElementById('rv-bulk-count');
-    if (cnt) cnt.textContent = `${n} file${n !== 1 ? 's' : ''} selected`;
-    rvUpdateCards();
-}
+	// ── bulk bar ─────────────────────────────────────────────────────────────────
+	function rvUpdateBulk() {
+		const n = rvSelected.size;
+		const bulk = document.getElementById("rv-bulk");
+		if (!bulk) return;
+		bulk.style.display = n ? "flex" : "none";
+		const cnt = document.getElementById("rv-bulk-count");
+		if (cnt) cnt.textContent = `${n} file${n !== 1 ? "s" : ""} selected`;
+		rvUpdateCards();
+	}
 
-// ── header checkbox sync ──────────────────────────────────────────────────────
-function rvSyncHeadCb() {
-    const cb = document.getElementById('rv-check-all');
-    if (!cb || !rvFiltered.length) { if (cb) cb.checked = false; return; }
-    const all = rvFiltered.every(d => rvSelected.has(d.name));
-    const any = rvFiltered.some(d => rvSelected.has(d.name));
-    cb.checked       = all;
-    cb.indeterminate = !all && any;
-}
+	// ── header checkbox sync ──────────────────────────────────────────────────────
+	function rvSyncHeadCb() {
+		const cb = document.getElementById("rv-check-all");
+		if (!cb || !rvFiltered.length) {
+			if (cb) cb.checked = false;
+			return;
+		}
+		const all = rvFiltered.every((d) => rvSelected.has(d.name));
+		const any = rvFiltered.some((d) => rvSelected.has(d.name));
+		cb.checked = all;
+		cb.indeterminate = !all && any;
+	}
 
-// ── filter & sort ─────────────────────────────────────────────────────────────
-function rvApplyFilter() {
-    const q = (document.getElementById('rv-search')?.value || '').toLowerCase().trim();
+	// ── filter & sort ─────────────────────────────────────────────────────────────
+	function rvApplyFilter() {
+		const q = (document.getElementById("rv-search")?.value || "").toLowerCase().trim();
 
-    rvFiltered = rvDocs.filter(d => {
-        if (rvCardFilter === 'ready'    && rvStatus(d) !== 'ready')   return false;
-        if (rvCardFilter === 'partial'  && rvStatus(d) === 'ready')   return false;
-        if (rvCardFilter === 'selected' && !rvSelected.has(d.name))   return false;
-        if (q) {
-            const hay = [d.original_filename, d.sender_email, d.current_fund_status,
-                         d.asset_head_name||d.asset_head, d.sub_head_name||d.sub_head,
-                         d.fund_name, d.financial_year, d.month, d.quarter, d.category, d.file_reference]
-                .join(' ').toLowerCase();
-            if (!hay.includes(q)) return false;
-        }
-        return true;
-    });
+		rvFiltered = rvDocs.filter((d) => {
+			if (rvCardFilter === "ready" && rvStatus(d) !== "ready") return false;
+			if (rvCardFilter === "partial" && rvStatus(d) === "ready") return false;
+			if (rvCardFilter === "selected" && !rvSelected.has(d.name)) return false;
+			if (q) {
+				const hay = [
+					d.original_filename,
+					d.sender_email,
+					d.current_fund_status,
+					d.asset_head_name || d.asset_head,
+					d.sub_head_name || d.sub_head,
+					d.fund_name,
+					d.financial_year,
+					d.month,
+					d.quarter,
+					d.category,
+					d.file_reference,
+				]
+					.join(" ")
+					.toLowerCase();
+				if (!hay.includes(q)) return false;
+			}
+			return true;
+		});
 
-    rvFiltered.sort((a, b) => {
-        let av = '', bv = '';
-        if (rvSortKey === 'filename') { av = a.original_filename||''; bv = b.original_filename||''; }
-        if (rvSortKey === 'sender')   { av = a.sender_email||'';     bv = b.sender_email||''; }
-        if (rvSortKey === 'fund')     { av = a.fund_name||'';         bv = b.fund_name||''; }
-        if (rvSortKey === 'fy')       { av = a.financial_year||'';    bv = b.financial_year||''; }
-        const cmp = av.localeCompare(bv);
-        return rvSortAsc ? cmp : -cmp;
-    });
+		rvFiltered.sort((a, b) => {
+			let av = "",
+				bv = "";
+			if (rvSortKey === "filename") {
+				av = a.original_filename || "";
+				bv = b.original_filename || "";
+			}
+			if (rvSortKey === "sender") {
+				av = a.sender_email || "";
+				bv = b.sender_email || "";
+			}
+			if (rvSortKey === "fund") {
+				av = a.fund_name || "";
+				bv = b.fund_name || "";
+			}
+			if (rvSortKey === "fy") {
+				av = a.financial_year || "";
+				bv = b.financial_year || "";
+			}
+			const cmp = av.localeCompare(bv);
+			return rvSortAsc ? cmp : -cmp;
+		});
 
-    rvPage = 1;  // reset to first page whenever filter/sort changes
-    rvRender();
-}
+		rvPage = 1; // reset to first page whenever filter/sort changes
+		rvRender();
+	}
 
-// ── render table rows ─────────────────────────────────────────────────────────
-function rvRender() {
-    const tbody = document.getElementById('fdd-review-tbody');
+	// ── render table rows ─────────────────────────────────────────────────────────
+	function rvRender() {
+		const tbody = document.getElementById("fdd-review-tbody");
 
-    if (!rvFiltered.length) {
-        const isEmpty = rvDocs.length === 0;
-        tbody.innerHTML = `<tr><td colspan="17"><div class="fdd-rv-empty">
-          <span class="fdd-rv-empty-icon">${isEmpty ? '🎉' : '🔍'}</span>
-          <div class="fdd-rv-empty-title">${isEmpty ? 'All documents are clean!' : 'No matching files'}</div>
-          <div class="fdd-rv-empty-sub">${isEmpty ? 'Nothing to review.' : 'Try adjusting your search or filter.'}</div>
+		if (!rvFiltered.length) {
+			const isEmpty = rvDocs.length === 0;
+			tbody.innerHTML = `<tr><td colspan="17"><div class="fdd-rv-empty">
+          <span class="fdd-rv-empty-icon">${isEmpty ? "🎉" : "🔍"}</span>
+          <div class="fdd-rv-empty-title">${
+				isEmpty ? "All documents are clean!" : "No matching files"
+			}</div>
+          <div class="fdd-rv-empty-sub">${
+				isEmpty ? "Nothing to review." : "Try adjusting your search or filter."
+			}</div>
         </div></td></tr>`;
-        rvSyncHeadCb();
-        rvRenderPagination();
-        return;
-    }
+			rvSyncHeadCb();
+			rvRenderPagination();
+			return;
+		}
 
-    // Slice for current page
-    const pageStart = (rvPage - 1) * RV_PAGE_SIZE;
-    const pageRows  = rvFiltered.slice(pageStart, pageStart + RV_PAGE_SIZE);
+		// Slice for current page
+		const pageStart = (rvPage - 1) * RV_PAGE_SIZE;
+		const pageRows = rvFiltered.slice(pageStart, pageStart + RV_PAGE_SIZE);
 
-    function buildCatOpts() {
-        return '<option value="">— Category —</option>' +
-            allCats.map(c => `<option value="${_esc(c.category_code)}">${_esc(c.category_code)}${c.category_name ? ' — ' + _esc(c.category_name) : ''}</option>`).join('') +
-            '<option value="__new__">+ New category…</option>';
-    }
+		function buildCatOpts() {
+			return (
+				'<option value="">— Category —</option>' +
+				allCats
+					.map(
+						(c) =>
+							`<option value="${_esc(c.category_code)}">${_esc(c.category_code)}${
+								c.category_name ? " — " + _esc(c.category_name) : ""
+							}</option>`
+					)
+					.join("") +
+				'<option value="__new__">+ New category…</option>'
+			);
+		}
 
-    const monthOpts = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-        .map(m => `<option value="${m}">${m || '—'}</option>`).join('');
-    const qtrOpts = ['','Q1','Q2','Q3','Q4']
-        .map(q => `<option value="${q}">${q || '—'}</option>`).join('');
+		const monthOpts = [
+			"",
+			"Jan",
+			"Feb",
+			"Mar",
+			"Apr",
+			"May",
+			"Jun",
+			"Jul",
+			"Aug",
+			"Sep",
+			"Oct",
+			"Nov",
+			"Dec",
+		]
+			.map((m) => `<option value="${m}">${m || "—"}</option>`)
+			.join("");
+		const qtrOpts = ["", "Q1", "Q2", "Q3", "Q4"]
+			.map((q) => `<option value="${q}">${q || "—"}</option>`)
+			.join("");
 
-    tbody.innerHTML = '';
-    pageRows.forEach(d => {
-        const status = rvStatus(d);
-        const isSel  = rvSelected.has(d.name);
-        const tr     = document.createElement('tr');
-        tr.dataset.name = d.name;
-        if (isSel) tr.classList.add('rv-row-selected');
+		tbody.innerHTML = "";
+		pageRows.forEach((d) => {
+			const status = rvStatus(d);
+			const isSel = rvSelected.has(d.name);
+			const tr = document.createElement("tr");
+			tr.dataset.name = d.name;
+			if (isSel) tr.classList.add("rv-row-selected");
 
-        const rvExt  = resolveExt(d.file_extension, d.file);
-        const rvLink = d.file
-            ? `<a href="#" class="fdd-file-open"
+			const rvExt = resolveExt(d.file_extension, d.file);
+			const rvLink = d.file
+				? `<a href="#" class="fdd-file-open"
                    data-file-url="${encodeURIComponent(d.file)}"
-                   data-filename="${_esc(d.original_filename||'')}"
-                   data-status="${_esc(d.current_fund_status||'')}"
-                   data-ah="${_esc(d.asset_head_name||d.asset_head||'')}"
-                   data-sh="${_esc(d.sub_head_name||d.sub_head||'')}"
-                   data-fund="${_esc(d.fund_name||'')}"
-                   data-fy="${_esc(d.financial_year||'')}"
-                   data-qtr="${_esc(d.quarter||'')}"
-                   data-mon="${_esc(d.month||'')}"
-                   data-cat="${_esc(d.category||'')}"
-                   data-ref="${_esc(d.file_reference||'')}"
+                   data-filename="${_esc(d.original_filename || "")}"
+                   data-status="${_esc(d.current_fund_status || "")}"
+                   data-ah="${_esc(d.asset_head_name || d.asset_head || "")}"
+                   data-sh="${_esc(d.sub_head_name || d.sub_head || "")}"
+                   data-fund="${_esc(d.fund_name || "")}"
+                   data-fy="${_esc(d.financial_year || "")}"
+                   data-qtr="${_esc(d.quarter || "")}"
+                   data-mon="${_esc(d.month || "")}"
+                   data-cat="${_esc(d.category || "")}"
+                   data-ref="${_esc(d.file_reference || "")}"
                    data-ext="${_esc(rvExt)}"
-                   title="${_esc(d.original_filename||'Open')}"><span class="fdd-ext ${extClass(rvExt)}">${rvExt ? rvExt.toUpperCase() : '📄'}</span></a>`
-            : '<span style="color:var(--gray-300)">—</span>';
+                   title="${_esc(d.original_filename || "Open")}"><span class="fdd-ext ${extClass(
+						rvExt
+				  )}">${rvExt ? rvExt.toUpperCase() : "📄"}</span></a>`
+				: '<span style="color:var(--gray-300)">—</span>';
 
-        tr.innerHTML = `
-          <td class="col-rv-cb"><input type="checkbox" class="rv-row-cb" ${isSel ? 'checked' : ''}></td>
+			tr.innerHTML = `
+          <td class="col-rv-cb"><input type="checkbox" class="rv-row-cb" ${
+				isSel ? "checked" : ""
+			}></td>
           <td class="c-file">${rvLink}</td>
           <td class="col-rv-status rv-status-cell">${rvStatusPill(status)}</td>
-          <td><div class="fdd-fname-cell" title="${_esc(d.original_filename)}">${_esc(d.original_filename)}</div></td>
-          <td style="min-width:150px;font-size:12px;color:var(--gray-600)">${d.sender_email ? `<a href="mailto:${_esc(d.sender_email)}" style="color:var(--blue-md)">${_esc(d.sender_email)}</a>` : '—'}</td>
-          <td style="min-width:110px">${buildStatusSelect(d.current_fund_status||'', 'min-width:105px')}</td>
-          <td style="min-width:120px"><select name="asset_head" style="min-width:115px">${buildAhSelect(d.asset_head)}</select></td>
+          <td><div class="fdd-fname-cell" title="${_esc(d.original_filename)}">${_esc(
+				d.original_filename
+			)}</div></td>
+          <td style="min-width:150px;font-size:12px;color:var(--gray-600)">${
+				d.sender_email
+					? `<a href="mailto:${_esc(
+							d.sender_email
+					  )}" style="color:var(--blue-md)">${_esc(d.sender_email)}</a>`
+					: "—"
+			}</td>
+          <td style="min-width:110px">${buildStatusSelect(
+				d.current_fund_status || "",
+				"min-width:105px"
+			)}</td>
+          <td style="min-width:120px"><select name="asset_head" style="min-width:115px">${buildAhSelect(
+				d.asset_head
+			)}</select></td>
           <td style="min-width:120px"><select name="sub_head"   style="min-width:115px"><option value="">Loading…</option></select></td>
-          <td style="min-width:110px"><input name="fund_name"   value="${_esc(d.fund_name||'')}"   placeholder="Fund Name"></td>
-          <td><input name="financial_year" value="${_esc(d.financial_year||'')}" placeholder="FY2526" style="width:68px"></td>
+          <td style="min-width:110px"><input name="fund_name"   value="${_esc(
+				d.fund_name || ""
+			)}"   placeholder="Fund Name"></td>
+          <td><input name="financial_year" value="${_esc(
+				d.financial_year || ""
+			)}" placeholder="FY2526" style="width:68px"></td>
           <td><select name="quarter" style="min-width:64px">${qtrOpts}</select></td>
           <td><select name="month"   style="min-width:68px">${monthOpts}</select></td>
-          <td><input  name="calendar_year" type="number" value="${d.calendar_year||''}" style="width:60px" placeholder="2025"></td>
+          <td><input  name="calendar_year" type="number" value="${
+				d.calendar_year || ""
+			}" style="width:60px" placeholder="2025"></td>
           <td style="min-width:120px"><select name="category">${buildCatOpts()}</select></td>
-          <td style="min-width:80px"><input name="file_reference" value="${_esc(d.file_reference||'')}" placeholder="Ref…"></td>
-          <td style="min-width:90px"><input name="notes" value="${_esc(d.notes||'')}" placeholder="Notes…"></td>
+          <td style="min-width:80px"><input name="file_reference" value="${_esc(
+				d.file_reference || ""
+			)}" placeholder="Ref…"></td>
+          <td style="min-width:90px"><input name="notes" value="${_esc(
+				d.notes || ""
+			)}" placeholder="Notes…"></td>
           <td><div class="fdd-row-actions">
             <button class="btn-row-rename" title="Save &amp; rename">↩ Rename</button>
             <button class="btn-row-delete" title="Delete permanently">🗑</button>
           </div></td>`;
 
-        tbody.appendChild(tr);
+			tbody.appendChild(tr);
 
-        // Restore selects and mark empty ones for placeholder styling
-        const selMonth = tr.querySelector('select[name="month"]');
-        const selQtr   = tr.querySelector('select[name="quarter"]');
-        const selCat   = tr.querySelector('select[name="category"]');
-        selMonth.value = d.month    || ''; selMonth.classList.toggle('rv-empty', !d.month);
-        selQtr.value   = d.quarter  || ''; selQtr.classList.toggle('rv-empty', !d.quarter);
-        selCat.value   = d.category || ''; selCat.classList.toggle('rv-empty', !d.category);
+			// Restore selects and mark empty ones for placeholder styling
+			const selMonth = tr.querySelector('select[name="month"]');
+			const selQtr = tr.querySelector('select[name="quarter"]');
+			const selCat = tr.querySelector('select[name="category"]');
+			selMonth.value = d.month || "";
+			selMonth.classList.toggle("rv-empty", !d.month);
+			selQtr.value = d.quarter || "";
+			selQtr.classList.toggle("rv-empty", !d.quarter);
+			selCat.value = d.category || "";
+			selCat.classList.toggle("rv-empty", !d.category);
 
-        // Update rv-empty on change
-        [selMonth, selQtr, selCat].forEach(sel => {
-            sel.addEventListener('change', () => sel.classList.toggle('rv-empty', !sel.value));
-        });
+			// Update rv-empty on change
+			[selMonth, selQtr, selCat].forEach((sel) => {
+				sel.addEventListener("change", () => sel.classList.toggle("rv-empty", !sel.value));
+			});
 
-        // Load sub_head options based on current asset_head, wire asset_head change
-        const rvAhSel = tr.querySelector('select[name="asset_head"]');
-        const rvShSel = tr.querySelector('select[name="sub_head"]');
-        function rvReloadSubHeads(ahId, keepCurrentSh) {
-            rvShSel.innerHTML = '<option value="">Loading…</option>';
-            fetchSubHeads(ahId, list => {
-                const currentSh = keepCurrentSh !== undefined ? keepCurrentSh : d.sub_head;
-                rvShSel.innerHTML = buildShSelect(list, currentSh);
-                // Keep current sub_head even if not in valid list
-                if (currentSh && !list.find(s => s.id == currentSh)) {
-                    const label = d.sub_head_name || currentSh;
-                    rvShSel.innerHTML += `<option value="${_esc(currentSh)}" selected style="color:var(--amber)">${_esc(label)} ⚠ not in mapping</option>`;
-                    rvShSel.value = currentSh;
-                }
-                rvShSel.classList.toggle('rv-empty', !rvShSel.value);
-            });
-        }
-        rvReloadSubHeads(d.asset_head || '');
-        rvAhSel.addEventListener('change', () => {
-            d.asset_head = rvAhSel.value;
-            rvReloadSubHeads(rvAhSel.value, '');
-        });
-        rvAhSel.classList.toggle('rv-empty', !d.asset_head);
-        rvAhSel.addEventListener('change', () => rvAhSel.classList.toggle('rv-empty', !rvAhSel.value));
+			// Load sub_head options based on current asset_head, wire asset_head change
+			const rvAhSel = tr.querySelector('select[name="asset_head"]');
+			const rvShSel = tr.querySelector('select[name="sub_head"]');
+			function rvReloadSubHeads(ahId, keepCurrentSh) {
+				rvShSel.innerHTML = '<option value="">Loading…</option>';
+				fetchSubHeads(ahId, (list) => {
+					const currentSh = keepCurrentSh !== undefined ? keepCurrentSh : d.sub_head;
+					rvShSel.innerHTML = buildShSelect(list, currentSh);
+					// Keep current sub_head even if not in valid list
+					if (currentSh && !list.find((s) => s.id == currentSh)) {
+						const label = d.sub_head_name || currentSh;
+						rvShSel.innerHTML += `<option value="${_esc(
+							currentSh
+						)}" selected style="color:var(--amber)">${_esc(
+							label
+						)} ⚠ not in mapping</option>`;
+						rvShSel.value = currentSh;
+					}
+					rvShSel.classList.toggle("rv-empty", !rvShSel.value);
+				});
+			}
+			rvReloadSubHeads(d.asset_head || "");
+			rvAhSel.addEventListener("change", () => {
+				d.asset_head = rvAhSel.value;
+				rvReloadSubHeads(rvAhSel.value, "");
+			});
+			rvAhSel.classList.toggle("rv-empty", !d.asset_head);
+			rvAhSel.addEventListener("change", () =>
+				rvAhSel.classList.toggle("rv-empty", !rvAhSel.value)
+			);
 
-        // Checkbox
-        tr.querySelector('.rv-row-cb').addEventListener('change', function() {
-            if (this.checked) { rvSelected.add(d.name); tr.classList.add('rv-row-selected'); }
-            else              { rvSelected.delete(d.name); tr.classList.remove('rv-row-selected'); }
-            rvSyncHeadCb();
-            rvUpdateBulk();
-        });
+			// Checkbox
+			tr.querySelector(".rv-row-cb").addEventListener("change", function () {
+				if (this.checked) {
+					rvSelected.add(d.name);
+					tr.classList.add("rv-row-selected");
+				} else {
+					rvSelected.delete(d.name);
+					tr.classList.remove("rv-row-selected");
+				}
+				rvSyncHeadCb();
+				rvUpdateBulk();
+			});
 
-        // Click row to toggle (not on inputs/buttons/file link)
-        tr.addEventListener('click', e => {
-            if (['INPUT','SELECT','BUTTON'].includes(e.target.tagName)) return;
-            if (e.target.closest('.fdd-file-open')) return;
-            const cb = tr.querySelector('.rv-row-cb');
-            cb.checked = !cb.checked; cb.dispatchEvent(new Event('change'));
-        });
+			// Click row to toggle (not on inputs/buttons/file link)
+			tr.addEventListener("click", (e) => {
+				if (["INPUT", "SELECT", "BUTTON"].includes(e.target.tagName)) return;
+				if (e.target.closest(".fdd-file-open")) return;
+				const cb = tr.querySelector(".rv-row-cb");
+				cb.checked = !cb.checked;
+				cb.dispatchEvent(new Event("change"));
+			});
 
-        // Live status refresh on field change
-        tr.querySelectorAll('input,select').forEach(el => {
-            el.addEventListener('change', () => {
-                d.current_fund_status = tr.querySelector('[name="current_fund_status"]').value;
-                d.asset_head          = tr.querySelector('[name="asset_head"]').value;
-                d.sub_head            = tr.querySelector('[name="sub_head"]').value;
-                d.fund_name           = tr.querySelector('[name="fund_name"]').value;
-                d.financial_year      = tr.querySelector('[name="financial_year"]').value;
-                d.month               = tr.querySelector('[name="month"]').value;
-                d.calendar_year       = tr.querySelector('[name="calendar_year"]').value;
-                d.quarter             = tr.querySelector('[name="quarter"]').value;
-                d.category            = tr.querySelector('[name="category"]').value;
-                d.file_reference      = tr.querySelector('[name="file_reference"]').value;
-                d.notes               = tr.querySelector('[name="notes"]').value;
-                tr.querySelector('.rv-status-cell').innerHTML = rvStatusPill(rvStatus(d));
-                rvUpdateCards();
-            });
-        });
+			// Live status refresh on field change
+			tr.querySelectorAll("input,select").forEach((el) => {
+				el.addEventListener("change", () => {
+					d.current_fund_status = tr.querySelector('[name="current_fund_status"]').value;
+					d.asset_head = tr.querySelector('[name="asset_head"]').value;
+					d.sub_head = tr.querySelector('[name="sub_head"]').value;
+					d.fund_name = tr.querySelector('[name="fund_name"]').value;
+					d.financial_year = tr.querySelector('[name="financial_year"]').value;
+					d.month = tr.querySelector('[name="month"]').value;
+					d.calendar_year = tr.querySelector('[name="calendar_year"]').value;
+					d.quarter = tr.querySelector('[name="quarter"]').value;
+					d.category = tr.querySelector('[name="category"]').value;
+					d.file_reference = tr.querySelector('[name="file_reference"]').value;
+					d.notes = tr.querySelector('[name="notes"]').value;
+					tr.querySelector(".rv-status-cell").innerHTML = rvStatusPill(rvStatus(d));
+					rvUpdateCards();
+				});
+			});
 
-        // Note: file_reference is not globally unique — it's unique only within
-        // the full 9-field combination. No per-field duplicate check needed here.
+			// Note: file_reference is not globally unique — it's unique only within
+			// the full 9-field combination. No per-field duplicate check needed here.
 
-        // New category
-        tr.querySelector('select[name="category"]').addEventListener('change', function() {
-            if (this.value !== '__new__') return;
-            frappe.prompt([
-                { fieldname:'category_code', label:'Category Code (e.g. SOA)', fieldtype:'Data', reqd:1 },
-                { fieldname:'category_name', label:'English Name',              fieldtype:'Data', reqd:1 }
-            ], vals => {
-                frappe.call({
-                    method: 'endowments.endowments.page.fund_document_upload.fund_document_api.create_category',
-                    args: { category_code: vals.category_code, category_name: vals.category_name },
-                    callback: () => {
-                        allCats.push({ category_code: vals.category_code, category_name: vals.category_name });
-                        tbody.querySelectorAll('select[name="category"]').forEach(sel => {
-                            const cur = sel.value === '__new__' ? vals.category_code : sel.value;
-                            sel.innerHTML = buildCatOpts(); sel.value = cur;
-                        });
-                    }
-                });
-            }, 'New Category');
-            this.value = '';
-        });
+			// New category
+			tr.querySelector('select[name="category"]').addEventListener("change", function () {
+				if (this.value !== "__new__") return;
+				frappe.prompt(
+					[
+						{
+							fieldname: "category_code",
+							label: "Category Code (e.g. SOA)",
+							fieldtype: "Data",
+							reqd: 1,
+						},
+						{
+							fieldname: "category_name",
+							label: "English Name",
+							fieldtype: "Data",
+							reqd: 1,
+						},
+					],
+					(vals) => {
+						frappe.call({
+							method: "endowments.endowments.page.fund_document_upload.fund_document_api.create_category",
+							args: {
+								category_code: vals.category_code,
+								category_name: vals.category_name,
+							},
+							callback: () => {
+								allCats.push({
+									category_code: vals.category_code,
+									category_name: vals.category_name,
+								});
+								tbody
+									.querySelectorAll('select[name="category"]')
+									.forEach((sel) => {
+										const cur =
+											sel.value === "__new__"
+												? vals.category_code
+												: sel.value;
+										sel.innerHTML = buildCatOpts();
+										sel.value = cur;
+									});
+							},
+						});
+					},
+					"New Category"
+				);
+				this.value = "";
+			});
 
-        // Row rename
-        tr.querySelector('.btn-row-rename').addEventListener('click', () => rvRenameRows([d]));
+			// Row rename
+			tr.querySelector(".btn-row-rename").addEventListener("click", () => rvRenameRows([d]));
 
-        // Row delete
-        tr.querySelector('.btn-row-delete').addEventListener('click', () => {
-            frappe.confirm(`Delete "${d.original_filename}" permanently?`, () => {
-                frappe.call({
-                    method: 'endowments.endowments.page.fund_document_upload.fund_document_api.delete_fund_document',
-                    args: { name: d.name },
-                    callback: () => {
-                        allRows   = allRows.filter(r => r.name !== d.name);
-                        rvDocs    = rvDocs.filter(r => r.name !== d.name);
-                        rvFiltered= rvFiltered.filter(r => r.name !== d.name);
-                        rvSelected.delete(d.name);
-                        tr.remove();
-                        rvUpdateCards(); rvUpdateBulk();
-                        frappe.show_alert({ message: 'Deleted', indicator: 'green' });
-                    }
-                });
-            });
-        });
-    });
+			// Row delete
+			tr.querySelector(".btn-row-delete").addEventListener("click", () => {
+				frappe.confirm(`Delete "${d.original_filename}" permanently?`, () => {
+					frappe.call({
+						method: "endowments.endowments.page.fund_document_upload.fund_document_api.delete_fund_document",
+						args: { name: d.name },
+						callback: () => {
+							allRows = allRows.filter((r) => r.name !== d.name);
+							rvDocs = rvDocs.filter((r) => r.name !== d.name);
+							rvFiltered = rvFiltered.filter((r) => r.name !== d.name);
+							rvSelected.delete(d.name);
+							tr.remove();
+							rvUpdateCards();
+							rvUpdateBulk();
+							frappe.show_alert({ message: "Deleted", indicator: "green" });
+						},
+					});
+				});
+			});
+		});
 
-    rvSyncHeadCb();
-    rvRenderPagination();
+		rvSyncHeadCb();
+		rvRenderPagination();
 
-    // Tab keyboard nav
-    setTimeout(() => {
-        const inputs = tbody.querySelectorAll('input,select');
-        inputs.forEach((el, i) => {
-            el.addEventListener('keydown', e => {
-                if (e.key !== 'Tab') return;
-                e.preventDefault();
-                const next = inputs[i + (e.shiftKey ? -1 : 1)];
-                if (next) next.focus();
-            });
-        });
-    }, 50);
-}
+		// Tab keyboard nav
+		setTimeout(() => {
+			const inputs = tbody.querySelectorAll("input,select");
+			inputs.forEach((el, i) => {
+				el.addEventListener("keydown", (e) => {
+					if (e.key !== "Tab") return;
+					e.preventDefault();
+					const next = inputs[i + (e.shiftKey ? -1 : 1)];
+					if (next) next.focus();
+				});
+			});
+		}, 50);
+	}
 
-// ── review pagination ─────────────────────────────────────────────────────────
-function rvRenderPagination() {
-    const paginationEl = document.getElementById('rv-pagination');
-    if (!paginationEl) return;
+	// ── review pagination ─────────────────────────────────────────────────────────
+	function rvRenderPagination() {
+		const paginationEl = document.getElementById("rv-pagination");
+		if (!paginationEl) return;
 
-    const total      = rvFiltered.length;
-    const totalPages = Math.ceil(total / RV_PAGE_SIZE);
+		const total = rvFiltered.length;
+		const totalPages = Math.ceil(total / RV_PAGE_SIZE);
 
-    if (total <= RV_PAGE_SIZE) {
-        paginationEl.style.display = 'none';
-        const infoEl = document.getElementById('rv-page-info');
-        if (infoEl) infoEl.textContent = total ? `${total} record${total !== 1 ? 's' : ''}` : '';
-        return;
-    }
+		if (total <= RV_PAGE_SIZE) {
+			paginationEl.style.display = "none";
+			const infoEl = document.getElementById("rv-page-info");
+			if (infoEl)
+				infoEl.textContent = total ? `${total} record${total !== 1 ? "s" : ""}` : "";
+			return;
+		}
 
-    paginationEl.style.display = 'flex';
-    const s = (rvPage - 1) * RV_PAGE_SIZE + 1;
-    const e = Math.min(rvPage * RV_PAGE_SIZE, total);
-    document.getElementById('rv-page-info').textContent =
-        `Showing ${s}–${e} of ${total} records`;
+		paginationEl.style.display = "flex";
+		const s = (rvPage - 1) * RV_PAGE_SIZE + 1;
+		const e = Math.min(rvPage * RV_PAGE_SIZE, total);
+		document.getElementById(
+			"rv-page-info"
+		).textContent = `Showing ${s}–${e} of ${total} records`;
 
-    const btns = document.getElementById('rv-page-btns');
-    btns.innerHTML = '';
+		const btns = document.getElementById("rv-page-btns");
+		btns.innerHTML = "";
 
-    const prev = document.createElement('button');
-    prev.className = 'fdd-page-btn'; prev.textContent = '← Prev';
-    prev.disabled = rvPage === 1;
-    prev.onclick = () => { rvPage--; rvRender(); };
-    btns.appendChild(prev);
+		const prev = document.createElement("button");
+		prev.className = "fdd-page-btn";
+		prev.textContent = "← Prev";
+		prev.disabled = rvPage === 1;
+		prev.onclick = () => {
+			rvPage--;
+			rvRender();
+		};
+		btns.appendChild(prev);
 
-    const lo = Math.max(1, rvPage - 2), hi = Math.min(totalPages, lo + 4);
-    for (let p = lo; p <= hi; p++) {
-        const b = document.createElement('button');
-        b.className = 'fdd-page-btn' + (p === rvPage ? ' active' : '');
-        b.textContent = p;
-        b.onclick = ((pg) => () => { rvPage = pg; rvRender(); })(p);
-        btns.appendChild(b);
-    }
+		const lo = Math.max(1, rvPage - 2),
+			hi = Math.min(totalPages, lo + 4);
+		for (let p = lo; p <= hi; p++) {
+			const b = document.createElement("button");
+			b.className = "fdd-page-btn" + (p === rvPage ? " active" : "");
+			b.textContent = p;
+			b.onclick = ((pg) => () => {
+				rvPage = pg;
+				rvRender();
+			})(p);
+			btns.appendChild(b);
+		}
 
-    const next = document.createElement('button');
-    next.className = 'fdd-page-btn'; next.textContent = 'Next →';
-    next.disabled = rvPage === totalPages;
-    next.onclick = () => { rvPage++; rvRender(); };
-    btns.appendChild(next);
-}
+		const next = document.createElement("button");
+		next.className = "fdd-page-btn";
+		next.textContent = "Next →";
+		next.disabled = rvPage === totalPages;
+		next.onclick = () => {
+			rvPage++;
+			rvRender();
+		};
+		btns.appendChild(next);
+	}
 
-// ── rename engine ─────────────────────────────────────────────────────────────
-async function rvRenameRows(docs) {
-    // Sync live field values into the docs array first
-    const valid = [], skipped = [];
-    docs.forEach(d => {
-        const live = rvRowData(d);
-        Object.assign(d, live);
-        const ok = d.current_fund_status?.trim() && d.asset_head?.trim() && d.sub_head?.trim()
-                && d.fund_name?.trim() && d.financial_year?.trim() && d.month && d.category
-                && String(d.file_reference || '').trim();
-        if (ok) valid.push(d); else skipped.push(d);
-    });
+	// ── rename engine ─────────────────────────────────────────────────────────────
+	async function rvRenameRows(docs) {
+		// Sync live field values into the docs array first
+		const valid = [],
+			skipped = [];
+		docs.forEach((d) => {
+			const live = rvRowData(d);
+			Object.assign(d, live);
+			const ok =
+				d.current_fund_status?.trim() &&
+				d.asset_head?.trim() &&
+				d.sub_head?.trim() &&
+				d.fund_name?.trim() &&
+				d.financial_year?.trim() &&
+				d.month &&
+				d.category &&
+				String(d.file_reference || "").trim();
+			if (ok) valid.push(d);
+			else skipped.push(d);
+		});
 
-    if (!valid.length) {
-        frappe.show_alert({
-            message: `${skipped.length} row${skipped.length > 1 ? 's' : ''} skipped — Status, Asset Class, Sub Asset Class, Fund, FY, Month, Category and File Reference are all required.`,
-            indicator: 'orange'
-        });
-        return;
-    }
+		if (!valid.length) {
+			frappe.show_alert({
+				message: `${skipped.length} row${
+					skipped.length > 1 ? "s" : ""
+				} skipped — Status, Asset Class, Sub Asset Class, Fund, FY, Month, Category and File Reference are all required.`,
+				indicator: "orange",
+			});
+			return;
+		}
 
-    // file_reference is not globally unique — it is unique only within a full combination.
-    // Codes like SOA, PU are reused across many funds and periods. No uniqueness check here.
+		// file_reference is not globally unique — it is unique only within a full combination.
+		// Codes like SOA, PU are reused across many funds and periods. No uniqueness check here.
 
-    const pm = rvShowProgress(`Renaming ${valid.length} file${valid.length > 1 ? 's' : ''}…`, valid.length);
-    let renamed = 0, errors = 0;
+		const pm = rvShowProgress(
+			`Renaming ${valid.length} file${valid.length > 1 ? "s" : ""}…`,
+			valid.length
+		);
+		let renamed = 0,
+			errors = 0;
 
-    const errorDetails = [];
+		const errorDetails = [];
 
-    for (const d of valid) {
-        try {
-            // Step 1: save metadata
-            await new Promise((res, rej) => frappe.call({
-                method: 'endowments.endowments.page.fund_document_upload.fund_document_api.bulk_update_documents',
-                args: { records: JSON.stringify([{ name:d.name, current_fund_status:d.current_fund_status, asset_head:d.asset_head, sub_head:d.sub_head, fund_name:d.fund_name, financial_year:d.financial_year, month:d.month, calendar_year:d.calendar_year, quarter:d.quarter, category:d.category, file_reference:d.file_reference, notes:d.notes, skip_combination_check: true }]) },
-                callback: r => {
-                    if (r.message?.errors?.length) {
-                        const errMsg = r.message.errors[0]?.error || JSON.stringify(r.message.errors[0]);
-                        rej('Save error: ' + errMsg);
-                    } else res();
-                }
-            }));
-            // Step 2: rename physical file
-            await new Promise((res, rej) => frappe.call({
-                method: 'endowments.endowments.page.fund_document_upload.fund_document_api.rename_fund_document_file',
-                args: { name: d.name },
-                callback: r => {
-                    if (r.message?.error) rej('Rename error: ' + r.message.error);
-                    else res();
-                }
-            }));
-            renamed++;
-        } catch(e) {
-            errors++;
-            errorDetails.push(`${d.original_filename || d.name}: ${e}`);
-        }
-        pm.update(renamed + errors, renamed, errors, skipped.length);
-    }
+		for (const d of valid) {
+			try {
+				// Step 1: save metadata
+				await new Promise((res, rej) =>
+					frappe.call({
+						method: "endowments.endowments.page.fund_document_upload.fund_document_api.bulk_update_documents",
+						args: {
+							records: JSON.stringify([
+								{
+									name: d.name,
+									current_fund_status: d.current_fund_status,
+									asset_head: d.asset_head,
+									sub_head: d.sub_head,
+									fund_name: d.fund_name,
+									financial_year: d.financial_year,
+									month: d.month,
+									calendar_year: d.calendar_year,
+									quarter: d.quarter,
+									category: d.category,
+									file_reference: d.file_reference,
+									notes: d.notes,
+									skip_combination_check: true,
+								},
+							]),
+						},
+						callback: (r) => {
+							if (r.message?.errors?.length) {
+								const errMsg =
+									r.message.errors[0]?.error ||
+									JSON.stringify(r.message.errors[0]);
+								rej("Save error: " + errMsg);
+							} else res();
+						},
+					})
+				);
+				// Step 2: rename physical file
+				await new Promise((res, rej) =>
+					frappe.call({
+						method: "endowments.endowments.page.fund_document_upload.fund_document_api.rename_fund_document_file",
+						args: { name: d.name },
+						callback: (r) => {
+							if (r.message?.error) rej("Rename error: " + r.message.error);
+							else res();
+						},
+					})
+				);
+				renamed++;
+			} catch (e) {
+				errors++;
+				errorDetails.push(`${d.original_filename || d.name}: ${e}`);
+			}
+			pm.update(renamed + errors, renamed, errors, skipped.length);
+		}
 
-    pm.finish(renamed, errors, skipped.length);
-    if (errorDetails.length) {
-        frappe.msgprint({
-            title: `${errorDetails.length} file${errorDetails.length > 1 ? 's' : ''} not renamed`,
-            message: '<ul>' + errorDetails.map(e => `<li>${_esc(e)}</li>`).join('') + '</ul>',
-            indicator: 'red', wide: true,
-        });
-    }
+		pm.finish(renamed, errors, skipped.length);
+		if (errorDetails.length) {
+			frappe.msgprint({
+				title: `${errorDetails.length} file${
+					errorDetails.length > 1 ? "s" : ""
+				} not renamed`,
+				message:
+					"<ul>" + errorDetails.map((e) => `<li>${_esc(e)}</li>`).join("") + "</ul>",
+				indicator: "red",
+				wide: true,
+			});
+		}
 
-    fetchDocuments();
-}
+		fetchDocuments();
+	}
 
-function rvShowProgress(title, total, okLabel = 'renamed') {
-    const el = document.createElement('div');
-    el.className = 'fdd-pm-overlay';
-    el.innerHTML = `<div class="fdd-pm-modal">
+	function rvShowProgress(title, total, okLabel = "renamed") {
+		const el = document.createElement("div");
+		el.className = "fdd-pm-overlay";
+		el.innerHTML = `<div class="fdd-pm-modal">
       <p class="fdd-pm-title">${title}</p>
       <p class="fdd-pm-sub"  id="fdd-pm-sub">Starting…</p>
       <div class="fdd-pm-track"><div class="fdd-pm-fill" id="fdd-pm-fill" style="width:0%"></div></div>
@@ -3751,775 +4604,1042 @@ function rvShowProgress(title, total, okLabel = 'renamed') {
         <span class="fdd-pm-pct"  id="fdd-pm-pct" >0%</span>
       </div>
     </div>`;
-    document.body.appendChild(el);
+		document.body.appendChild(el);
 
-    function _set(done, ok, err, skip) {
-        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-        document.getElementById('fdd-pm-fill').style.width = pct + '%';
-        document.getElementById('fdd-pm-sub').textContent  = `Processing ${done} of ${total}…`;
-        document.getElementById('fdd-pm-ok').textContent   = `✓ ${ok} ${okLabel}`;
-        document.getElementById('fdd-pm-err').textContent  = `✗ ${err} errors`;
-        document.getElementById('fdd-pm-pct').textContent  = pct + '%';
-        if (skip) document.getElementById('fdd-pm-skip').textContent = `⚠ ${skip} skipped`;
-    }
+		function _set(done, ok, err, skip) {
+			const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+			document.getElementById("fdd-pm-fill").style.width = pct + "%";
+			document.getElementById("fdd-pm-sub").textContent = `Processing ${done} of ${total}…`;
+			document.getElementById("fdd-pm-ok").textContent = `✓ ${ok} ${okLabel}`;
+			document.getElementById("fdd-pm-err").textContent = `✗ ${err} errors`;
+			document.getElementById("fdd-pm-pct").textContent = pct + "%";
+			if (skip) document.getElementById("fdd-pm-skip").textContent = `⚠ ${skip} skipped`;
+		}
 
-    return {
-        update: _set,
-        finish(ok, err, skip) {
-            _set(total, ok, err, skip);
-            document.getElementById('fdd-pm-sub').textContent = 'Complete!';
-            setTimeout(() => el.remove(), 1800);
-        }
-    };
-}
+		return {
+			update: _set,
+			finish(ok, err, skip) {
+				_set(total, ok, err, skip);
+				document.getElementById("fdd-pm-sub").textContent = "Complete!";
+				setTimeout(() => el.remove(), 1800);
+			},
+		};
+	}
 
-// ── wire controls (called once per renderReviewTable invocation) ───────────────
-function rvWireControls() {
-    // Card filter clicks
-    document.querySelectorAll('.fdd-rv-card[data-rv-filter]').forEach(card => {
-        card.addEventListener('click', () => {
-            const f = card.dataset.rvFilter;
-            rvCardFilter = (rvCardFilter === f) ? 'all' : f;
-            document.querySelectorAll('.fdd-rv-card').forEach(c => c.classList.remove('rv-active'));
-            if (rvCardFilter !== 'all') card.classList.add('rv-active');
-            rvApplyFilter();
-        });
-    });
+	// ── wire controls (called once per renderReviewTable invocation) ───────────────
+	function rvWireControls() {
+		// Card filter clicks
+		document.querySelectorAll(".fdd-rv-card[data-rv-filter]").forEach((card) => {
+			card.addEventListener("click", () => {
+				const f = card.dataset.rvFilter;
+				rvCardFilter = rvCardFilter === f ? "all" : f;
+				document
+					.querySelectorAll(".fdd-rv-card")
+					.forEach((c) => c.classList.remove("rv-active"));
+				if (rvCardFilter !== "all") card.classList.add("rv-active");
+				rvApplyFilter();
+			});
+		});
 
-    // Search
-    const searchEl = document.getElementById('rv-search');
-    if (searchEl) { searchEl.value = ''; searchEl.addEventListener('input', rvApplyFilter); }
+		// Search
+		const searchEl = document.getElementById("rv-search");
+		if (searchEl) {
+			searchEl.value = "";
+			searchEl.addEventListener("input", rvApplyFilter);
+		}
 
-    // Select all / none
-    const headCb = document.getElementById('rv-check-all');
-    if (headCb) {
-        headCb.addEventListener('change', () => {
-            rvFiltered.forEach(d => {
-                if (headCb.checked) rvSelected.add(d.name);
-                else                rvSelected.delete(d.name);
-            });
-            document.querySelectorAll('#fdd-review-tbody .rv-row-cb').forEach(cb => {
-                cb.checked = headCb.checked;
-                const tr = cb.closest('tr');
-                if (tr) tr.classList.toggle('rv-row-selected', headCb.checked);
-            });
-            rvUpdateBulk();
-        });
-    }
+		// Select all / none
+		const headCb = document.getElementById("rv-check-all");
+		if (headCb) {
+			headCb.addEventListener("change", () => {
+				rvFiltered.forEach((d) => {
+					if (headCb.checked) rvSelected.add(d.name);
+					else rvSelected.delete(d.name);
+				});
+				document.querySelectorAll("#fdd-review-tbody .rv-row-cb").forEach((cb) => {
+					cb.checked = headCb.checked;
+					const tr = cb.closest("tr");
+					if (tr) tr.classList.toggle("rv-row-selected", headCb.checked);
+				});
+				rvUpdateBulk();
+			});
+		}
 
-    // Sort columns
-    document.querySelectorAll('#rv-table thead th.th-sort').forEach(th => {
-        th.addEventListener('click', () => {
-            const k = th.dataset.rvSort;
-            if (rvSortKey === k) rvSortAsc = !rvSortAsc;
-            else { rvSortKey = k; rvSortAsc = true; }
-            document.querySelectorAll('#rv-table thead th').forEach(h => h.classList.remove('th-sorted'));
-            th.classList.add('th-sorted');
-            rvApplyFilter();
-        });
-    });
+		// Sort columns
+		document.querySelectorAll("#rv-table thead th.th-sort").forEach((th) => {
+			th.addEventListener("click", () => {
+				const k = th.dataset.rvSort;
+				if (rvSortKey === k) rvSortAsc = !rvSortAsc;
+				else {
+					rvSortKey = k;
+					rvSortAsc = true;
+				}
+				document
+					.querySelectorAll("#rv-table thead th")
+					.forEach((h) => h.classList.remove("th-sorted"));
+				th.classList.add("th-sorted");
+				rvApplyFilter();
+			});
+		});
 
-    // Rename all valid
-    const btnValid = document.getElementById('btn-rename-valid');
-    if (btnValid) btnValid.onclick = () => {
-        const validDocs = rvDocs.filter(d => rvStatus(d) === 'ready');
-        if (!validDocs.length) {
-            frappe.show_alert({ message: 'No ready files — fill required fields first.', indicator: 'orange' });
-            return;
-        }
-        rvRenameRows(validDocs);
-    };
+		// Rename all valid
+		const btnValid = document.getElementById("btn-rename-valid");
+		if (btnValid)
+			btnValid.onclick = () => {
+				const validDocs = rvDocs.filter((d) => rvStatus(d) === "ready");
+				if (!validDocs.length) {
+					frappe.show_alert({
+						message: "No ready files — fill required fields first.",
+						indicator: "orange",
+					});
+					return;
+				}
+				rvRenameRows(validDocs);
+			};
 
-    // Bulk rename selected
-    const btnRenameSel = document.getElementById('btn-rename-sel');
-    if (btnRenameSel) btnRenameSel.onclick = () => {
-        rvRenameRows(rvDocs.filter(d => rvSelected.has(d.name)));
-    };
+		// Bulk rename selected
+		const btnRenameSel = document.getElementById("btn-rename-sel");
+		if (btnRenameSel)
+			btnRenameSel.onclick = () => {
+				rvRenameRows(rvDocs.filter((d) => rvSelected.has(d.name)));
+			};
 
-    // Bulk delete selected
-    const btnDeleteSel = document.getElementById('btn-delete-sel');
-    if (btnDeleteSel) btnDeleteSel.onclick = () => {
-        const selDocs = rvDocs.filter(d => rvSelected.has(d.name));
-        if (!selDocs.length) return;
-        frappe.confirm(
-            `Permanently delete <b>${selDocs.length} file${selDocs.length > 1 ? 's' : ''}</b>? This cannot be undone.`,
-            async () => {
-                for (const d of selDocs) {
-                    try {
-                        await new Promise(res => frappe.call({
-                            method: 'endowments.endowments.page.fund_document_upload.fund_document_api.delete_fund_document',
-                            args: { name: d.name }, callback: res
-                        }));
-                        allRows = allRows.filter(r => r.name !== d.name);
-                        rvDocs  = rvDocs.filter(r => r.name !== d.name);
-                        rvSelected.delete(d.name);
-                    } catch(e) {}
-                }
-                frappe.show_alert({ message: `${selDocs.length} file${selDocs.length > 1 ? 's' : ''} deleted.`, indicator: 'green' });
-                rvFiltered = [...rvDocs];
-                rvUpdateBulk(); rvApplyFilter();
-            }
-        );
-    };
+		// Bulk delete selected
+		const btnDeleteSel = document.getElementById("btn-delete-sel");
+		if (btnDeleteSel)
+			btnDeleteSel.onclick = () => {
+				const selDocs = rvDocs.filter((d) => rvSelected.has(d.name));
+				if (!selDocs.length) return;
+				frappe.confirm(
+					`Permanently delete <b>${selDocs.length} file${
+						selDocs.length > 1 ? "s" : ""
+					}</b>? This cannot be undone.`,
+					async () => {
+						for (const d of selDocs) {
+							try {
+								await new Promise((res) =>
+									frappe.call({
+										method: "endowments.endowments.page.fund_document_upload.fund_document_api.delete_fund_document",
+										args: { name: d.name },
+										callback: res,
+									})
+								);
+								allRows = allRows.filter((r) => r.name !== d.name);
+								rvDocs = rvDocs.filter((r) => r.name !== d.name);
+								rvSelected.delete(d.name);
+							} catch (e) {}
+						}
+						frappe.show_alert({
+							message: `${selDocs.length} file${
+								selDocs.length > 1 ? "s" : ""
+							} deleted.`,
+							indicator: "green",
+						});
+						rvFiltered = [...rvDocs];
+						rvUpdateBulk();
+						rvApplyFilter();
+					}
+				);
+			};
 
-    // Clear selection
-    const btnClear = document.getElementById('btn-clear-sel');
-    if (btnClear) btnClear.onclick = () => {
-        rvSelected.clear();
-        document.querySelectorAll('#fdd-review-tbody .rv-row-cb').forEach(cb => {
-            cb.checked = false;
-            cb.closest('tr')?.classList.remove('rv-row-selected');
-        });
-        rvSyncHeadCb(); rvUpdateBulk();
-    };
-}
+		// Clear selection
+		const btnClear = document.getElementById("btn-clear-sel");
+		if (btnClear)
+			btnClear.onclick = () => {
+				rvSelected.clear();
+				document.querySelectorAll("#fdd-review-tbody .rv-row-cb").forEach((cb) => {
+					cb.checked = false;
+					cb.closest("tr")?.classList.remove("rv-row-selected");
+				});
+				rvSyncHeadCb();
+				rvUpdateBulk();
+			};
+	}
 
-// ── entry point ───────────────────────────────────────────────────────────────
-function renderReviewTable() {
-    if (!allRows.length) { fetchDocuments(); return; }
-    fetchCategories(() => {
-        rvDocs     = allRows.filter(r => !r.parseable);
-        rvFiltered = [...rvDocs];
-        rvSelected.clear();
-        rvCardFilter = 'all';
-        rvPage = 1;
-        rvUpdateCards();
-        rvUpdateBulk();
-        rvWireControls();
-        rvApplyFilter();
-    });
-}
+	// ── entry point ───────────────────────────────────────────────────────────────
+	function renderReviewTable() {
+		if (!allRows.length) {
+			fetchDocuments();
+			return;
+		}
+		fetchCategories(() => {
+			rvDocs = allRows.filter((r) => !r.parseable);
+			rvFiltered = [...rvDocs];
+			rvSelected.clear();
+			rvCardFilter = "all";
+			rvPage = 1;
+			rvUpdateCards();
+			rvUpdateBulk();
+			rvWireControls();
+			rvApplyFilter();
+		});
+	}
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// FEATURE 1 — EXPORT CSV / EXCEL
-// ═══════════════════════════════════════════════════════════════════════════════
-function exportRows(rows, filename, asExcel) {
-    const cols    = ['current_fund_status','asset_head_name','sub_head_name','fund_name','financial_year','quarter','month','category','file_reference','original_filename'];
-    const headers = ['Status','Asset Class','Sub Asset Class','Fund Name','FY','Quarter','Month','Category','File Ref','Filename'];
-    const lines   = [
-        '﻿' + headers.join(','),   // BOM keeps Excel happy with UTF-8
-        ...rows.map(r => cols.map(c => {
-            let val = r[c] || '';
-            if (c === 'category') val = _catLabel(val) || val;
-            return `"${val.toString().replace(/"/g,'""')}"`;
-        }).join(','))
-    ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const a    = document.createElement('a');
-    a.href     = URL.createObjectURL(blob);
-    a.download = filename + (asExcel ? '.xls' : '.csv');
-    a.click();
-    URL.revokeObjectURL(a.href);
-}
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// FEATURE 1 — EXPORT CSV / EXCEL
+	// ═══════════════════════════════════════════════════════════════════════════════
+	function exportRows(rows, filename, asExcel) {
+		const cols = [
+			"current_fund_status",
+			"asset_head_name",
+			"sub_head_name",
+			"fund_name",
+			"financial_year",
+			"quarter",
+			"month",
+			"category",
+			"file_reference",
+			"original_filename",
+		];
+		const headers = [
+			"Status",
+			"Asset Class",
+			"Sub Asset Class",
+			"Fund Name",
+			"FY",
+			"Quarter",
+			"Month",
+			"Category",
+			"File Ref",
+			"Filename",
+		];
+		const lines = [
+			"﻿" + headers.join(","), // BOM keeps Excel happy with UTF-8
+			...rows.map((r) =>
+				cols
+					.map((c) => {
+						let val = r[c] || "";
+						if (c === "category") val = _catLabel(val) || val;
+						return `"${val.toString().replace(/"/g, '""')}"`;
+					})
+					.join(",")
+			),
+		];
+		const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+		const a = document.createElement("a");
+		a.href = URL.createObjectURL(blob);
+		a.download = filename + (asExcel ? ".xls" : ".csv");
+		a.click();
+		URL.revokeObjectURL(a.href);
+	}
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// FEATURE 2 — BULK ZIP DOWNLOAD (JSZip loaded on demand from CDN)
-// ═══════════════════════════════════════════════════════════════════════════════
-function loadJSZip() {
-    return new Promise((resolve, reject) => {
-        if (window.JSZip) { resolve(window.JSZip); return; }
-        const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-        s.crossOrigin = 'anonymous';
-        s.onload  = () => resolve(window.JSZip);
-        s.onerror = () => reject(new Error('JSZip CDN unavailable'));
-        document.head.appendChild(s);
-    });
-}
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// FEATURE 2 — BULK ZIP DOWNLOAD (JSZip loaded on demand from CDN)
+	// ═══════════════════════════════════════════════════════════════════════════════
+	function loadJSZip() {
+		return new Promise((resolve, reject) => {
+			if (window.JSZip) {
+				resolve(window.JSZip);
+				return;
+			}
+			const s = document.createElement("script");
+			s.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+			s.crossOrigin = "anonymous";
+			s.onload = () => resolve(window.JSZip);
+			s.onerror = () => reject(new Error("JSZip CDN unavailable"));
+			document.head.appendChild(s);
+		});
+	}
 
-async function downloadSelectedZIP() {
-    const selRows = filteredRows.filter(r => mainSelected.has(r.name) && r.file);
-    if (!selRows.length) { frappe.show_alert({ message: 'No files selected', indicator: 'orange' }); return; }
-    if (!await _confirmLargeDownload(selRows.length, 'as a ZIP')) return;
-    frappe.show_alert({ message: `Preparing ZIP of ${selRows.length} files…`, indicator: 'blue' });
+	async function downloadSelectedZIP() {
+		const selRows = filteredRows.filter((r) => mainSelected.has(r.name) && r.file);
+		if (!selRows.length) {
+			frappe.show_alert({ message: "No files selected", indicator: "orange" });
+			return;
+		}
+		if (!(await _confirmLargeDownload(selRows.length, "as a ZIP"))) return;
+		frappe.show_alert({
+			message: `Preparing ZIP of ${selRows.length} files…`,
+			indicator: "blue",
+		});
 
-    let JSZip;
-    try { JSZip = await loadJSZip(); }
-    catch(e) {
-        frappe.show_alert({ message: 'ZIP library unavailable — check internet connection', indicator: 'red' });
-        return;
-    }
+		let JSZip;
+		try {
+			JSZip = await loadJSZip();
+		} catch (e) {
+			frappe.show_alert({
+				message: "ZIP library unavailable — check internet connection",
+				indicator: "red",
+			});
+			return;
+		}
 
-    const zip = new JSZip();
-    const pm  = rvShowProgress(`Downloading ${selRows.length} files…`, selRows.length, 'downloaded');
-    let done  = 0;
+		const zip = new JSZip();
+		const pm = rvShowProgress(
+			`Downloading ${selRows.length} files…`,
+			selRows.length,
+			"downloaded"
+		);
+		let done = 0;
 
-    // Same names as the dashboard; identical names get " (2)", " (3)" … so no file
-    // silently overwrites another inside the ZIP.
-    const used = new Set();
-    const uniqueName = name => {
-        let candidate = name, n = 2;
-        const dot = name.lastIndexOf('.');
-        const base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
-        while (used.has(candidate.toLowerCase())) candidate = `${base} (${n++})${ext}`;
-        used.add(candidate.toLowerCase());
-        return candidate;
-    };
-    let failed = 0;
+		// Same names as the dashboard; identical names get " (2)", " (3)" … so no file
+		// silently overwrites another inside the ZIP.
+		const used = new Set();
+		const uniqueName = (name) => {
+			let candidate = name,
+				n = 2;
+			const dot = name.lastIndexOf(".");
+			const base = dot > 0 ? name.slice(0, dot) : name,
+				ext = dot > 0 ? name.slice(dot) : "";
+			while (used.has(candidate.toLowerCase())) candidate = `${base} (${n++})${ext}`;
+			used.add(candidate.toLowerCase());
+			return candidate;
+		};
+		let failed = 0;
 
-    for (const r of selRows) {
-        try {
-            const blob = await _fetchFileBlob(r.file);
-            zip.file(uniqueName(_downloadName(r.original_filename, r.file)), blob);
-        } catch(e) { failed++; }
-        done++;
-        pm.update(done, done - failed, failed, 0);
-    }
-    if (failed === selRows.length) {
-        pm.finish(0, failed, 0);
-        frappe.show_alert({ message: 'Could not download any of the selected files', indicator: 'red' });
-        return;
-    }
+		for (const r of selRows) {
+			try {
+				const blob = await _fetchFileBlob(r.file);
+				zip.file(uniqueName(_downloadName(r.original_filename, r.file)), blob);
+			} catch (e) {
+				failed++;
+			}
+			done++;
+			pm.update(done, done - failed, failed, 0);
+		}
+		if (failed === selRows.length) {
+			pm.finish(0, failed, 0);
+			frappe.show_alert({
+				message: "Could not download any of the selected files",
+				indicator: "red",
+			});
+			return;
+		}
 
-    const zipBlob = await zip.generateAsync({ type: 'blob' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(zipBlob);
-    a.download = `fund-documents-${Date.now()}.zip`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    pm.finish(done - failed, failed, 0);
-    if (failed) frappe.show_alert({ message: `${failed} file(s) could not be added to the ZIP`, indicator: 'orange' });
-}
+		const zipBlob = await zip.generateAsync({ type: "blob" });
+		const a = document.createElement("a");
+		a.href = URL.createObjectURL(zipBlob);
+		a.download = `fund-documents-${Date.now()}.zip`;
+		a.click();
+		URL.revokeObjectURL(a.href);
+		pm.finish(done - failed, failed, 0);
+		if (failed)
+			frappe.show_alert({
+				message: `${failed} file(s) could not be added to the ZIP`,
+				indicator: "orange",
+			});
+	}
 
-// Download each selected file separately, named as shown in the dashboard.
-// Sequential with a short gap so the browser doesn't drop downloads.
-async function downloadSelectedFiles() {
-    const selRows = filteredRows.filter(r => mainSelected.has(r.name) && r.file);
-    if (!selRows.length) { frappe.show_alert({ message: 'No files selected', indicator: 'orange' }); return; }
-    if (!await _confirmLargeDownload(selRows.length, 'separately')) return;
-    const pm = rvShowProgress(`Downloading ${selRows.length} files…`, selRows.length, 'downloaded');
-    let ok = 0, failed = 0;
-    for (const r of selRows) {
-        try { await downloadFileWithName(r.file, r.original_filename, { quiet: true }); ok++; }
-        catch(e) { failed++; }
-        pm.update(ok + failed, ok, failed, 0);
-        await new Promise(res => setTimeout(res, 400));
-    }
-    pm.finish(ok, failed, 0);
-    if (failed) frappe.show_alert({ message: `${failed} file(s) could not be downloaded`, indicator: 'orange' });
-}
+	// Download each selected file separately, named as shown in the dashboard.
+	// Sequential with a short gap so the browser doesn't drop downloads.
+	async function downloadSelectedFiles() {
+		const selRows = filteredRows.filter((r) => mainSelected.has(r.name) && r.file);
+		if (!selRows.length) {
+			frappe.show_alert({ message: "No files selected", indicator: "orange" });
+			return;
+		}
+		if (!(await _confirmLargeDownload(selRows.length, "separately"))) return;
+		const pm = rvShowProgress(
+			`Downloading ${selRows.length} files…`,
+			selRows.length,
+			"downloaded"
+		);
+		let ok = 0,
+			failed = 0;
+		for (const r of selRows) {
+			try {
+				await downloadFileWithName(r.file, r.original_filename, { quiet: true });
+				ok++;
+			} catch (e) {
+				failed++;
+			}
+			pm.update(ok + failed, ok, failed, 0);
+			await new Promise((res) => setTimeout(res, 400));
+		}
+		pm.finish(ok, failed, 0);
+		if (failed)
+			frappe.show_alert({
+				message: `${failed} file(s) could not be downloaded`,
+				indicator: "orange",
+			});
+	}
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// FEATURE 3 — COLUMN VISIBILITY TOGGLE (persisted in localStorage)
-// ═══════════════════════════════════════════════════════════════════════════════
-const COL_STORE_KEY = 'fdd_hidden_cols_v1';
-let hiddenCols = new Set(JSON.parse(localStorage.getItem(COL_STORE_KEY) || '[]'));
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// FEATURE 3 — COLUMN VISIBILITY TOGGLE (persisted in localStorage)
+	// ═══════════════════════════════════════════════════════════════════════════════
+	const COL_STORE_KEY = "fdd_hidden_cols_v1";
+	let hiddenCols = new Set(JSON.parse(localStorage.getItem(COL_STORE_KEY) || "[]"));
 
-function applyColVisibility() {
-    const wrap = document.getElementById('fdd-table-wrap');
-    if (!wrap) return;
-    ['fy','qtr','mon','yr','cat'].forEach(key => {
-        wrap.classList.toggle(`hide-${key}`, hiddenCols.has(key));
-    });
-    // Sync checkboxes
-    document.querySelectorAll('#fdd-col-menu input[data-col-key]').forEach(cb => {
-        cb.checked = !hiddenCols.has(cb.dataset.colKey);
-    });
-}
+	function applyColVisibility() {
+		const wrap = document.getElementById("fdd-table-wrap");
+		if (!wrap) return;
+		["fy", "qtr", "mon", "yr", "cat"].forEach((key) => {
+			wrap.classList.toggle(`hide-${key}`, hiddenCols.has(key));
+		});
+		// Sync checkboxes
+		document.querySelectorAll("#fdd-col-menu input[data-col-key]").forEach((cb) => {
+			cb.checked = !hiddenCols.has(cb.dataset.colKey);
+		});
+	}
 
-function initColToggle() {
-    const btn  = document.getElementById('btn-col-toggle');
-    const menu = document.getElementById('fdd-col-menu');
-    if (!btn || !menu) return;
+	function initColToggle() {
+		const btn = document.getElementById("btn-col-toggle");
+		const menu = document.getElementById("fdd-col-menu");
+		if (!btn || !menu) return;
 
-    btn.addEventListener('click', e => {
-        e.stopPropagation();
-        menu.classList.toggle('open');
-    });
-    document.addEventListener('click', () => menu.classList.remove('open'));
-    menu.addEventListener('click', e => e.stopPropagation());
+		btn.addEventListener("click", (e) => {
+			e.stopPropagation();
+			menu.classList.toggle("open");
+		});
+		document.addEventListener("click", () => menu.classList.remove("open"));
+		menu.addEventListener("click", (e) => e.stopPropagation());
 
-    menu.querySelectorAll('input[data-col-key]').forEach(cb => {
-        cb.addEventListener('change', () => {
-            if (cb.checked) hiddenCols.delete(cb.dataset.colKey);
-            else             hiddenCols.add(cb.dataset.colKey);
-            localStorage.setItem(COL_STORE_KEY, JSON.stringify([...hiddenCols]));
-            applyColVisibility();
-        });
-    });
+		menu.querySelectorAll("input[data-col-key]").forEach((cb) => {
+			cb.addEventListener("change", () => {
+				if (cb.checked) hiddenCols.delete(cb.dataset.colKey);
+				else hiddenCols.add(cb.dataset.colKey);
+				localStorage.setItem(COL_STORE_KEY, JSON.stringify([...hiddenCols]));
+				applyColVisibility();
+			});
+		});
 
-    applyColVisibility();
-}
+		applyColVisibility();
+	}
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// FEATURE 4 — MAIN TABLE ROW SELECTION STATE
-// ═══════════════════════════════════════════════════════════════════════════════
-let mainSelected = new Set();
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// FEATURE 4 — MAIN TABLE ROW SELECTION STATE
+	// ═══════════════════════════════════════════════════════════════════════════════
+	let mainSelected = new Set();
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// FEATURE 5 — SAVED FILTERS (localStorage)
-// ═══════════════════════════════════════════════════════════════════════════════
-const SAVED_FILTERS_KEY = 'fdd_saved_filters_v1';
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// FEATURE 5 — SAVED FILTERS (localStorage)
+	// ═══════════════════════════════════════════════════════════════════════════════
+	const SAVED_FILTERS_KEY = "fdd_saved_filters_v1";
 
-function getSavedFilters() {
-    return JSON.parse(localStorage.getItem(SAVED_FILTERS_KEY) || '[]');
-}
+	function getSavedFilters() {
+		return JSON.parse(localStorage.getItem(SAVED_FILTERS_KEY) || "[]");
+	}
 
-function renderSavedFilters() {
-    const saved = getSavedFilters();
-    const row   = document.getElementById('fdd-saved-row');
-    if (!row) return;
-    if (!saved.length) { row.style.display = 'none'; return; }
-    row.style.display = 'flex';
-    row.innerHTML = `<span class="fdd-saved-label">Saved:</span>` +
-        saved.map((f, i) => `
+	function renderSavedFilters() {
+		const saved = getSavedFilters();
+		const row = document.getElementById("fdd-saved-row");
+		if (!row) return;
+		if (!saved.length) {
+			row.style.display = "none";
+			return;
+		}
+		row.style.display = "flex";
+		row.innerHTML =
+			`<span class="fdd-saved-label">Saved:</span>` +
+			saved
+				.map(
+					(f, i) => `
             <div class="fdd-saved-chip" data-sf-idx="${i}" title="Apply: ${f.name}">
                 ${f.name}
                 <button class="fdd-saved-del" data-sf-del="${i}" title="Delete">×</button>
-            </div>`).join('');
+            </div>`
+				)
+				.join("");
 
-    row.querySelectorAll('.fdd-saved-chip').forEach(chip => {
-        chip.addEventListener('click', e => {
-            if (e.target.dataset.sfDel !== undefined) return;
-            applySavedFilter(getSavedFilters()[+chip.dataset.sfIdx]);
-        });
-    });
-    row.querySelectorAll('[data-sf-del]').forEach(btn => {
-        btn.addEventListener('click', e => {
-            e.stopPropagation();
-            const saved = getSavedFilters();
-            saved.splice(+btn.dataset.sfDel, 1);
-            localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(saved));
-            renderSavedFilters();
-        });
-    });
-}
+		row.querySelectorAll(".fdd-saved-chip").forEach((chip) => {
+			chip.addEventListener("click", (e) => {
+				if (e.target.dataset.sfDel !== undefined) return;
+				applySavedFilter(getSavedFilters()[+chip.dataset.sfIdx]);
+			});
+		});
+		row.querySelectorAll("[data-sf-del]").forEach((btn) => {
+			btn.addEventListener("click", (e) => {
+				e.stopPropagation();
+				const saved = getSavedFilters();
+				saved.splice(+btn.dataset.sfDel, 1);
+				localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(saved));
+				renderSavedFilters();
+			});
+		});
+	}
 
-function saveCurrentFilter() {
-    const hasAny = Object.values(selections).some(s => s.size > 0);
-    if (!hasAny) { frappe.show_alert({ message: 'Select at least one filter value to save', indicator: 'orange' }); return; }
-    frappe.prompt([{ fieldname:'name', label:'Filter name', fieldtype:'Data', reqd:1 }], vals => {
-        const saved = getSavedFilters();
-        saved.push({
-            name:   vals.name,
-            ah:     [...selections.ah],
-            sh:     [...selections.sh],
-            fund:   [...selections.fund],
-            fy:     [...selections.fy],
-            qtr:    [...selections.qtr],
-            mon:    [...selections.mon],
-            cat:    [...selections.cat],
-            ext:    [...selections.ext],
-        });
-        localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(saved));
-        renderSavedFilters();
-        frappe.show_alert({ message: `Filter "${vals.name}" saved`, indicator: 'green' });
-    }, 'Save Filter');
-}
+	function saveCurrentFilter() {
+		const hasAny = Object.values(selections).some((s) => s.size > 0);
+		if (!hasAny) {
+			frappe.show_alert({
+				message: "Select at least one filter value to save",
+				indicator: "orange",
+			});
+			return;
+		}
+		frappe.prompt(
+			[{ fieldname: "name", label: "Filter name", fieldtype: "Data", reqd: 1 }],
+			(vals) => {
+				const saved = getSavedFilters();
+				saved.push({
+					name: vals.name,
+					ah: [...selections.ah],
+					sh: [...selections.sh],
+					fund: [...selections.fund],
+					fy: [...selections.fy],
+					qtr: [...selections.qtr],
+					mon: [...selections.mon],
+					cat: [...selections.cat],
+					ext: [...selections.ext],
+				});
+				localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(saved));
+				renderSavedFilters();
+				frappe.show_alert({ message: `Filter "${vals.name}" saved`, indicator: "green" });
+			},
+			"Save Filter"
+		);
+	}
 
-function applySavedFilter(filter) {
-    if (!filter) return;
-    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach(ms => ms.clear());
-    (filter.ah  ||[]).forEach(v => selections.ah.add(v));
-    (filter.sh  ||[]).forEach(v => selections.sh.add(v));
-    (filter.fund||[]).forEach(v => selections.fund.add(v));
-    (filter.fy  ||[]).forEach(v => selections.fy.add(v));
-    (filter.qtr ||[]).forEach(v => selections.qtr.add(v));
-    (filter.mon ||[]).forEach(v => selections.mon.add(v));
-    (filter.cat ||[]).forEach(v => selections.cat.add(v));
-    (filter.ext ||[]).forEach(v => selections.ext.add(v));
-    populateFilters();
-    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach(ms => ms.refresh());
-    applyFilters();
-}
+	function applySavedFilter(filter) {
+		if (!filter) return;
+		[msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach((ms) => ms.clear());
+		(filter.ah || []).forEach((v) => selections.ah.add(v));
+		(filter.sh || []).forEach((v) => selections.sh.add(v));
+		(filter.fund || []).forEach((v) => selections.fund.add(v));
+		(filter.fy || []).forEach((v) => selections.fy.add(v));
+		(filter.qtr || []).forEach((v) => selections.qtr.add(v));
+		(filter.mon || []).forEach((v) => selections.mon.add(v));
+		(filter.cat || []).forEach((v) => selections.cat.add(v));
+		(filter.ext || []).forEach((v) => selections.ext.add(v));
+		populateFilters();
+		[msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach((ms) => ms.refresh());
+		applyFilters();
+	}
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// FEATURE 6 — COMPLIANCE TAB
-// ═══════════════════════════════════════════════════════════════════════════════
-// Compliance multi-select instances (initialised once)
-let compMsFy = null, compMsFund = null, compMsCat = null;
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// FEATURE 6 — COMPLIANCE TAB
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// Compliance multi-select instances (initialised once)
+	let compMsFy = null,
+		compMsFund = null,
+		compMsCat = null;
 
-function renderComplianceTab() {
-    const clean       = allRows.filter(r => r.parseable);
-    const allFYs      = [...new Set(clean.map(r => r.financial_year).filter(Boolean))].sort().reverse();
-    const allFundsC   = [...new Set(clean.map(r => r.fund_name).filter(Boolean))].sort();
-    const allCatsC    = [...new Set(clean.map(r => r.category).filter(Boolean))].sort();
+	function renderComplianceTab() {
+		const clean = allRows.filter((r) => r.parseable);
+		const allFYs = [...new Set(clean.map((r) => r.financial_year).filter(Boolean))]
+			.sort()
+			.reverse();
+		const allFundsC = [...new Set(clean.map((r) => r.fund_name).filter(Boolean))].sort();
+		const allCatsC = [...new Set(clean.map((r) => r.category).filter(Boolean))].sort();
 
-    // Initialise multi-select instances once
-    if (!compMsFy) {
-        compMsFy   = makeMultiselect('comp-ms-fy-trigger',   'comp-ms-fy-drop',   'comp-ms-fy-items',   'comp-fy', 'comp-ms-fy-search');
-        compMsFund = makeMultiselect('comp-ms-fund-trigger',  'comp-ms-fund-drop', 'comp-ms-fund-items', 'comp-fund', 'comp-ms-fund-search');
+		// Initialise multi-select instances once
+		if (!compMsFy) {
+			compMsFy = makeMultiselect(
+				"comp-ms-fy-trigger",
+				"comp-ms-fy-drop",
+				"comp-ms-fy-items",
+				"comp-fy",
+				"comp-ms-fy-search"
+			);
+			compMsFund = makeMultiselect(
+				"comp-ms-fund-trigger",
+				"comp-ms-fund-drop",
+				"comp-ms-fund-items",
+				"comp-fund",
+				"comp-ms-fund-search"
+			);
 
-        ['comp-ms-fy-items', 'comp-ms-fund-items'].forEach(id => {
-            document.getElementById(id).addEventListener('change', () => renderComplianceGrid());
-        });
+			["comp-ms-fy-items", "comp-ms-fund-items"].forEach((id) => {
+				document
+					.getElementById(id)
+					.addEventListener("change", () => renderComplianceGrid());
+			});
 
-        const clearBtn = document.getElementById('comp-clear-btn');
-        if (clearBtn) {
-            clearBtn.addEventListener('click', () => {
-                compMsFy.clear(); compMsFund.clear();
-                renderComplianceGrid();
-            });
-        }
-    }
+			const clearBtn = document.getElementById("comp-clear-btn");
+			if (clearBtn) {
+				clearBtn.addEventListener("click", () => {
+					compMsFy.clear();
+					compMsFund.clear();
+					renderComplianceGrid();
+				});
+			}
+		}
 
-    compMsFy.populate(allFYs);
-    compMsFund.populate(allFundsC);
+		compMsFy.populate(allFYs);
+		compMsFund.populate(allFundsC);
 
-    renderComplianceGrid();
-}
+		renderComplianceGrid();
+	}
 
-function renderComplianceGrid() {
-    const clean      = allRows.filter(r => r.parseable);
-    const selFYs   = selections['comp-fy'];
-    const selFunds = selections['comp-fund'];
-    const selCats  = selections['comp-cat'];
+	function renderComplianceGrid() {
+		const clean = allRows.filter((r) => r.parseable);
+		const selFYs = selections["comp-fy"];
+		const selFunds = selections["comp-fund"];
+		const selCats = selections["comp-cat"];
 
-    let filtered = clean;
-    if (selFYs.size)   filtered = filtered.filter(r => selFYs.has(r.financial_year));
-    if (selFunds.size) filtered = filtered.filter(r => selFunds.has(r.fund_name));
-    if (selCats.size)  filtered = filtered.filter(r => selCats.has(r.category));
-    const quarters = ['Q1','Q2','Q3','Q4'];
+		let filtered = clean;
+		if (selFYs.size) filtered = filtered.filter((r) => selFYs.has(r.financial_year));
+		if (selFunds.size) filtered = filtered.filter((r) => selFunds.has(r.fund_name));
+		if (selCats.size) filtered = filtered.filter((r) => selCats.has(r.category));
+		const quarters = ["Q1", "Q2", "Q3", "Q4"];
 
-    const funds = [...new Set(filtered.map(r => r.fund_name).filter(Boolean))].sort();
+		const funds = [...new Set(filtered.map((r) => r.fund_name).filter(Boolean))].sort();
 
-    // Build lookup: fund → category → quarter → count
-    const lookup = {};
-    filtered.forEach(r => {
-        if (!r.fund_name || !r.quarter) return;
-        const cat = r.category || '—';
-        if (!lookup[r.fund_name]) lookup[r.fund_name] = {};
-        if (!lookup[r.fund_name][cat]) lookup[r.fund_name][cat] = {};
-        if (!lookup[r.fund_name][cat][r.quarter]) lookup[r.fund_name][cat][r.quarter] = 0;
-        lookup[r.fund_name][cat][r.quarter]++;
-    });
+		// Build lookup: fund → category → quarter → count
+		const lookup = {};
+		filtered.forEach((r) => {
+			if (!r.fund_name || !r.quarter) return;
+			const cat = r.category || "—";
+			if (!lookup[r.fund_name]) lookup[r.fund_name] = {};
+			if (!lookup[r.fund_name][cat]) lookup[r.fund_name][cat] = {};
+			if (!lookup[r.fund_name][cat][r.quarter]) lookup[r.fund_name][cat][r.quarter] = 0;
+			lookup[r.fund_name][cat][r.quarter]++;
+		});
 
-    // Summary KPIs — count fund+category combinations × quarters
-    let totalCells = 0, filledCells = 0;
-    funds.forEach(f => {
-        const cats = Object.keys(lookup[f] || {});
-        cats.forEach(cat => {
-            quarters.forEach(q => {
-                totalCells++;
-                if (lookup[f][cat][q]) filledCells++;
-            });
-        });
-    });
-    const missing = totalCells - filledCells;
-    const pct     = totalCells ? Math.round((filledCells / totalCells) * 100) : 0;
+		// Summary KPIs — count fund+category combinations × quarters
+		let totalCells = 0,
+			filledCells = 0;
+		funds.forEach((f) => {
+			const cats = Object.keys(lookup[f] || {});
+			cats.forEach((cat) => {
+				quarters.forEach((q) => {
+					totalCells++;
+					if (lookup[f][cat][q]) filledCells++;
+				});
+			});
+		});
+		const missing = totalCells - filledCells;
+		const pct = totalCells ? Math.round((filledCells / totalCells) * 100) : 0;
 
-    document.getElementById('comp-k-funds').textContent   = funds.length;
-    document.getElementById('comp-k-total').textContent   = totalCells;
-    document.getElementById('comp-k-filled').textContent  = filledCells;
-    document.getElementById('comp-k-missing').textContent = missing;
-    document.getElementById('comp-k-pct').textContent     = pct + '%';
+		document.getElementById("comp-k-funds").textContent = funds.length;
+		document.getElementById("comp-k-total").textContent = totalCells;
+		document.getElementById("comp-k-filled").textContent = filledCells;
+		document.getElementById("comp-k-missing").textContent = missing;
+		document.getElementById("comp-k-pct").textContent = pct + "%";
 
-    // Table header
-    document.getElementById('comp-thead').innerHTML = `<tr>
+		// Table header
+		document.getElementById("comp-thead").innerHTML = `<tr>
         <th class="th-fund">Fund Name</th>
         <th>Category</th>
-        ${quarters.map(q => `<th>${q}</th>`).join('')}
+        ${quarters.map((q) => `<th>${q}</th>`).join("")}
         <th>Coverage</th>
     </tr>`;
 
-    const tbody = document.getElementById('comp-tbody');
-    if (!funds.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="fdd-comp-empty">No documents for this FY</td></tr>`;
-        return;
-    }
+		const tbody = document.getElementById("comp-tbody");
+		if (!funds.length) {
+			tbody.innerHTML = `<tr><td colspan="7" class="fdd-comp-empty">No documents for this FY</td></tr>`;
+			return;
+		}
 
-    const rows = [];
-    funds.forEach(fund => {
-        const cats = Object.keys(lookup[fund] || {}).sort();
-        cats.forEach((cat, ci) => {
-            let covered = 0;
-            const cells = quarters.map(q => {
-                const count = lookup[fund][cat][q] || 0;
-                if (!count) return `<td style="text-align:center"><span class="fdd-comp-miss">—</span></td>`;
-                covered++;
-                return `<td style="text-align:center"><span class="fdd-comp-ok">✓</span></td>`;
-            }).join('');
+		const rows = [];
+		funds.forEach((fund) => {
+			const cats = Object.keys(lookup[fund] || {}).sort();
+			cats.forEach((cat, ci) => {
+				let covered = 0;
+				const cells = quarters
+					.map((q) => {
+						const count = lookup[fund][cat][q] || 0;
+						if (!count)
+							return `<td style="text-align:center"><span class="fdd-comp-miss">—</span></td>`;
+						covered++;
+						return `<td style="text-align:center"><span class="fdd-comp-ok">✓</span></td>`;
+					})
+					.join("");
 
-            const covPct   = Math.round((covered / quarters.length) * 100);
-            const barColor = covPct === 100 ? 'var(--green)' : covPct >= 50 ? 'var(--amber)' : 'var(--red)';
-            const bar      = `<div style="display:flex;align-items:center;gap:6px">
+				const covPct = Math.round((covered / quarters.length) * 100);
+				const barColor =
+					covPct === 100 ? "var(--green)" : covPct >= 50 ? "var(--amber)" : "var(--red)";
+				const bar = `<div style="display:flex;align-items:center;gap:6px">
                 <div style="flex:1;background:var(--gray-100);border-radius:4px;height:6px;overflow:hidden">
                     <div style="width:${covPct}%;height:100%;background:${barColor};border-radius:4px"></div>
                 </div>
                 <span style="font-size:11px;font-weight:700;color:${barColor};min-width:28px">${covPct}%</span>
             </div>`;
 
-            // Fund name cell spans all category rows for that fund
-            const fundCell = ci === 0
-                ? `<td class="td-fund" rowspan="${cats.length}" style="vertical-align:middle">${fund}</td>`
-                : '';
+				// Fund name cell spans all category rows for that fund
+				const fundCell =
+					ci === 0
+						? `<td class="td-fund" rowspan="${cats.length}" style="vertical-align:middle">${fund}</td>`
+						: "";
 
-            rows.push(`<tr${ci === 0 ? ' style="border-top:2px solid var(--gray-200)"' : ''}>
+				rows.push(`<tr${ci === 0 ? ' style="border-top:2px solid var(--gray-200)"' : ""}>
                 ${fundCell}
-                <td class="td-cat"><span class="fdd-comp-ok-cat" title="${_catLabel(cat)}" style="background:var(--blue-lt);color:var(--blue-md);border:1px solid var(--blue-bd);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">${_catLabel(cat)}</span></td>
+                <td class="td-cat"><span class="fdd-comp-ok-cat" title="${_catLabel(
+					cat
+				)}" style="background:var(--blue-lt);color:var(--blue-md);border:1px solid var(--blue-bd);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">${_catLabel(
+					cat
+				)}</span></td>
                 ${cells}
                 <td>${bar}</td>
             </tr>`);
-        });
-    });
+			});
+		});
 
-    tbody.innerHTML = rows.join('');
-}
+		tbody.innerHTML = rows.join("");
+	}
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// FEATURE A — DOCUMENT QUICK PREVIEW PANEL
-// ═══════════════════════════════════════════════════════════════════════════════
-let _previewBlobUrl = null;
-let _previewFileUrl = null;
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// FEATURE A — DOCUMENT QUICK PREVIEW PANEL
+	// ═══════════════════════════════════════════════════════════════════════════════
+	let _previewBlobUrl = null;
+	let _previewFileUrl = null;
 
-function _revokePreviewBlob() {
-    if (_previewBlobUrl) { URL.revokeObjectURL(_previewBlobUrl); _previewBlobUrl = null; }
-}
+	function _revokePreviewBlob() {
+		if (_previewBlobUrl) {
+			URL.revokeObjectURL(_previewBlobUrl);
+			_previewBlobUrl = null;
+		}
+	}
 
-// Loads a classic UMD script once and caches the promise, so repeated previews
-// of the same file type don't re-fetch the library from the CDN each time.
-const _scriptCache = {};
-function _loadScript(src) {
-    if (_scriptCache[src]) return _scriptCache[src];
-    _scriptCache[src] = new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = src;
-        s.onload = resolve;
-        s.onerror = () => { delete _scriptCache[src]; reject(new Error(`Failed to load ${src}`)); };
-        document.head.appendChild(s);
-    });
-    return _scriptCache[src];
-}
+	// Loads a classic UMD script once and caches the promise, so repeated previews
+	// of the same file type don't re-fetch the library from the CDN each time.
+	const _scriptCache = {};
+	function _loadScript(src) {
+		if (_scriptCache[src]) return _scriptCache[src];
+		_scriptCache[src] = new Promise((resolve, reject) => {
+			const s = document.createElement("script");
+			s.src = src;
+			s.onload = resolve;
+			s.onerror = () => {
+				delete _scriptCache[src];
+				reject(new Error(`Failed to load ${src}`));
+			};
+			document.head.appendChild(s);
+		});
+		return _scriptCache[src];
+	}
 
-// Fetches a file through Frappe's authenticated download endpoint as raw bytes.
-// Needed for every in-browser preview since /files (and especially /private/files)
-// require the session cookie — an external viewer (Office Online, Google Docs, etc.)
-// can't reach these URLs, which is why previews are built client-side instead.
-function _fetchFileBuffer(fileUrl) {
-    return fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
-        credentials: 'same-origin',
-        headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
-    }).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
-}
+	// Fetches a file through Frappe's authenticated download endpoint as raw bytes.
+	// Needed for every in-browser preview since /files (and especially /private/files)
+	// require the session cookie — an external viewer (Office Online, Google Docs, etc.)
+	// can't reach these URLs, which is why previews are built client-side instead.
+	function _fetchFileBuffer(fileUrl) {
+		return fetch(
+			`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(
+				fileUrl
+			)}`,
+			{
+				credentials: "same-origin",
+				headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
+			}
+		).then((r) => {
+			if (!r.ok) throw new Error(r.status);
+			return r.arrayBuffer();
+		});
+	}
 
-function _showPreviewError(body, icon, ext, fileUrl, filename, subMessage) {
-    body.innerHTML = `<div class="fdd-preview-no-preview">
+	function _showPreviewError(body, icon, ext, fileUrl, filename, subMessage) {
+		body.innerHTML = `<div class="fdd-preview-no-preview">
         <div class="fdd-preview-no-icon">${icon}</div>
         <div class="fdd-preview-no-title">Could not load preview</div>
         <div class="fdd-preview-no-sub">${_esc(subMessage)}</div>
-        <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName(${_jsArg(fileUrl)}, ${_jsArg(filename)})">⬇ Download File</button>
+        <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName(${_jsArg(
+			fileUrl
+		)}, ${_jsArg(filename)})">⬇ Download File</button>
     </div>`;
-}
+	}
 
-function openPreviewPanel(fileUrl, filename, meta) {
-    _previewFileUrl = fileUrl;
+	function openPreviewPanel(fileUrl, filename, meta) {
+		_previewFileUrl = fileUrl;
 
-    // Update header
-    document.getElementById('fdd-preview-fname').textContent = filename || 'Document';
-    const chips = document.getElementById('fdd-preview-chips');
-    chips.innerHTML = [
-        meta.status && `<span class="fdd-cat-chip">${_esc(meta.status)}</span>`,
-        meta.ah     && `<span class="fdd-cat-chip">${_esc(meta.ah)}</span>`,
-        meta.sh     && `<span class="fdd-cat-chip">${_esc(meta.sh)}</span>`,
-        meta.fund   && `<span class="fdd-fy-chip">${_esc(meta.fund)}</span>`,
-        meta.fy     && `<span class="fdd-fy-chip">${_esc(meta.fy)}</span>`,
-        meta.qtr    && `<span class="fdd-qtr-chip">${_esc(meta.qtr)}</span>`,
-        meta.mon    && `<span class="fdd-cat-chip">${_esc(meta.mon)}</span>`,
-        meta.cat    && `<span class="fdd-cat-chip">${_esc(_catLabel(meta.cat))}</span>`,
-        meta.ref    && `<span class="fdd-cat-chip">${_esc(meta.ref)}</span>`,
-    ].filter(Boolean).join('');
+		// Update header
+		document.getElementById("fdd-preview-fname").textContent = filename || "Document";
+		const chips = document.getElementById("fdd-preview-chips");
+		chips.innerHTML = [
+			meta.status && `<span class="fdd-cat-chip">${_esc(meta.status)}</span>`,
+			meta.ah && `<span class="fdd-cat-chip">${_esc(meta.ah)}</span>`,
+			meta.sh && `<span class="fdd-cat-chip">${_esc(meta.sh)}</span>`,
+			meta.fund && `<span class="fdd-fy-chip">${_esc(meta.fund)}</span>`,
+			meta.fy && `<span class="fdd-fy-chip">${_esc(meta.fy)}</span>`,
+			meta.qtr && `<span class="fdd-qtr-chip">${_esc(meta.qtr)}</span>`,
+			meta.mon && `<span class="fdd-cat-chip">${_esc(meta.mon)}</span>`,
+			meta.cat && `<span class="fdd-cat-chip">${_esc(_catLabel(meta.cat))}</span>`,
+			meta.ref && `<span class="fdd-cat-chip">${_esc(meta.ref)}</span>`,
+		]
+			.filter(Boolean)
+			.join("");
 
-    // Reset body to loading
-    const body = document.getElementById('fdd-preview-body');
-    body.innerHTML = `<div class="fdd-preview-loading"><div class="fdd-preview-spin"></div><span>Loading preview…</span></div>`;
-    _revokePreviewBlob();
+		// Reset body to loading
+		const body = document.getElementById("fdd-preview-body");
+		body.innerHTML = `<div class="fdd-preview-loading"><div class="fdd-preview-spin"></div><span>Loading preview…</span></div>`;
+		_revokePreviewBlob();
 
-    // Show panel
-    document.getElementById('fdd-preview-panel').classList.add('open');
-    document.getElementById('fdd-preview-overlay').classList.add('open');
+		// Show panel
+		document.getElementById("fdd-preview-panel").classList.add("open");
+		document.getElementById("fdd-preview-overlay").classList.add("open");
 
-    // Wire "Open in new tab"
-    document.getElementById('btn-preview-newtab').onclick = () => openFileInTab(fileUrl, filename);
-    document.getElementById('btn-preview-download').onclick = () => downloadFileWithName(fileUrl, filename).catch(() => {});
+		// Wire "Open in new tab"
+		document.getElementById("btn-preview-newtab").onclick = () =>
+			openFileInTab(fileUrl, filename);
+		document.getElementById("btn-preview-download").onclick = () =>
+			downloadFileWithName(fileUrl, filename).catch(() => {});
 
-    // original_filename can be a bare descriptive name with no ".ext" suffix,
-    // so filename.split('.').pop() would wrongly return the whole name.
-    // Only trust a split result that looks like a real extension (<=5 chars,
-    // no spaces); otherwise fall back to the extension on the actual file URL.
-    const _extFromName = (n) => {
-        const parts = (n || '').split('.');
-        if (parts.length < 2) return '';
-        const last = parts.pop();
-        return /^[A-Za-z0-9]{1,5}$/.test(last) ? last : '';
-    };
-    const ext = (meta.ext || _extFromName(filename) || _extFromName(fileUrl)).toLowerCase();
+		// original_filename can be a bare descriptive name with no ".ext" suffix,
+		// so filename.split('.').pop() would wrongly return the whole name.
+		// Only trust a split result that looks like a real extension (<=5 chars,
+		// no spaces); otherwise fall back to the extension on the actual file URL.
+		const _extFromName = (n) => {
+			const parts = (n || "").split(".");
+			if (parts.length < 2) return "";
+			const last = parts.pop();
+			return /^[A-Za-z0-9]{1,5}$/.test(last) ? last : "";
+		};
+		const ext = (meta.ext || _extFromName(filename) || _extFromName(fileUrl)).toLowerCase();
 
-    if (['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) {
-        fetch(`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(fileUrl)}`, {
-            credentials: 'same-origin',
-            headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
-        })
-        .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-        .then(blob => {
-            // The server's Content-Type isn't reliably reaching the blob (some
-            // proxies/CDNs strip or mangle it), leaving blob.type empty/wrong.
-            // A blob with no recognized MIME type won't render inline in an
-            // iframe/img — the browser silently downloads it instead. Force
-            // the correct type from the known extension so it always renders.
-            const mimeByExt = {
-                pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-                png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
-            };
-            // A named File (not a plain Blob) so the PDF viewer's own Save button
-            // suggests the displayed filename instead of a random blob id.
-            const typedBlob = new File([blob], _downloadName(filename, fileUrl), { type: mimeByExt[ext] });
-            _previewBlobUrl = URL.createObjectURL(typedBlob);
-            if (['jpg','jpeg','png','gif','webp','svg'].includes(ext)) {
-                body.innerHTML = `<img src="${_previewBlobUrl}" alt="${_esc(filename)}">`;
-            } else {
-                body.innerHTML = `<iframe src="${_previewBlobUrl}#toolbar=1&navpanes=0" title="${_esc(filename)}"></iframe>`;
-            }
-        })
-        .catch(() => {
-            body.innerHTML = `<div class="fdd-preview-no-preview">
+		if (["pdf", "jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext)) {
+			fetch(
+				`/api/method/frappe.utils.file_manager.download_file?file_url=${encodeURIComponent(
+					fileUrl
+				)}`,
+				{
+					credentials: "same-origin",
+					headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
+				}
+			)
+				.then((r) => {
+					if (!r.ok) throw new Error(r.status);
+					return r.blob();
+				})
+				.then((blob) => {
+					// The server's Content-Type isn't reliably reaching the blob (some
+					// proxies/CDNs strip or mangle it), leaving blob.type empty/wrong.
+					// A blob with no recognized MIME type won't render inline in an
+					// iframe/img — the browser silently downloads it instead. Force
+					// the correct type from the known extension so it always renders.
+					const mimeByExt = {
+						pdf: "application/pdf",
+						jpg: "image/jpeg",
+						jpeg: "image/jpeg",
+						png: "image/png",
+						gif: "image/gif",
+						webp: "image/webp",
+						svg: "image/svg+xml",
+					};
+					// A named File (not a plain Blob) so the PDF viewer's own Save button
+					// suggests the displayed filename instead of a random blob id.
+					const typedBlob = new File([blob], _downloadName(filename, fileUrl), {
+						type: mimeByExt[ext],
+					});
+					_previewBlobUrl = URL.createObjectURL(typedBlob);
+					if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext)) {
+						body.innerHTML = `<img src="${_previewBlobUrl}" alt="${_esc(filename)}">`;
+					} else {
+						body.innerHTML = `<iframe src="${_previewBlobUrl}#toolbar=1&navpanes=0" title="${_esc(
+							filename
+						)}"></iframe>`;
+					}
+				})
+				.catch(() => {
+					body.innerHTML = `<div class="fdd-preview-no-preview">
                 <div class="fdd-preview-no-icon">⚠️</div>
                 <div class="fdd-preview-no-title">Could not load preview</div>
                 <div class="fdd-preview-no-sub">The file could not be fetched. Try opening it in a new tab.</div>
-                <button class="fdd-btn fdd-btn-primary" onclick="openFileInTab(${_jsArg(fileUrl)}, ${_jsArg(filename)})">⬀ Open in New Tab</button>
+                <button class="fdd-btn fdd-btn-primary" onclick="openFileInTab(${_jsArg(
+					fileUrl
+				)}, ${_jsArg(filename)})">⬀ Open in New Tab</button>
             </div>`;
-        });
-    } else if (ext === 'docx') {
-        _fetchFileBuffer(fileUrl)
-        .then(async (buf) => {
-            await _loadScript('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js');
-            // Embed each image as a base64 data URI explicitly rather than relying
-            // on mammoth's default handler — and never let one bad image (e.g. a
-            // legacy EMF/WMF picture no browser can decode) blow up the whole render.
-            const options = {
-                convertImage: mammoth.images.imgElement((image) => {
-                    return image.read('base64')
-                        .then((imageBuffer) => ({ src: `data:${image.contentType};base64,${imageBuffer}` }))
-                        .catch(() => ({ src: '', alt: 'Image unavailable' }));
-                })
-            };
-            const result = await mammoth.convertToHtml({ arrayBuffer: buf }, options);
-            body.innerHTML = `<div class="fdd-preview-docx">${result.value || '<p><em>(empty document)</em></p>'}</div>`;
-            // Some embedded images decode fine but still can't be rendered by any
-            // browser (e.g. legacy EMF/WMF) — swap those out for a plain label
-            // instead of leaving the native "broken image" icon on screen.
-            body.querySelectorAll('.fdd-preview-docx img').forEach(img => {
-                img.addEventListener('error', () => {
-                    const span = document.createElement('span');
-                    span.className = 'fdd-preview-img-fallback';
-                    span.textContent = `🖼 ${img.alt || 'Image unavailable'}`;
-                    img.replaceWith(span);
-                }, { once: true });
-            });
-        })
-        .catch(() => _showPreviewError(body, '📝', 'docx', fileUrl, filename, "This Word document couldn't be rendered for preview."));
-    } else if (ext === 'pptx') {
-        _fetchFileBuffer(fileUrl)
-        .then(async (buf) => {
-            await _loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
-            const zip = await JSZip.loadAsync(buf);
-            const slideFiles = Object.keys(zip.files)
-                .filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n))
-                .sort((a, b) => (+a.match(/\d+/)[0]) - (+b.match(/\d+/)[0]));
-            if (!slideFiles.length) throw new Error('no slides found');
-            const slidesHtml = await Promise.all(slideFiles.map(async (name, i) => {
-                const xml = await zip.files[name].async('string');
-                const texts = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]).filter(Boolean);
-                const slideBody = texts.length
-                    ? `<ul>${texts.map(t => `<li>${_esc(t)}</li>`).join('')}</ul>`
-                    : `<p><em>(no text content)</em></p>`;
-                return `<div class="fdd-preview-slide"><div class="fdd-preview-slide-num">Slide ${i + 1}</div>${slideBody}</div>`;
-            }));
-            body.innerHTML = `<div class="fdd-preview-pptx">${slidesHtml.join('')}</div>`;
-        })
-        .catch(() => _showPreviewError(body, '📑', 'pptx', fileUrl, filename, "This PowerPoint file couldn't be rendered for preview."));
-    } else if (ext === 'msg') {
-        _fetchFileBuffer(fileUrl)
-        .then(async (buf) => {
-            const mod = await import('https://cdn.jsdelivr.net/npm/@kenjiuno/msgreader@1/+esm');
-            const MsgReaderCtor = mod.default || mod.MsgReader || mod;
-            const reader = new MsgReaderCtor(new Uint8Array(buf));
-            const data = reader.getFileData();
-            const to = (data.recipients || []).map(r => r.name || r.email).filter(Boolean).join(', ');
-            const attachments = (data.attachments || [])
-                .map(a => `<li>📎 ${_esc(a.fileName || 'attachment')}</li>`).join('');
-            body.innerHTML = `<div class="fdd-preview-msg">
+				});
+		} else if (ext === "docx") {
+			_fetchFileBuffer(fileUrl)
+				.then(async (buf) => {
+					await _loadScript(
+						"https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js"
+					);
+					// Embed each image as a base64 data URI explicitly rather than relying
+					// on mammoth's default handler — and never let one bad image (e.g. a
+					// legacy EMF/WMF picture no browser can decode) blow up the whole render.
+					const options = {
+						convertImage: mammoth.images.imgElement((image) => {
+							return image
+								.read("base64")
+								.then((imageBuffer) => ({
+									src: `data:${image.contentType};base64,${imageBuffer}`,
+								}))
+								.catch(() => ({ src: "", alt: "Image unavailable" }));
+						}),
+					};
+					const result = await mammoth.convertToHtml({ arrayBuffer: buf }, options);
+					body.innerHTML = `<div class="fdd-preview-docx">${
+						result.value || "<p><em>(empty document)</em></p>"
+					}</div>`;
+					// Some embedded images decode fine but still can't be rendered by any
+					// browser (e.g. legacy EMF/WMF) — swap those out for a plain label
+					// instead of leaving the native "broken image" icon on screen.
+					body.querySelectorAll(".fdd-preview-docx img").forEach((img) => {
+						img.addEventListener(
+							"error",
+							() => {
+								const span = document.createElement("span");
+								span.className = "fdd-preview-img-fallback";
+								span.textContent = `🖼 ${img.alt || "Image unavailable"}`;
+								img.replaceWith(span);
+							},
+							{ once: true }
+						);
+					});
+				})
+				.catch(() =>
+					_showPreviewError(
+						body,
+						"📝",
+						"docx",
+						fileUrl,
+						filename,
+						"This Word document couldn't be rendered for preview."
+					)
+				);
+		} else if (ext === "pptx") {
+			_fetchFileBuffer(fileUrl)
+				.then(async (buf) => {
+					await _loadScript(
+						"https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"
+					);
+					const zip = await JSZip.loadAsync(buf);
+					const slideFiles = Object.keys(zip.files)
+						.filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+						.sort((a, b) => +a.match(/\d+/)[0] - +b.match(/\d+/)[0]);
+					if (!slideFiles.length) throw new Error("no slides found");
+					const slidesHtml = await Promise.all(
+						slideFiles.map(async (name, i) => {
+							const xml = await zip.files[name].async("string");
+							const texts = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)]
+								.map((m) => m[1])
+								.filter(Boolean);
+							const slideBody = texts.length
+								? `<ul>${texts.map((t) => `<li>${_esc(t)}</li>`).join("")}</ul>`
+								: `<p><em>(no text content)</em></p>`;
+							return `<div class="fdd-preview-slide"><div class="fdd-preview-slide-num">Slide ${
+								i + 1
+							}</div>${slideBody}</div>`;
+						})
+					);
+					body.innerHTML = `<div class="fdd-preview-pptx">${slidesHtml.join("")}</div>`;
+				})
+				.catch(() =>
+					_showPreviewError(
+						body,
+						"📑",
+						"pptx",
+						fileUrl,
+						filename,
+						"This PowerPoint file couldn't be rendered for preview."
+					)
+				);
+		} else if (ext === "msg") {
+			_fetchFileBuffer(fileUrl)
+				.then(async (buf) => {
+					const mod = await import(
+						"https://cdn.jsdelivr.net/npm/@kenjiuno/msgreader@1/+esm"
+					);
+					const MsgReaderCtor = mod.default || mod.MsgReader || mod;
+					const reader = new MsgReaderCtor(new Uint8Array(buf));
+					const data = reader.getFileData();
+					const to = (data.recipients || [])
+						.map((r) => r.name || r.email)
+						.filter(Boolean)
+						.join(", ");
+					const attachments = (data.attachments || [])
+						.map((a) => `<li>📎 ${_esc(a.fileName || "attachment")}</li>`)
+						.join("");
+					body.innerHTML = `<div class="fdd-preview-msg">
                 <div class="fdd-preview-msg-header">
-                    <div><strong>Subject:</strong> ${_esc(data.subject || '(no subject)')}</div>
-                    ${data.senderName ? `<div><strong>From:</strong> ${_esc(data.senderName)}</div>` : ''}
-                    ${to ? `<div><strong>To:</strong> ${_esc(to)}</div>` : ''}
+                    <div><strong>Subject:</strong> ${_esc(data.subject || "(no subject)")}</div>
+                    ${
+						data.senderName
+							? `<div><strong>From:</strong> ${_esc(data.senderName)}</div>`
+							: ""
+					}
+                    ${to ? `<div><strong>To:</strong> ${_esc(to)}</div>` : ""}
                 </div>
-                <div class="fdd-preview-msg-body">${_esc(data.body || '(no body)')}</div>
-                ${attachments ? `<div class="fdd-preview-msg-attachments"><strong>Attachments</strong><ul>${attachments}</ul></div>` : ''}
+                <div class="fdd-preview-msg-body">${_esc(data.body || "(no body)")}</div>
+                ${
+					attachments
+						? `<div class="fdd-preview-msg-attachments"><strong>Attachments</strong><ul>${attachments}</ul></div>`
+						: ""
+				}
             </div>`;
-        })
-        .catch(() => _showPreviewError(body, '📧', 'msg', fileUrl, filename, "This Outlook message couldn't be parsed for preview."));
-    } else {
-        const extIconMap = { xlsx:'📊', xls:'📊', xlsm:'📊', csv:'📋', zip:'🗜', doc:'📝', ppt:'📑' };
-        const icon = extIconMap[ext] || '📄';
-        body.innerHTML = `<div class="fdd-preview-no-preview">
+				})
+				.catch(() =>
+					_showPreviewError(
+						body,
+						"📧",
+						"msg",
+						fileUrl,
+						filename,
+						"This Outlook message couldn't be parsed for preview."
+					)
+				);
+		} else {
+			const extIconMap = {
+				xlsx: "📊",
+				xls: "📊",
+				xlsm: "📊",
+				csv: "📋",
+				zip: "🗜",
+				doc: "📝",
+				ppt: "📑",
+			};
+			const icon = extIconMap[ext] || "📄";
+			body.innerHTML = `<div class="fdd-preview-no-preview">
             <div class="fdd-preview-no-icon">${icon}</div>
             <div class="fdd-preview-no-title">${ext.toUpperCase()} — Preview Not Available</div>
             <div class="fdd-preview-no-sub">${ext.toUpperCase()} files cannot be previewed in the browser.</div>
-            <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName(${_jsArg(fileUrl)}, ${_jsArg(filename)})">⬇ Download File</button>
+            <button class="fdd-btn fdd-btn-primary" onclick="downloadFileWithName(${_jsArg(
+				fileUrl
+			)}, ${_jsArg(filename)})">⬇ Download File</button>
         </div>`;
-    }
-}
+		}
+	}
 
-function closePreviewPanel() {
-    document.getElementById('fdd-preview-panel').classList.remove('open');
-    document.getElementById('fdd-preview-overlay').classList.remove('open');
-    // Delay revoke so the iframe can unload cleanly
-    setTimeout(_revokePreviewBlob, 500);
-}
+	function closePreviewPanel() {
+		document.getElementById("fdd-preview-panel").classList.remove("open");
+		document.getElementById("fdd-preview-overlay").classList.remove("open");
+		// Delay revoke so the iframe can unload cleanly
+		setTimeout(_revokePreviewBlob, 500);
+	}
 
-document.getElementById('btn-preview-close').addEventListener('click', closePreviewPanel);
-document.getElementById('fdd-preview-overlay').addEventListener('click', closePreviewPanel);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreviewPanel(); });
+	document.getElementById("btn-preview-close").addEventListener("click", closePreviewPanel);
+	document.getElementById("fdd-preview-overlay").addEventListener("click", closePreviewPanel);
+	document.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") closePreviewPanel();
+	});
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// FEATURE B — FUND-LEVEL DETAIL VIEW
-// ═══════════════════════════════════════════════════════════════════════════════
-let _fundModalActiveTab = 'docs';
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// FEATURE B — FUND-LEVEL DETAIL VIEW
+	// ═══════════════════════════════════════════════════════════════════════════════
+	let _fundModalActiveTab = "docs";
 
-function openFundModal(fundName) {
-    if (!fundName) return;
-    const fundDocs = allRows.filter(r => r.fund_name === fundName);
-    const clean    = fundDocs.filter(r => r.parseable);
+	function openFundModal(fundName) {
+		if (!fundName) return;
+		const fundDocs = allRows.filter((r) => r.fund_name === fundName);
+		const clean = fundDocs.filter((r) => r.parseable);
 
-    document.getElementById('fdd-fund-overlay').style.display = 'flex';
+		document.getElementById("fdd-fund-overlay").style.display = "flex";
 
-    // Header
-    document.getElementById('fund-modal-title').textContent = fundName;
-    const fys  = [...new Set(fundDocs.map(r => r.financial_year).filter(Boolean))].sort().reverse();
-    const cats = [...new Set(fundDocs.map(r => r.category).filter(Boolean))];
-    document.getElementById('fund-modal-meta').innerHTML = [
-        `<span class="fdd-fy-chip">${fundDocs.length} documents</span>`,
-        fys[0] ? `<span class="fdd-cat-chip">Latest: ${fys[0]}</span>` : '',
-        `<span class="fdd-cat-chip">${clean.length} clean</span>`,
-    ].join('');
+		// Header
+		document.getElementById("fund-modal-title").textContent = fundName;
+		const fys = [...new Set(fundDocs.map((r) => r.financial_year).filter(Boolean))]
+			.sort()
+			.reverse();
+		const cats = [...new Set(fundDocs.map((r) => r.category).filter(Boolean))];
+		document.getElementById("fund-modal-meta").innerHTML = [
+			`<span class="fdd-fy-chip">${fundDocs.length} documents</span>`,
+			fys[0] ? `<span class="fdd-cat-chip">Latest: ${fys[0]}</span>` : "",
+			`<span class="fdd-cat-chip">${clean.length} clean</span>`,
+		].join("");
 
-    // Tabs
-    _fundModalActiveTab = 'docs';
-    document.querySelectorAll('.fdd-fund-mtab').forEach(t => {
-        t.classList.toggle('active', t.dataset.ftab === 'docs');
-        t.onclick = () => {
-            document.querySelectorAll('.fdd-fund-mtab').forEach(x => x.classList.remove('active'));
-            t.classList.add('active');
-            _fundModalActiveTab = t.dataset.ftab;
-            if (_fundModalActiveTab === 'docs')       renderFundDocs(fundName, clean);
-            else if (_fundModalActiveTab === 'compliance') renderFundCompliance(fundName, clean);
-        };
-    });
+		// Tabs
+		_fundModalActiveTab = "docs";
+		document.querySelectorAll(".fdd-fund-mtab").forEach((t) => {
+			t.classList.toggle("active", t.dataset.ftab === "docs");
+			t.onclick = () => {
+				document
+					.querySelectorAll(".fdd-fund-mtab")
+					.forEach((x) => x.classList.remove("active"));
+				t.classList.add("active");
+				_fundModalActiveTab = t.dataset.ftab;
+				if (_fundModalActiveTab === "docs") renderFundDocs(fundName, clean);
+				else if (_fundModalActiveTab === "compliance")
+					renderFundCompliance(fundName, clean);
+			};
+		});
 
-    renderFundDocs(fundName, clean);
-}
+		renderFundDocs(fundName, clean);
+	}
 
-function closeFundModal() {
-    document.getElementById('fdd-fund-overlay').style.display = 'none';
-}
+	function closeFundModal() {
+		document.getElementById("fdd-fund-overlay").style.display = "none";
+	}
 
-function renderFundDocs(fundName, docs) {
-    const body = document.getElementById('fund-modal-body');
-    const fys  = [...new Set(docs.map(r => r.financial_year).filter(Boolean))].sort().reverse();
-    const quarters = ['Q1','Q2','Q3','Q4'];
-    const allCats  = [...new Set(docs.map(r => r.category).filter(Boolean))];
+	function renderFundDocs(fundName, docs) {
+		const body = document.getElementById("fund-modal-body");
+		const fys = [...new Set(docs.map((r) => r.financial_year).filter(Boolean))]
+			.sort()
+			.reverse();
+		const quarters = ["Q1", "Q2", "Q3", "Q4"];
+		const allCats = [...new Set(docs.map((r) => r.category).filter(Boolean))];
 
-    const statsHtml = `
+		const statsHtml = `
       <div class="fdd-fund-stats">
         <div class="fdd-fund-stat">
           <div class="fdd-fund-stat-val">${docs.length}</div>
@@ -4534,849 +5654,1061 @@ function renderFundDocs(fundName, docs) {
           <div class="fdd-fund-stat-lbl">Categories</div>
         </div>
         <div class="fdd-fund-stat">
-          <div class="fdd-fund-stat-val">${allRows.filter(r => r.fund_name === fundName && !r.parseable).length}</div>
+          <div class="fdd-fund-stat-val">${
+				allRows.filter((r) => r.fund_name === fundName && !r.parseable).length
+			}</div>
           <div class="fdd-fund-stat-lbl">Need Review</div>
         </div>
       </div>`;
 
-    if (!docs.length) {
-        body.innerHTML = statsHtml + `<div class="fdd-comp-empty">No clean documents for this fund yet.</div>`;
-        return;
-    }
+		if (!docs.length) {
+			body.innerHTML =
+				statsHtml +
+				`<div class="fdd-comp-empty">No clean documents for this fund yet.</div>`;
+			return;
+		}
 
-    // Group by FY → Quarter
-    const grouped = {};
-    docs.forEach(r => {
-        const key = r.financial_year || 'Unknown FY';
-        const q   = r.quarter || 'No Quarter';
-        if (!grouped[key]) grouped[key] = {};
-        if (!grouped[key][q]) grouped[key][q] = [];
-        grouped[key][q].push(r);
-    });
+		// Group by FY → Quarter
+		const grouped = {};
+		docs.forEach((r) => {
+			const key = r.financial_year || "Unknown FY";
+			const q = r.quarter || "No Quarter";
+			if (!grouped[key]) grouped[key] = {};
+			if (!grouped[key][q]) grouped[key][q] = [];
+			grouped[key][q].push(r);
+		});
 
-    const groupsHtml = fys.map(fy => {
-        const fyDocs = grouped[fy] || {};
-        const rowsHtml = ['Q1','Q2','Q3','Q4','No Quarter'].flatMap(q => {
-            const qDocs = fyDocs[q] || [];
-            return qDocs.map(r => {
-                const link = r.file
-                    ? `<a href="#" class="fdd-file-open"
+		const groupsHtml = fys
+			.map((fy) => {
+				const fyDocs = grouped[fy] || {};
+				const rowsHtml = ["Q1", "Q2", "Q3", "Q4", "No Quarter"]
+					.flatMap((q) => {
+						const qDocs = fyDocs[q] || [];
+						return qDocs.map((r) => {
+							const link = r.file
+								? `<a href="#" class="fdd-file-open"
                            data-file-url="${encodeURIComponent(r.file)}"
-                           data-filename="${_esc(r.original_filename||'')}"
-                           data-status="${_esc(r.current_fund_status||'')}"
-                           data-ah="${_esc(r.asset_head_name||r.asset_head||'')}"
-                           data-sh="${_esc(r.sub_head_name||r.sub_head||'')}"
-                           data-fund="${_esc(r.fund_name||'')}"
-                           data-fy="${_esc(r.financial_year||'')}"
-                           data-qtr="${_esc(r.quarter||'')}"
-                           data-mon="${_esc(r.month||'')}"
-                           data-cat="${_esc(r.category||'')}"
-                           data-ref="${_esc(r.file_reference||'')}"
+                           data-filename="${_esc(r.original_filename || "")}"
+                           data-status="${_esc(r.current_fund_status || "")}"
+                           data-ah="${_esc(r.asset_head_name || r.asset_head || "")}"
+                           data-sh="${_esc(r.sub_head_name || r.sub_head || "")}"
+                           data-fund="${_esc(r.fund_name || "")}"
+                           data-fy="${_esc(r.financial_year || "")}"
+                           data-qtr="${_esc(r.quarter || "")}"
+                           data-mon="${_esc(r.month || "")}"
+                           data-cat="${_esc(r.category || "")}"
+                           data-ref="${_esc(r.file_reference || "")}"
                            data-ext="${_esc(resolveExt(r.file_extension, r.file))}">
-                           📄 ${_esc(r.original_filename||'Open')}</a>`
-                    : `<span style="color:var(--gray-300)">${_esc(r.original_filename||'No file')}</span>`;
-                const ext = resolveExt(r.file_extension, r.file);
-                return `<div class="fdd-fund-doc-row">
-                    ${q !== 'No Quarter' ? `<span class="fdd-qtr-chip fdd-fund-doc-qtr">${q}</span>` : ''}
-                    ${r.category ? `<span class="fdd-cat-chip" style="font-size:11px" title="${_esc(_catLabel(r.category))}">${_esc(_catLabel(r.category))}</span>` : ''}
-                    <span class="fdd-fund-doc-name">${link}${ext ? ` <span class="fdd-ext ${extClass(ext)}" style="font-size:9px">${ext}</span>` : ''}</span>
+                           📄 ${_esc(r.original_filename || "Open")}</a>`
+								: `<span style="color:var(--gray-300)">${_esc(
+										r.original_filename || "No file"
+								  )}</span>`;
+							const ext = resolveExt(r.file_extension, r.file);
+							return `<div class="fdd-fund-doc-row">
+                    ${
+						q !== "No Quarter"
+							? `<span class="fdd-qtr-chip fdd-fund-doc-qtr">${q}</span>`
+							: ""
+					}
+                    ${
+						r.category
+							? `<span class="fdd-cat-chip" style="font-size:11px" title="${_esc(
+									_catLabel(r.category)
+							  )}">${_esc(_catLabel(r.category))}</span>`
+							: ""
+					}
+                    <span class="fdd-fund-doc-name">${link}${
+								ext
+									? ` <span class="fdd-ext ${extClass(
+											ext
+									  )}" style="font-size:9px">${ext}</span>`
+									: ""
+							}</span>
                 </div>`;
-            });
-        }).join('');
-        const count = Object.values(fyDocs).flat().length;
-        return `<div class="fdd-fund-doc-group">
+						});
+					})
+					.join("");
+				const count = Object.values(fyDocs).flat().length;
+				return `<div class="fdd-fund-doc-group">
             <div class="fdd-fund-doc-group-title">
                 <span class="fdd-fy-chip">${fy}</span>
-                <span style="font-size:12px;color:var(--gray-400)">${count} document${count!==1?'s':''}</span>
+                <span style="font-size:12px;color:var(--gray-400)">${count} document${
+					count !== 1 ? "s" : ""
+				}</span>
             </div>
-            ${rowsHtml || '<div style="color:var(--gray-300);font-size:13px;padding:8px 0">No documents</div>'}
+            ${
+				rowsHtml ||
+				'<div style="color:var(--gray-300);font-size:13px;padding:8px 0">No documents</div>'
+			}
         </div>`;
-    }).join('');
+			})
+			.join("");
 
-    body.innerHTML = statsHtml + groupsHtml;
-}
+		body.innerHTML = statsHtml + groupsHtml;
+	}
 
-function renderFundCompliance(fundName, docs) {
-    const body = document.getElementById('fund-modal-body');
-    const fys  = [...new Set(docs.map(r => r.financial_year).filter(Boolean))].sort().reverse();
-    const quarters = ['Q1','Q2','Q3','Q4'];
+	function renderFundCompliance(fundName, docs) {
+		const body = document.getElementById("fund-modal-body");
+		const fys = [...new Set(docs.map((r) => r.financial_year).filter(Boolean))]
+			.sort()
+			.reverse();
+		const quarters = ["Q1", "Q2", "Q3", "Q4"];
 
-    // lookup[fy][quarter] = [categories]
-    const lookup = {};
-    docs.forEach(r => {
-        if (!r.financial_year || !r.quarter) return;
-        if (!lookup[r.financial_year]) lookup[r.financial_year] = {};
-        if (!lookup[r.financial_year][r.quarter]) lookup[r.financial_year][r.quarter] = new Set();
-        if (r.category) lookup[r.financial_year][r.quarter].add(r.category);
-    });
+		// lookup[fy][quarter] = [categories]
+		const lookup = {};
+		docs.forEach((r) => {
+			if (!r.financial_year || !r.quarter) return;
+			if (!lookup[r.financial_year]) lookup[r.financial_year] = {};
+			if (!lookup[r.financial_year][r.quarter])
+				lookup[r.financial_year][r.quarter] = new Set();
+			if (r.category) lookup[r.financial_year][r.quarter].add(r.category);
+		});
 
-    const rowsHtml = fys.map(fy => {
-        const cells = quarters.map(q => {
-            const cats = lookup[fy]?.[q] ? [...lookup[fy][q]] : [];
-            if (!cats.length) return `<td><span class="fdd-comp-miss">—</span></td>`;
-            return `<td><span class="fdd-comp-ok">${cats.map(c=>`<span class="fdd-comp-ok-cat">${c}</span>`).join('')}</span></td>`;
-        }).join('');
-        return `<tr><td>${fy}</td>${cells}</tr>`;
-    }).join('');
+		const rowsHtml = fys
+			.map((fy) => {
+				const cells = quarters
+					.map((q) => {
+						const cats = lookup[fy]?.[q] ? [...lookup[fy][q]] : [];
+						if (!cats.length) return `<td><span class="fdd-comp-miss">—</span></td>`;
+						return `<td><span class="fdd-comp-ok">${cats
+							.map((c) => `<span class="fdd-comp-ok-cat">${c}</span>`)
+							.join("")}</span></td>`;
+					})
+					.join("");
+				return `<tr><td>${fy}</td>${cells}</tr>`;
+			})
+			.join("");
 
-    body.innerHTML = `
+		body.innerHTML = `
       <table class="fdd-fund-comp-table">
         <thead><tr>
-          <th>FY</th>${quarters.map(q=>`<th>${q}</th>`).join('')}
+          <th>FY</th>${quarters.map((q) => `<th>${q}</th>`).join("")}
         </tr></thead>
-        <tbody>${rowsHtml || `<tr><td colspan="5" class="fdd-comp-empty">No data</td></tr>`}</tbody>
+        <tbody>${
+			rowsHtml || `<tr><td colspan="5" class="fdd-comp-empty">No data</td></tr>`
+		}</tbody>
       </table>`;
-}
+	}
 
-document.getElementById('btn-fund-close').addEventListener('click', closeFundModal);
-document.getElementById('fdd-fund-overlay').addEventListener('click', e => {
-    if (e.target === e.currentTarget) closeFundModal();
-});
+	document.getElementById("btn-fund-close").addEventListener("click", closeFundModal);
+	document.getElementById("fdd-fund-overlay").addEventListener("click", (e) => {
+		if (e.target === e.currentTarget) closeFundModal();
+	});
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// EVENTS ────────────────────────────────────────────────────────────────────────
-// File link → open preview panel (not new tab directly)
-document.getElementById('fdd-results-panel').addEventListener('click', e => {
-    // File preview
-    const a = e.target.closest('.fdd-file-open');
-    if (a) {
-        e.preventDefault();
-        openPreviewPanel(decodeURIComponent(a.dataset.fileUrl), a.dataset.filename || 'Document', {
-            status: a.dataset.status, ah: a.dataset.ah, sh: a.dataset.sh,
-            fund: a.dataset.fund, fy: a.dataset.fy, qtr: a.dataset.qtr,
-            mon: a.dataset.mon, cat: a.dataset.cat, ref: a.dataset.ref, ext: a.dataset.ext,
-        });
-        return;
-    }
-    // Fund name → fund detail modal (not while the row is being edited — the cell holds an input then)
-    if (e.target.closest('.fdd-row-editing')) return;
-    const fundCell = e.target.closest('.fdd-fund-link');
-    if (fundCell && fundCell.dataset.fund) {
-        openFundModal(fundCell.dataset.fund);
-    }
-});
+	// ═══════════════════════════════════════════════════════════════════════════════
+	// EVENTS ────────────────────────────────────────────────────────────────────────
+	// File link → open preview panel (not new tab directly)
+	document.getElementById("fdd-results-panel").addEventListener("click", (e) => {
+		// File preview
+		const a = e.target.closest(".fdd-file-open");
+		if (a) {
+			e.preventDefault();
+			openPreviewPanel(
+				decodeURIComponent(a.dataset.fileUrl),
+				a.dataset.filename || "Document",
+				{
+					status: a.dataset.status,
+					ah: a.dataset.ah,
+					sh: a.dataset.sh,
+					fund: a.dataset.fund,
+					fy: a.dataset.fy,
+					qtr: a.dataset.qtr,
+					mon: a.dataset.mon,
+					cat: a.dataset.cat,
+					ref: a.dataset.ref,
+					ext: a.dataset.ext,
+				}
+			);
+			return;
+		}
+		// Fund name → fund detail modal (not while the row is being edited — the cell holds an input then)
+		if (e.target.closest(".fdd-row-editing")) return;
+		const fundCell = e.target.closest(".fdd-fund-link");
+		if (fundCell && fundCell.dataset.fund) {
+			openFundModal(fundCell.dataset.fund);
+		}
+	});
 
-// KPI drill-down: No of Funds
-document.getElementById('kpi-funds-card').addEventListener('click', () => {
-    const counts = {};
-    allRows.forEach(r => { if (r.fund_name) counts[r.fund_name] = (counts[r.fund_name] || 0) + 1; });
-    const rows = Object.entries(counts)
-        .sort((a, b) => b[1] - a[1])
-        .map(([name, count]) => ({ name, count }));
-    showKpiDrillDown(`Funds (${rows.length})`, rows);
-});
+	// KPI drill-down: No of Funds
+	document.getElementById("kpi-funds-card").addEventListener("click", () => {
+		const counts = {};
+		allRows.forEach((r) => {
+			if (r.fund_name) counts[r.fund_name] = (counts[r.fund_name] || 0) + 1;
+		});
+		const rows = Object.entries(counts)
+			.sort((a, b) => b[1] - a[1])
+			.map(([name, count]) => ({ name, count }));
+		showKpiDrillDown(`Funds (${rows.length})`, rows);
+	});
 
-// KPI drill-down: Unique Fund House
-document.getElementById('kpi-house-card').addEventListener('click', () => {
-    const houseFunds = {}, houseDocs = {};
-    allRows.forEach(r => {
-        if (!r.fund_name) return;
-        const house = r.fund_name.split(' ')[0];
-        houseDocs[house] = (houseDocs[house] || 0) + 1;
-        if (!houseFunds[house]) houseFunds[house] = new Set();
-        houseFunds[house].add(r.fund_name);
-    });
-    const rows = Object.entries(houseDocs)
-        .sort((a, b) => b[1] - a[1])
-        .map(([name, count]) => ({
-            name,
-            sub: `${houseFunds[name].size} fund${houseFunds[name].size !== 1 ? 's' : ''}: ${[...houseFunds[name]].join(', ')}`,
-            count
-        }));
-    showKpiDrillDown(`Fund Houses (${rows.length})`, rows);
-});
+	// KPI drill-down: Unique Fund House
+	document.getElementById("kpi-house-card").addEventListener("click", () => {
+		const houseFunds = {},
+			houseDocs = {};
+		allRows.forEach((r) => {
+			if (!r.fund_name) return;
+			const house = r.fund_name.split(" ")[0];
+			houseDocs[house] = (houseDocs[house] || 0) + 1;
+			if (!houseFunds[house]) houseFunds[house] = new Set();
+			houseFunds[house].add(r.fund_name);
+		});
+		const rows = Object.entries(houseDocs)
+			.sort((a, b) => b[1] - a[1])
+			.map(([name, count]) => ({
+				name,
+				sub: `${houseFunds[name].size} fund${houseFunds[name].size !== 1 ? "s" : ""}: ${[
+					...houseFunds[name],
+				].join(", ")}`,
+				count,
+			}));
+		showKpiDrillDown(`Fund Houses (${rows.length})`, rows);
+	});
 
-// Also handle file links inside the fund modal doc list
-document.getElementById('fdd-fund-overlay').addEventListener('click', e => {
-    const a = e.target.closest('.fdd-file-open');
-    if (!a) return;
-    e.preventDefault();
-    openPreviewPanel(decodeURIComponent(a.dataset.fileUrl), a.dataset.filename || 'Document', {
-        fund: a.dataset.fund, fy: a.dataset.fy,
-        qtr:  a.dataset.qtr,  cat: a.dataset.cat, ext: a.dataset.ext,
-    });
-});
+	// Also handle file links inside the fund modal doc list
+	document.getElementById("fdd-fund-overlay").addEventListener("click", (e) => {
+		const a = e.target.closest(".fdd-file-open");
+		if (!a) return;
+		e.preventDefault();
+		openPreviewPanel(decodeURIComponent(a.dataset.fileUrl), a.dataset.filename || "Document", {
+			fund: a.dataset.fund,
+			fy: a.dataset.fy,
+			qtr: a.dataset.qtr,
+			cat: a.dataset.cat,
+			ext: a.dataset.ext,
+		});
+	});
 
-// Also handle file links inside the Needs Review table
-document.getElementById('fdd-review-panel').addEventListener('click', e => {
-    const a = e.target.closest('.fdd-file-open');
-    if (!a) return;
-    e.preventDefault();
-    openPreviewPanel(decodeURIComponent(a.dataset.fileUrl), a.dataset.filename || 'Document', {
-        status: a.dataset.status, ah: a.dataset.ah, sh: a.dataset.sh,
-        fund: a.dataset.fund, fy: a.dataset.fy, qtr: a.dataset.qtr,
-        mon: a.dataset.mon, cat: a.dataset.cat, ref: a.dataset.ref, ext: a.dataset.ext,
-    });
-});
+	// Also handle file links inside the Needs Review table
+	document.getElementById("fdd-review-panel").addEventListener("click", (e) => {
+		const a = e.target.closest(".fdd-file-open");
+		if (!a) return;
+		e.preventDefault();
+		openPreviewPanel(decodeURIComponent(a.dataset.fileUrl), a.dataset.filename || "Document", {
+			status: a.dataset.status,
+			ah: a.dataset.ah,
+			sh: a.dataset.sh,
+			fund: a.dataset.fund,
+			fy: a.dataset.fy,
+			qtr: a.dataset.qtr,
+			mon: a.dataset.mon,
+			cat: a.dataset.cat,
+			ref: a.dataset.ref,
+			ext: a.dataset.ext,
+		});
+	});
 
-// Filter buttons
-document.getElementById('btn-search').addEventListener('click', applyFilters);
+	// Filter buttons
+	document.getElementById("btn-search").addEventListener("click", applyFilters);
 
-// Needs Review KPI card → click to switch to Needs Review tab
+	// Needs Review KPI card → click to switch to Needs Review tab
 
-document.getElementById('btn-clear').addEventListener('click', () => {
-    [msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach(ms => ms.clear());
-    document.getElementById('fdd-search').value = '';
-    applyFilters();
-});
-document.getElementById('fdd-search').addEventListener('input', applyFilters);
+	document.getElementById("btn-clear").addEventListener("click", () => {
+		[msAh, msSh, msFund, msFy, msQtr, msMon, msCat, msExt].forEach((ms) => ms.clear());
+		document.getElementById("fdd-search").value = "";
+		applyFilters();
+	});
+	document.getElementById("fdd-search").addEventListener("input", applyFilters);
 
-// Feature 1 — Export
-document.getElementById('btn-export-csv').addEventListener('click', () => {
-    exportRows(filteredRows, `fund-documents-${new Date().toISOString().slice(0,10)}`, false);
-});
-document.getElementById('btn-export-excel').addEventListener('click', () => {
-    exportRows(filteredRows, `fund-documents-${new Date().toISOString().slice(0,10)}`, true);
-});
+	// Feature 1 — Export
+	document.getElementById("btn-export-csv").addEventListener("click", () => {
+		exportRows(filteredRows, `fund-documents-${new Date().toISOString().slice(0, 10)}`, false);
+	});
+	document.getElementById("btn-export-excel").addEventListener("click", () => {
+		exportRows(filteredRows, `fund-documents-${new Date().toISOString().slice(0, 10)}`, true);
+	});
 
+	// Feature 2 — Bulk ZIP
+	document.getElementById("btn-main-zip").addEventListener("click", downloadSelectedZIP);
+	document.getElementById("btn-main-dl-sel").addEventListener("click", downloadSelectedFiles);
+	document.getElementById("btn-main-sel-all").addEventListener("click", selectAllFilteredRows);
+	document.getElementById("btn-main-export-sel").addEventListener("click", () => {
+		const sel = filteredRows.filter((r) => mainSelected.has(r.name));
+		exportRows(sel, `selected-documents-${new Date().toISOString().slice(0, 10)}`, false);
+	});
+	document.getElementById("btn-main-clear-sel").addEventListener("click", () => {
+		mainSelected.clear();
+		document.querySelectorAll("#fdd-tbody .fdd-main-row-cb").forEach((cb) => {
+			cb.checked = false;
+			cb.closest("tr")?.classList.remove("fdd-row-sel");
+		});
+		syncMainHeadCb();
+		updateMainBulk();
+	});
 
-// Feature 2 — Bulk ZIP
-document.getElementById('btn-main-zip').addEventListener('click', downloadSelectedZIP);
-document.getElementById('btn-main-dl-sel').addEventListener('click', downloadSelectedFiles);
-document.getElementById('btn-main-sel-all').addEventListener('click', selectAllFilteredRows);
-document.getElementById('btn-main-export-sel').addEventListener('click', () => {
-    const sel = filteredRows.filter(r => mainSelected.has(r.name));
-    exportRows(sel, `selected-documents-${new Date().toISOString().slice(0,10)}`, false);
-});
-document.getElementById('btn-main-clear-sel').addEventListener('click', () => {
-    mainSelected.clear();
-    document.querySelectorAll('#fdd-tbody .fdd-main-row-cb').forEach(cb => {
-        cb.checked = false; cb.closest('tr')?.classList.remove('fdd-row-sel');
-    });
-    syncMainHeadCb(); updateMainBulk();
-});
+	// Feature 2 — Select All checkbox in header
+	document.getElementById("fdd-head-cb").addEventListener("change", function () {
+		const pageRows = [...document.querySelectorAll("#fdd-tbody tr[data-name]")];
+		pageRows.forEach((tr) => {
+			const cb = tr.querySelector(".fdd-main-row-cb");
+			if (this.checked) {
+				mainSelected.add(tr.dataset.name);
+				tr.classList.add("fdd-row-sel");
+				if (cb) cb.checked = true;
+			} else {
+				mainSelected.delete(tr.dataset.name);
+				tr.classList.remove("fdd-row-sel");
+				if (cb) cb.checked = false;
+			}
+		});
+		updateMainBulk();
+	});
 
+	// Feature 3 — Column toggle init
+	initColToggle();
 
-// Feature 2 — Select All checkbox in header
-document.getElementById('fdd-head-cb').addEventListener('change', function() {
-    const pageRows = [...document.querySelectorAll('#fdd-tbody tr[data-name]')];
-    pageRows.forEach(tr => {
-        const cb = tr.querySelector('.fdd-main-row-cb');
-        if (this.checked) { mainSelected.add(tr.dataset.name); tr.classList.add('fdd-row-sel'); if(cb) cb.checked = true; }
-        else              { mainSelected.delete(tr.dataset.name); tr.classList.remove('fdd-row-sel'); if(cb) cb.checked = false; }
-    });
-    updateMainBulk();
-});
+	// Feature 5 — Save filter
+	document.getElementById("btn-save-filter").addEventListener("click", saveCurrentFilter);
+	renderSavedFilters();
 
-// Feature 3 — Column toggle init
-initColToggle();
+	// ══════════════════════════════════════════════════════════════════════════════
+	// EMAIL LOG TAB
+	// ══════════════════════════════════════════════════════════════════════════════
 
-// Feature 5 — Save filter
-document.getElementById('btn-save-filter').addEventListener('click', saveCurrentFilter);
-renderSavedFilters();
+	let elPage = 0;
+	const elPageSize = 50;
+	let elTotal = 0;
 
-// ══════════════════════════════════════════════════════════════════════════════
-// EMAIL LOG TAB
-// ══════════════════════════════════════════════════════════════════════════════
+	function elStatusBadge(status) {
+		const map = {
+			Processed: ["processed", "✅"],
+			"Partially Processed": ["partial", "⚠️"],
+			"Password Required": ["pwd", "🔒"],
+			New: ["new", "🆕"],
+			Failed: ["failed", "❌"],
+		};
+		const [cls, icon] = map[status] || ["new", "📧"];
+		return `<span class="el-badge ${cls}">${icon} ${status}</span>`;
+	}
 
-let elPage = 0;
-const elPageSize = 50;
-let elTotal = 0;
+	function elFileIcon(ext) {
+		const e = (ext || "").toLowerCase();
+		if (e === "pdf") return "📄";
+		if (["xlsx", "xls", "xlsm"].includes(e)) return "📊";
+		if (["doc", "docx"].includes(e)) return "📝";
+		if (["zip", "rar"].includes(e)) return "🗜️";
+		if (["jpg", "jpeg", "png", "gif"].includes(e)) return "🖼️";
+		return "📎";
+	}
 
-function elStatusBadge(status) {
-    const map = {
-        'Processed':           ['processed', '✅'],
-        'Partially Processed': ['partial',   '⚠️'],
-        'Password Required':   ['pwd',       '🔒'],
-        'New':                 ['new',       '🆕'],
-        'Failed':              ['failed',    '❌'],
-    };
-    const [cls, icon] = map[status] || ['new', '📧'];
-    return `<span class="el-badge ${cls}">${icon} ${status}</span>`;
-}
+	function elUnlockBadge(status) {
+		if (status === "Unlocked")
+			return '<span style="color:var(--green);font-weight:600">🔓 Unlocked</span>';
+		if (status === "Password Required")
+			return '<span style="color:var(--red);font-weight:600">🔒 Password Required</span>';
+		if (status === "Failed")
+			return '<span style="color:var(--amber);font-weight:600">⚠️ Unlock Failed</span>';
+		return "";
+	}
 
-function elFileIcon(ext) {
-    const e = (ext || '').toLowerCase();
-    if (e === 'pdf')  return '📄';
-    if (['xlsx','xls','xlsm'].includes(e)) return '📊';
-    if (['doc','docx'].includes(e))        return '📝';
-    if (['zip','rar'].includes(e))         return '🗜️';
-    if (['jpg','jpeg','png','gif'].includes(e)) return '🖼️';
-    return '📎';
-}
+	function renderEmailLog() {
+		fetchEmailKpis();
+		fetchEmailLogs();
+	}
 
-function elUnlockBadge(status) {
-    if (status === 'Unlocked')          return '<span style="color:var(--green);font-weight:600">🔓 Unlocked</span>';
-    if (status === 'Password Required') return '<span style="color:var(--red);font-weight:600">🔒 Password Required</span>';
-    if (status === 'Failed')            return '<span style="color:var(--amber);font-weight:600">⚠️ Unlock Failed</span>';
-    return '';
-}
+	function fetchEmailKpis() {
+		frappe.call({
+			method: "endowments.utils.email_fetcher.get_email_log_kpis",
+			callback(r) {
+				if (!r.message) return;
+				const d = r.message;
+				document.getElementById("el-k-total").textContent = d.total ?? 0;
+				document.getElementById("el-k-processed").textContent = d.processed ?? 0;
+				document.getElementById("el-k-partial").textContent = d.partial ?? 0;
+				document.getElementById("el-k-pwd").textContent = d.password_required ?? 0;
+				document.getElementById("el-k-new").textContent = d.new ?? 0;
+				document.getElementById("tab-badge-email").textContent = d.total ?? 0;
 
-function renderEmailLog() {
-    fetchEmailKpis();
-    fetchEmailLogs();
-}
+				// Last fetched info
+				const lf = document.getElementById("el-last-fetch");
+				if (d.last_fetched_at) {
+					const dt = new Date(d.last_fetched_at);
+					lf.textContent = `Last fetched: ${frappe.datetime.str_to_user(
+						d.last_fetched_at
+					)}`;
+				} else {
+					lf.textContent = d.is_active
+						? "Auto-fetch enabled — not yet run"
+						: "Auto-fetch disabled";
+				}
+			},
+		});
+	}
 
-function fetchEmailKpis() {
-    frappe.call({
-        method: 'endowments.utils.email_fetcher.get_email_log_kpis',
-        callback(r) {
-            if (!r.message) return;
-            const d = r.message;
-            document.getElementById('el-k-total').textContent     = d.total     ?? 0;
-            document.getElementById('el-k-processed').textContent = d.processed ?? 0;
-            document.getElementById('el-k-partial').textContent   = d.partial   ?? 0;
-            document.getElementById('el-k-pwd').textContent       = d.password_required ?? 0;
-            document.getElementById('el-k-new').textContent       = d.new       ?? 0;
-            document.getElementById('tab-badge-email').textContent = d.total    ?? 0;
+	function fetchEmailLogs() {
+		const search = document.getElementById("el-search").value.trim();
+		const status = document.getElementById("el-status-filter").value;
+		const tbody = document.getElementById("el-tbody");
+		tbody.innerHTML = `<tr><td colspan="6" class="fdd-empty"><span class="fdd-empty-icon">⏳</span>Loading…</td></tr>`;
 
-            // Last fetched info
-            const lf = document.getElementById('el-last-fetch');
-            if (d.last_fetched_at) {
-                const dt = new Date(d.last_fetched_at);
-                lf.textContent = `Last fetched: ${frappe.datetime.str_to_user(d.last_fetched_at)}`;
-            } else {
-                lf.textContent = d.is_active ? 'Auto-fetch enabled — not yet run' : 'Auto-fetch disabled';
-            }
-        }
-    });
-}
+		frappe.call({
+			method: "endowments.utils.email_fetcher.get_email_logs",
+			args: { limit: elPageSize, offset: elPage * elPageSize, status, search },
+			callback(r) {
+				if (!r.message) return;
+				const { logs, total } = r.message;
+				elTotal = total;
+				document.getElementById("el-count-chip").textContent = total;
+				renderEmailTable(logs);
+				renderElPagination();
+			},
+		});
+	}
 
-function fetchEmailLogs() {
-    const search = document.getElementById('el-search').value.trim();
-    const status = document.getElementById('el-status-filter').value;
-    const tbody  = document.getElementById('el-tbody');
-    tbody.innerHTML = `<tr><td colspan="6" class="fdd-empty"><span class="fdd-empty-icon">⏳</span>Loading…</td></tr>`;
-
-    frappe.call({
-        method: 'endowments.utils.email_fetcher.get_email_logs',
-        args: { limit: elPageSize, offset: elPage * elPageSize, status, search },
-        callback(r) {
-            if (!r.message) return;
-            const { logs, total } = r.message;
-            elTotal = total;
-            document.getElementById('el-count-chip').textContent = total;
-            renderEmailTable(logs);
-            renderElPagination();
-        }
-    });
-}
-
-function renderEmailTable(logs) {
-    const tbody = document.getElementById('el-tbody');
-    if (!logs.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="fdd-empty"><span class="fdd-empty-icon">📭</span>No emails found</td></tr>`;
-        return;
-    }
-    tbody.innerHTML = logs.map(l => {
-        const dt = l.received_at
-            ? frappe.datetime.str_to_user(l.received_at.substring(0, 19))
-            : '—';
-        const sender = frappe.utils.escape_html(l.sender_name || l.sender_email || '—');
-        const subject = frappe.utils.escape_html(l.subject || '(No Subject)');
-        const attCount = l.attachment_count || 0;
-        return `<tr style="cursor:pointer" data-el-name="${l.name}">
+	function renderEmailTable(logs) {
+		const tbody = document.getElementById("el-tbody");
+		if (!logs.length) {
+			tbody.innerHTML = `<tr><td colspan="6" class="fdd-empty"><span class="fdd-empty-icon">📭</span>No emails found</td></tr>`;
+			return;
+		}
+		tbody.innerHTML = logs
+			.map((l) => {
+				const dt = l.received_at
+					? frappe.datetime.str_to_user(l.received_at.substring(0, 19))
+					: "—";
+				const sender = frappe.utils.escape_html(l.sender_name || l.sender_email || "—");
+				const subject = frappe.utils.escape_html(l.subject || "(No Subject)");
+				const attCount = l.attachment_count || 0;
+				return `<tr style="cursor:pointer" data-el-name="${l.name}">
           <td style="font-size:12px;color:var(--gray-500)">${dt}</td>
-          <td><span title="${frappe.utils.escape_html(l.sender_email || '')}">${sender}</span></td>
+          <td><span title="${frappe.utils.escape_html(l.sender_email || "")}">${sender}</span></td>
           <td style="max-width:320px;white-space:normal;word-break:break-word">${subject}</td>
           <td style="text-align:center">
-            ${attCount > 0 ? `<span style="font-weight:700;color:var(--blue-md)">${attCount} 📎</span>` : '<span style="color:var(--gray-400)">—</span>'}
+            ${
+				attCount > 0
+					? `<span style="font-weight:700;color:var(--blue-md)">${attCount} 📎</span>`
+					: '<span style="color:var(--gray-400)">—</span>'
+			}
           </td>
           <td style="text-align:center">${elStatusBadge(l.status)}</td>
-          <td style="text-align:center"><button class="el-view-btn" data-el-name="${l.name}">View</button></td>
+          <td style="text-align:center"><button class="el-view-btn" data-el-name="${
+				l.name
+			}">View</button></td>
         </tr>`;
-    }).join('');
+			})
+			.join("");
 
-    // Row click → open modal
-    tbody.querySelectorAll('tr[data-el-name]').forEach(tr => {
-        tr.addEventListener('click', e => {
-            if (e.target.classList.contains('el-view-btn')) return;
-            openEmailModal(tr.dataset.elName);
-        });
-    });
-    tbody.querySelectorAll('.el-view-btn').forEach(btn => {
-        btn.addEventListener('click', () => openEmailModal(btn.dataset.elName));
-    });
-}
+		// Row click → open modal
+		tbody.querySelectorAll("tr[data-el-name]").forEach((tr) => {
+			tr.addEventListener("click", (e) => {
+				if (e.target.classList.contains("el-view-btn")) return;
+				openEmailModal(tr.dataset.elName);
+			});
+		});
+		tbody.querySelectorAll(".el-view-btn").forEach((btn) => {
+			btn.addEventListener("click", () => openEmailModal(btn.dataset.elName));
+		});
+	}
 
-function renderElPagination() {
-    const pg   = document.getElementById('el-pagination');
-    const info = document.getElementById('el-page-info');
-    const btns = document.getElementById('el-page-btns');
-    const totalPages = Math.ceil(elTotal / elPageSize);
+	function renderElPagination() {
+		const pg = document.getElementById("el-pagination");
+		const info = document.getElementById("el-page-info");
+		const btns = document.getElementById("el-page-btns");
+		const totalPages = Math.ceil(elTotal / elPageSize);
 
-    if (elTotal <= elPageSize) { pg.style.display = 'none'; return; }
-    pg.style.display = 'flex';
+		if (elTotal <= elPageSize) {
+			pg.style.display = "none";
+			return;
+		}
+		pg.style.display = "flex";
 
-    const start = elPage * elPageSize + 1;
-    const end   = Math.min((elPage + 1) * elPageSize, elTotal);
-    info.textContent = `${start}–${end} of ${elTotal}`;
+		const start = elPage * elPageSize + 1;
+		const end = Math.min((elPage + 1) * elPageSize, elTotal);
+		info.textContent = `${start}–${end} of ${elTotal}`;
 
-    btns.innerHTML = '';
-    if (elPage > 0) {
-        const prev = document.createElement('button');
-        prev.className = 'fdd-page-btn'; prev.textContent = '← Prev';
-        prev.onclick = () => { elPage--; fetchEmailLogs(); };
-        btns.appendChild(prev);
-    }
-    if (elPage < totalPages - 1) {
-        const next = document.createElement('button');
-        next.className = 'fdd-page-btn'; next.textContent = 'Next →';
-        next.onclick = () => { elPage++; fetchEmailLogs(); };
-        btns.appendChild(next);
-    }
-}
+		btns.innerHTML = "";
+		if (elPage > 0) {
+			const prev = document.createElement("button");
+			prev.className = "fdd-page-btn";
+			prev.textContent = "← Prev";
+			prev.onclick = () => {
+				elPage--;
+				fetchEmailLogs();
+			};
+			btns.appendChild(prev);
+		}
+		if (elPage < totalPages - 1) {
+			const next = document.createElement("button");
+			next.className = "fdd-page-btn";
+			next.textContent = "Next →";
+			next.onclick = () => {
+				elPage++;
+				fetchEmailLogs();
+			};
+			btns.appendChild(next);
+		}
+	}
 
-let _elModalLogName = null;
+	let _elModalLogName = null;
 
-function openEmailModal(name) {
-    _elModalLogName = name;
-    frappe.call({
-        method: 'endowments.utils.email_fetcher.get_email_log_detail',
-        args: { name },
-        callback(r) {
-            if (!r.message) return;
-            const d = r.message;
-            _renderEmailModal(d);
-            document.getElementById('el-modal-overlay').style.display = '';
-            document.getElementById('el-modal').style.display = '';
-        }
-    });
-}
+	function openEmailModal(name) {
+		_elModalLogName = name;
+		frappe.call({
+			method: "endowments.utils.email_fetcher.get_email_log_detail",
+			args: { name },
+			callback(r) {
+				if (!r.message) return;
+				const d = r.message;
+				_renderEmailModal(d);
+				document.getElementById("el-modal-overlay").style.display = "";
+				document.getElementById("el-modal").style.display = "";
+			},
+		});
+	}
 
-function _attachStatusBadge(a) {
-    if (a.duplicate_of && !a.fund_document) {
-        return `<span class="el-status-badge duplicate">⚠️ Duplicate</span>`;
-    }
-    if (a.unlock_status === 'Password Required') {
-        return `<span class="el-status-badge pwd">🔒 Password Required</span>`;
-    }
-    if (a.fund_document) {
-        const fd = a.fund_document_label || a.fund_document;
-        const linked = frappe.utils.escape_html(fd);
-        // Determine if it went to clean or review
-        return `<span class="el-status-badge clean">✅ Uploaded with Email Content</span>`;
-    }
-    return `<span class="el-status-badge unlinked">📋 Needs Review</span>`;
-}
+	function _attachStatusBadge(a) {
+		if (a.duplicate_of && !a.fund_document) {
+			return `<span class="el-status-badge duplicate">⚠️ Duplicate</span>`;
+		}
+		if (a.unlock_status === "Password Required") {
+			return `<span class="el-status-badge pwd">🔒 Password Required</span>`;
+		}
+		if (a.fund_document) {
+			const fd = a.fund_document_label || a.fund_document;
+			const linked = frappe.utils.escape_html(fd);
+			// Determine if it went to clean or review
+			return `<span class="el-status-badge clean">✅ Uploaded with Email Content</span>`;
+		}
+		return `<span class="el-status-badge unlinked">📋 Needs Review</span>`;
+	}
 
-function _renderEmailModal(d) {
-    document.getElementById('el-modal-subject').textContent = d.subject || '(No Subject)';
-    document.getElementById('el-modal-meta').innerHTML =
-        `<span>From: <strong>${frappe.utils.escape_html(d.sender_name || d.sender_email || '—')}</strong>
-         &lt;${frappe.utils.escape_html(d.sender_email || '')}&gt;</span>
+	function _renderEmailModal(d) {
+		document.getElementById("el-modal-subject").textContent = d.subject || "(No Subject)";
+		document.getElementById(
+			"el-modal-meta"
+		).innerHTML = `<span>From: <strong>${frappe.utils.escape_html(
+			d.sender_name || d.sender_email || "—"
+		)}</strong>
+         &lt;${frappe.utils.escape_html(d.sender_email || "")}&gt;</span>
          &nbsp;·&nbsp;
-         <span>${frappe.datetime.str_to_user((d.received_at || '').substring(0, 19))}</span>
+         <span>${frappe.datetime.str_to_user((d.received_at || "").substring(0, 19))}</span>
          &nbsp;·&nbsp;
          ${elStatusBadge(d.status)}`;
 
-    // ── Simplified attachments list ──
-    const attDiv = document.getElementById('el-modal-attachments');
-    if (d.attachments && d.attachments.length) {
-        attDiv.innerHTML = '';
-        d.attachments.forEach(a => {
-            const row  = document.createElement('div');
-            row.className = 'el-attach-row';
-            row.dataset.filename = a.original_filename;
+		// ── Simplified attachments list ──
+		const attDiv = document.getElementById("el-modal-attachments");
+		if (d.attachments && d.attachments.length) {
+			attDiv.innerHTML = "";
+			d.attachments.forEach((a) => {
+				const row = document.createElement("div");
+				row.className = "el-attach-row";
+				row.dataset.filename = a.original_filename;
 
-            const icon    = elFileIcon(a.file_extension);
-            const isPdf   = (a.file_extension || '').toLowerCase() === 'pdf';
-            const dlHref  = isPdf && a.file ? null : (a.file || null);
+				const icon = elFileIcon(a.file_extension);
+				const isPdf = (a.file_extension || "").toLowerCase() === "pdf";
+				const dlHref = isPdf && a.file ? null : a.file || null;
 
-            row.innerHTML = `
+				row.innerHTML = `
                 <div class="el-attach-row-left">
                     <span class="el-attach-row-icon">${icon}</span>
-                    <span class="el-attach-row-name" title="${frappe.utils.escape_html(a.original_filename || '')}">${frappe.utils.escape_html(a.original_filename || '—')}</span>
+                    <span class="el-attach-row-name" title="${frappe.utils.escape_html(
+						a.original_filename || ""
+					)}">${frappe.utils.escape_html(a.original_filename || "—")}</span>
                 </div>
                 <div class="el-attach-row-right">
                     ${_attachStatusBadge(a)}
-                    ${isPdf && a.file ? `<button class="el-attach-dl el-dl-merged-btn" data-log="${d.name}" data-fname="${frappe.utils.escape_html(a.original_filename)}" title="Download with email cover page">⬇</button>` : (dlHref ? `<a class="el-attach-dl" href="${dlHref}" target="_blank">⬇</a>` : '')}
+                    ${
+						isPdf && a.file
+							? `<button class="el-attach-dl el-dl-merged-btn" data-log="${
+									d.name
+							  }" data-fname="${frappe.utils.escape_html(
+									a.original_filename
+							  )}" title="Download with email cover page">⬇</button>`
+							: dlHref
+							? `<a class="el-attach-dl" href="${dlHref}" target="_blank">⬇</a>`
+							: ""
+					}
                     <div class="el-attach-link-wrap" style="display:inline-flex"></div>
                 </div>`;
 
-            _renderAttachLinkArea(row, a, d.name);
-            attDiv.appendChild(row);
-        });
-    } else {
-        attDiv.innerHTML = `<div style="color:var(--gray-400);font-size:13px">No attachments</div>`;
-    }
+				_renderAttachLinkArea(row, a, d.name);
+				attDiv.appendChild(row);
+			});
+		} else {
+			attDiv.innerHTML = `<div style="color:var(--gray-400);font-size:13px">No attachments</div>`;
+		}
 
-    // Email body
-    const bodyEl = document.getElementById('el-modal-email-body');
-    const rawBody = (d.email_body || '').trim();
-    if (rawBody) {
-        // If it looks like HTML, render it safely in an iframe-like sandbox
-        const isHtml = /<[a-z][\s\S]*>/i.test(rawBody);
-        if (isHtml) {
-            // Render HTML but strip dangerous tags
-            const tmp = document.createElement('div');
-            tmp.innerHTML = rawBody;
-            // Remove scripts and on* attributes
-            tmp.querySelectorAll('script,style,link').forEach(el => el.remove());
-            bodyEl.innerHTML = tmp.innerHTML;
-        } else {
-            // Plain text — decode HTML entities and preserve whitespace
-            const tmp = document.createElement('div');
-            tmp.innerHTML = rawBody;  // decodes &amp; → &, etc.
-            const decoded = tmp.textContent || tmp.innerText || rawBody;
-            bodyEl.textContent = decoded;
-        }
-    } else {
-        bodyEl.style.color = 'var(--gray-400)';
-        bodyEl.textContent = '(No email body)';
-    }
-}
+		// Email body
+		const bodyEl = document.getElementById("el-modal-email-body");
+		const rawBody = (d.email_body || "").trim();
+		if (rawBody) {
+			// If it looks like HTML, render it safely in an iframe-like sandbox
+			const isHtml = /<[a-z][\s\S]*>/i.test(rawBody);
+			if (isHtml) {
+				// Render HTML but strip dangerous tags
+				const tmp = document.createElement("div");
+				tmp.innerHTML = rawBody;
+				// Remove scripts and on* attributes
+				tmp.querySelectorAll("script,style,link").forEach((el) => el.remove());
+				bodyEl.innerHTML = tmp.innerHTML;
+			} else {
+				// Plain text — decode HTML entities and preserve whitespace
+				const tmp = document.createElement("div");
+				tmp.innerHTML = rawBody; // decodes &amp; → &, etc.
+				const decoded = tmp.textContent || tmp.innerText || rawBody;
+				bodyEl.textContent = decoded;
+			}
+		} else {
+			bodyEl.style.color = "var(--gray-400)";
+			bodyEl.textContent = "(No email body)";
+		}
+	}
 
-function _setFdArea(fdArea, html) {
-    if (fdArea) fdArea.innerHTML = html;
-}
+	function _setFdArea(fdArea, html) {
+		if (fdArea) fdArea.innerHTML = html;
+	}
 
-function _renderAttachLinkArea(card, a, logName) {
-    const fdArea   = card.querySelector('.el-attach-fd-area');   // null in simplified rows — ok
-    const linkWrap = card.querySelector('.el-attach-link-wrap');
-    if (!linkWrap) return;
+	function _renderAttachLinkArea(card, a, logName) {
+		const fdArea = card.querySelector(".el-attach-fd-area"); // null in simplified rows — ok
+		const linkWrap = card.querySelector(".el-attach-link-wrap");
+		if (!linkWrap) return;
 
-    // ── Duplicate flagged: show resolution buttons ───────────────────────────
-    if (a.duplicate_of && !a.fund_document) {
-        const base = a.original_filename.replace(/\.pdf$/i, '');
-        const today = new Date();
-        const newName = `${base}_WithEmail_${today.getFullYear()}${String(today.getMonth()+1).padStart(2,'0')}${String(today.getDate()).padStart(2,'0')}.pdf`;
+		// ── Duplicate flagged: show resolution buttons ───────────────────────────
+		if (a.duplicate_of && !a.fund_document) {
+			const base = a.original_filename.replace(/\.pdf$/i, "");
+			const today = new Date();
+			const newName = `${base}_WithEmail_${today.getFullYear()}${String(
+				today.getMonth() + 1
+			).padStart(2, "0")}${String(today.getDate()).padStart(2, "0")}.pdf`;
 
-        _setFdArea(fdArea, `
+			_setFdArea(
+				fdArea,
+				`
             <span style="color:var(--amber);font-size:11px;font-weight:700">⚠️ Duplicate of Clean Document</span>
-            <span style="font-size:11px;color:var(--gray-500);margin-left:4px">${frappe.utils.escape_html(a.duplicate_of_label || a.duplicate_of)}</span>`);
+            <span style="font-size:11px;color:var(--gray-500);margin-left:4px">${frappe.utils.escape_html(
+				a.duplicate_of_label || a.duplicate_of
+			)}</span>`
+			);
 
-        linkWrap.innerHTML = `<button class="el-link-btn el-dup-resolve-btn" style="background:var(--amber-lt);color:var(--amber);border-color:var(--amber-bd)">🔄 Resolve Duplicate</button>`;
+			linkWrap.innerHTML = `<button class="el-link-btn el-dup-resolve-btn" style="background:var(--amber-lt);color:var(--amber);border-color:var(--amber-bd)">🔄 Resolve Duplicate</button>`;
 
-        linkWrap.querySelector('.el-dup-resolve-btn').addEventListener('click', async () => {
-            const choice = await _showDupModal(a.original_filename, a.duplicate_of_label, newName);
-            if (choice === 'cancel') return;
+			linkWrap.querySelector(".el-dup-resolve-btn").addEventListener("click", async () => {
+				const choice = await _showDupModal(
+					a.original_filename,
+					a.duplicate_of_label,
+					newName
+				);
+				if (choice === "cancel") return;
 
-            const btn = linkWrap.querySelector('.el-dup-resolve-btn');
-            btn.disabled = true; btn.textContent = '⏳ Resolving…';
+				const btn = linkWrap.querySelector(".el-dup-resolve-btn");
+				btn.disabled = true;
+				btn.textContent = "⏳ Resolving…";
 
-            frappe.call({
-                method: 'endowments.utils.fund_document_linker.resolve_duplicate',
-                args: {
-                    email_log_name:    logName,
-                    original_filename: a.original_filename,
-                    action:            choice,
-                },
-                callback(r) {
-                    if (r.exc) {
-                        btn.disabled = false; btn.textContent = '🔄 Resolve Duplicate';
-                        frappe.msgprint({ title: 'Error', message: r.exc, indicator: 'red' });
-                    } else {
-                        const result = r.message;
-                        a.fund_document       = result.fund_document;
-                        a.fund_document_label = result.filename || a.duplicate_of_label;
-                        a.duplicate_of        = null;
-                        a.duplicate_of_label  = null;
-                        _renderAttachLinkArea(card, a, logName);
-                        const msg = result.action === 'replaced'
-                            ? 'Replaced existing Clean Document'
-                            : `Saved as new: ${result.filename}`;
-                        frappe.show_alert({ message: msg, indicator: 'green' }, 4);
-                        fetchEmailKpis();
-                        fetchEmailLogs();
-                    }
-                }
-            });
-        });
-        return;
-    }
+				frappe.call({
+					method: "endowments.utils.fund_document_linker.resolve_duplicate",
+					args: {
+						email_log_name: logName,
+						original_filename: a.original_filename,
+						action: choice,
+					},
+					callback(r) {
+						if (r.exc) {
+							btn.disabled = false;
+							btn.textContent = "🔄 Resolve Duplicate";
+							frappe.msgprint({ title: "Error", message: r.exc, indicator: "red" });
+						} else {
+							const result = r.message;
+							a.fund_document = result.fund_document;
+							a.fund_document_label = result.filename || a.duplicate_of_label;
+							a.duplicate_of = null;
+							a.duplicate_of_label = null;
+							_renderAttachLinkArea(card, a, logName);
+							const msg =
+								result.action === "replaced"
+									? "Replaced existing Clean Document"
+									: `Saved as new: ${result.filename}`;
+							frappe.show_alert({ message: msg, indicator: "green" }, 4);
+							fetchEmailKpis();
+							fetchEmailLogs();
+						}
+					},
+				});
+			});
+			return;
+		}
 
-    if (a.fund_document) {
-        // Already linked — show label + Unlink button
-        _setFdArea(fdArea, `<span class="el-attach-fd" data-fd="${a.fund_document}">
+		if (a.fund_document) {
+			// Already linked — show label + Unlink button
+			_setFdArea(
+				fdArea,
+				`<span class="el-attach-fd" data-fd="${a.fund_document}">
             🔗 ${frappe.utils.escape_html(a.fund_document_label || a.fund_document)}
-        </span>`);
-        if (fdArea) {
-            fdArea.querySelector('.el-attach-fd').addEventListener('click', () => {
-                closeEmailModal();
-                frappe.set_route('Form', 'Fund Document', a.fund_document);
-            });
-        }
-        linkWrap.innerHTML = `<button class="el-unlink-btn" title="Remove link">✕ Unlink</button>`;
-        linkWrap.querySelector('.el-unlink-btn').addEventListener('click', () => {
-            frappe.confirm('Remove link between this attachment and the Fund Document?', () => {
-                frappe.call({
-                    method: 'endowments.utils.fund_document_linker.unlink_attachment',
-                    args: { email_log_name: logName, original_filename: a.original_filename },
-                    callback(r) {
-                        if (!r.exc) {
-                            a.fund_document = null;
-                            a.fund_document_label = null;
-                            _renderAttachLinkArea(card, a, logName);
-                            fetchEmailKpis();
-                            fetchEmailLogs();
-                        }
-                    }
-                });
-            });
-        });
-    } else {
-        // Not linked — show warning + two action buttons
-        _setFdArea(fdArea, `<span style="color:var(--amber);font-size:11px;font-weight:600">⚠️ Not linked to a Fund Document</span>`);
-        linkWrap.innerHTML = `
+        </span>`
+			);
+			if (fdArea) {
+				fdArea.querySelector(".el-attach-fd").addEventListener("click", () => {
+					closeEmailModal();
+					frappe.set_route("Form", "Fund Document", a.fund_document);
+				});
+			}
+			linkWrap.innerHTML = `<button class="el-unlink-btn" title="Remove link">✕ Unlink</button>`;
+			linkWrap.querySelector(".el-unlink-btn").addEventListener("click", () => {
+				frappe.confirm(
+					"Remove link between this attachment and the Fund Document?",
+					() => {
+						frappe.call({
+							method: "endowments.utils.fund_document_linker.unlink_attachment",
+							args: {
+								email_log_name: logName,
+								original_filename: a.original_filename,
+							},
+							callback(r) {
+								if (!r.exc) {
+									a.fund_document = null;
+									a.fund_document_label = null;
+									_renderAttachLinkArea(card, a, logName);
+									fetchEmailKpis();
+									fetchEmailLogs();
+								}
+							},
+						});
+					}
+				);
+			});
+		} else {
+			// Not linked — show warning + two action buttons
+			_setFdArea(
+				fdArea,
+				`<span style="color:var(--amber);font-size:11px;font-weight:600">⚠️ Not linked to a Fund Document</span>`
+			);
+			linkWrap.innerHTML = `
             <div class="el-link-actions">
                 <button class="el-review-btn" title="Create a new Fund Document from this file and send it to Needs Review">📋 Send to Review</button>
                 <button class="el-link-btn" title="Link this attachment to an existing Fund Document">🔗 Link Existing</button>
             </div>`;
 
-        // Send to Needs Review — create new Fund Document
-        linkWrap.querySelector('.el-review-btn').addEventListener('click', () => {
-            const btn = linkWrap.querySelector('.el-review-btn');
-            btn.disabled = true;
-            btn.textContent = '⏳ Creating…';
-            frappe.call({
-                method: 'endowments.utils.fund_document_linker.create_and_link_attachment',
-                args: { email_log_name: logName, original_filename: a.original_filename },
-                callback(r) {
-                    if (r.exc) {
-                        btn.disabled = false;
-                        btn.textContent = '📋 Send to Review';
-                        frappe.msgprint({ title: 'Error', message: r.exc, indicator: 'red' });
-                    } else {
-                        a.fund_document = r.message.fund_document;
-                        a.fund_document_label = r.message.fund_name;
-                        _renderAttachLinkArea(card, a, logName);
-                        frappe.show_alert({
-                            message: `Created in Needs Review — open the dashboard to complete the fields`,
-                            indicator: 'orange'
-                        }, 5);
-                        fetchEmailKpis();
-                        fetchEmailLogs();
-                    }
-                }
-            });
-        });
+			// Send to Needs Review — create new Fund Document
+			linkWrap.querySelector(".el-review-btn").addEventListener("click", () => {
+				const btn = linkWrap.querySelector(".el-review-btn");
+				btn.disabled = true;
+				btn.textContent = "⏳ Creating…";
+				frappe.call({
+					method: "endowments.utils.fund_document_linker.create_and_link_attachment",
+					args: { email_log_name: logName, original_filename: a.original_filename },
+					callback(r) {
+						if (r.exc) {
+							btn.disabled = false;
+							btn.textContent = "📋 Send to Review";
+							frappe.msgprint({ title: "Error", message: r.exc, indicator: "red" });
+						} else {
+							a.fund_document = r.message.fund_document;
+							a.fund_document_label = r.message.fund_name;
+							_renderAttachLinkArea(card, a, logName);
+							frappe.show_alert(
+								{
+									message: `Created in Needs Review — open the dashboard to complete the fields`,
+									indicator: "orange",
+								},
+								5
+							);
+							fetchEmailKpis();
+							fetchEmailLogs();
+						}
+					},
+				});
+			});
 
-        // Link to existing — open search picker
-        linkWrap.querySelector('.el-link-btn').addEventListener('click', () => {
-            _showLinkPicker(card, a, logName);
-        });
-    }
-}
+			// Link to existing — open search picker
+			linkWrap.querySelector(".el-link-btn").addEventListener("click", () => {
+				_showLinkPicker(card, a, logName);
+			});
+		}
+	}
 
-function _showLinkPicker(card, a, logName) {
-    // Append picker to the row itself (simplified view has no fd-area)
-    const fdArea = card.querySelector('.el-attach-fd-area') || card;
+	function _showLinkPicker(card, a, logName) {
+		// Append picker to the row itself (simplified view has no fd-area)
+		const fdArea = card.querySelector(".el-attach-fd-area") || card;
 
-    // Remove any existing picker
-    const existing = fdArea.querySelector('.el-link-picker');
-    if (existing) { existing.remove(); return; }
+		// Remove any existing picker
+		const existing = fdArea.querySelector(".el-link-picker");
+		if (existing) {
+			existing.remove();
+			return;
+		}
 
-    const picker = document.createElement('div');
-    picker.className = 'el-link-picker';
-    picker.innerHTML = `
+		const picker = document.createElement("div");
+		picker.className = "el-link-picker";
+		picker.innerHTML = `
         <input class="el-link-picker-input" placeholder="Search Fund Documents…" autocomplete="off">
         <div class="el-link-results" style="display:none"></div>
         <button class="el-link-picker-cancel">Cancel</button>`;
-    fdArea.appendChild(picker);
+		fdArea.appendChild(picker);
 
-    const input   = picker.querySelector('.el-link-picker-input');
-    const results = picker.querySelector('.el-link-results');
-    const cancel  = picker.querySelector('.el-link-picker-cancel');
+		const input = picker.querySelector(".el-link-picker-input");
+		const results = picker.querySelector(".el-link-results");
+		const cancel = picker.querySelector(".el-link-picker-cancel");
 
-    cancel.addEventListener('click', () => picker.remove());
+		cancel.addEventListener("click", () => picker.remove());
 
-    function loadResults(q) {
-        frappe.call({
-            method: 'endowments.utils.fund_document_linker.search_fund_documents',
-            args: { query: q, limit: 20 },
-            callback(r) {
-                const items = r.message || [];
-                if (!items.length) {
-                    results.innerHTML = `<div class="el-link-result-item" style="color:var(--gray-400)">No matching Fund Documents</div>`;
-                } else {
-                    results.innerHTML = items.map(item => `
+		function loadResults(q) {
+			frappe.call({
+				method: "endowments.utils.fund_document_linker.search_fund_documents",
+				args: { query: q, limit: 20 },
+				callback(r) {
+					const items = r.message || [];
+					if (!items.length) {
+						results.innerHTML = `<div class="el-link-result-item" style="color:var(--gray-400)">No matching Fund Documents</div>`;
+					} else {
+						results.innerHTML = items
+							.map(
+								(item) => `
                         <div class="el-link-result-item" data-name="${item.name}">
-                            <div class="el-link-result-main">${frappe.utils.escape_html(item.label || item.name)}</div>
-                            ${item.sub_label ? `<div class="el-link-result-sub">${frappe.utils.escape_html(item.sub_label)}</div>` : ''}
-                        </div>`).join('');
-                    results.querySelectorAll('.el-link-result-item[data-name]').forEach(el => {
-                        el.addEventListener('click', () => {
-                            const fdName  = el.dataset.name;
-                            const fdLabel = el.querySelector('.el-link-result-main').textContent;
-                            picker.remove();
-                            frappe.call({
-                                method: 'endowments.utils.fund_document_linker.manual_link_attachment',
-                                args: {
-                                    email_log_name:    logName,
-                                    original_filename: a.original_filename,
-                                    fund_doc_name:     fdName,
-                                },
-                                callback(r2) {
-                                    if (!r2.exc) {
-                                        a.fund_document       = r2.message.fund_document;
-                                        a.fund_document_label = r2.message.fund_document_label;
-                                        _renderAttachLinkArea(card, a, logName);
-                                        frappe.show_alert({ message: `Linked to ${frappe.utils.escape_html(fdLabel)}`, indicator: 'green' }, 3);
-                                        fetchEmailKpis();
-                                        fetchEmailLogs();
-                                    }
-                                }
-                            });
-                        });
-                    });
-                }
-                results.style.display = '';
-            }
-        });
-    }
+                            <div class="el-link-result-main">${frappe.utils.escape_html(
+								item.label || item.name
+							)}</div>
+                            ${
+								item.sub_label
+									? `<div class="el-link-result-sub">${frappe.utils.escape_html(
+											item.sub_label
+									  )}</div>`
+									: ""
+							}
+                        </div>`
+							)
+							.join("");
+						results
+							.querySelectorAll(".el-link-result-item[data-name]")
+							.forEach((el) => {
+								el.addEventListener("click", () => {
+									const fdName = el.dataset.name;
+									const fdLabel =
+										el.querySelector(".el-link-result-main").textContent;
+									picker.remove();
+									frappe.call({
+										method: "endowments.utils.fund_document_linker.manual_link_attachment",
+										args: {
+											email_log_name: logName,
+											original_filename: a.original_filename,
+											fund_doc_name: fdName,
+										},
+										callback(r2) {
+											if (!r2.exc) {
+												a.fund_document = r2.message.fund_document;
+												a.fund_document_label =
+													r2.message.fund_document_label;
+												_renderAttachLinkArea(card, a, logName);
+												frappe.show_alert(
+													{
+														message: `Linked to ${frappe.utils.escape_html(
+															fdLabel
+														)}`,
+														indicator: "green",
+													},
+													3
+												);
+												fetchEmailKpis();
+												fetchEmailLogs();
+											}
+										},
+									});
+								});
+							});
+					}
+					results.style.display = "";
+				},
+			});
+		}
 
-    // Load all on open, then filter on type
-    loadResults('');
-    input.addEventListener('input', frappe.utils.debounce(() => loadResults(input.value.trim()), 300));
-    input.focus();
-}
+		// Load all on open, then filter on type
+		loadResults("");
+		input.addEventListener(
+			"input",
+			frappe.utils.debounce(() => loadResults(input.value.trim()), 300)
+		);
+		input.focus();
+	}
 
-function closeEmailModal() {
-    document.getElementById('el-modal-overlay').style.display = 'none';
-    document.getElementById('el-modal').style.display = 'none';
-}
+	function closeEmailModal() {
+		document.getElementById("el-modal-overlay").style.display = "none";
+		document.getElementById("el-modal").style.display = "none";
+	}
 
-// ── Duplicate resolution modal (shown during email processing, NOT during download) ───────
-let _dupResolve = null;
+	// ── Duplicate resolution modal (shown during email processing, NOT during download) ───────
+	let _dupResolve = null;
 
-function _closeDupModal() {
-    document.getElementById('dup-overlay').style.display = 'none';
-    document.getElementById('dup-modal').style.display   = 'none';
-    if (_dupResolve) { _dupResolve('cancel'); _dupResolve = null; }
-}
+	function _closeDupModal() {
+		document.getElementById("dup-overlay").style.display = "none";
+		document.getElementById("dup-modal").style.display = "none";
+		if (_dupResolve) {
+			_dupResolve("cancel");
+			_dupResolve = null;
+		}
+	}
 
-document.getElementById('dup-overlay').addEventListener('click', _closeDupModal);
-document.getElementById('dup-btn-cancel').addEventListener('click', _closeDupModal);
+	document.getElementById("dup-overlay").addEventListener("click", _closeDupModal);
+	document.getElementById("dup-btn-cancel").addEventListener("click", _closeDupModal);
 
-function _showDupModal(originalFilename, existingLabel, newFilename) {
-    return new Promise(resolve => {
-        _dupResolve = resolve;
+	function _showDupModal(originalFilename, existingLabel, newFilename) {
+		return new Promise((resolve) => {
+			_dupResolve = resolve;
 
-        document.getElementById('dup-msg').innerHTML =
-            `<strong>${frappe.utils.escape_html(originalFilename)}</strong> already exists in Clean Documents` +
-            (existingLabel ? ` as <em>${frappe.utils.escape_html(existingLabel)}</em>` : '') +
-            `.<br>How would you like to proceed?`;
+			document.getElementById("dup-msg").innerHTML =
+				`<strong>${frappe.utils.escape_html(
+					originalFilename
+				)}</strong> already exists in Clean Documents` +
+				(existingLabel ? ` as <em>${frappe.utils.escape_html(existingLabel)}</em>` : "") +
+				`.<br>How would you like to proceed?`;
 
-        document.getElementById('dup-hint').innerHTML =
-            `New file name: <strong>${frappe.utils.escape_html(newFilename)}</strong>`;
+			document.getElementById(
+				"dup-hint"
+			).innerHTML = `New file name: <strong>${frappe.utils.escape_html(
+				newFilename
+			)}</strong>`;
 
-        const btnNew = document.getElementById('dup-btn-new');
-        const btnRep = document.getElementById('dup-btn-replace');
+			const btnNew = document.getElementById("dup-btn-new");
+			const btnRep = document.getElementById("dup-btn-replace");
 
-        const onNew = () => { cleanup(); resolve('add_new'); };
-        const onRep = () => { cleanup(); resolve('replace'); };
+			const onNew = () => {
+				cleanup();
+				resolve("add_new");
+			};
+			const onRep = () => {
+				cleanup();
+				resolve("replace");
+			};
 
-        function cleanup() {
-            btnNew.removeEventListener('click', onNew);
-            btnRep.removeEventListener('click', onRep);
-            _dupResolve = null;
-            document.getElementById('dup-overlay').style.display = 'none';
-            document.getElementById('dup-modal').style.display   = 'none';
-        }
+			function cleanup() {
+				btnNew.removeEventListener("click", onNew);
+				btnRep.removeEventListener("click", onRep);
+				_dupResolve = null;
+				document.getElementById("dup-overlay").style.display = "none";
+				document.getElementById("dup-modal").style.display = "none";
+			}
 
-        btnNew.addEventListener('click', onNew);
-        btnRep.addEventListener('click', onRep);
+			btnNew.addEventListener("click", onNew);
+			btnRep.addEventListener("click", onRep);
 
-        document.getElementById('dup-overlay').style.display = '';
-        document.getElementById('dup-modal').style.display   = '';
-    });
-}
+			document.getElementById("dup-overlay").style.display = "";
+			document.getElementById("dup-modal").style.display = "";
+		});
+	}
 
-/** Simple direct download for merged PDF — no duplicate check (per spec point 9) */
-function _downloadMergedPdf(emailLogName, originalFilename) {
-    const base       = originalFilename.replace(/\.pdf$/i, '');
-    const repName    = base + '_with_email.pdf';
-    const url = `/api/method/endowments.utils.email_fetcher.get_merged_pdf`
-              + `?email_log_name=${encodeURIComponent(emailLogName)}`
-              + `&original_filename=${encodeURIComponent(originalFilename)}`
-              + `&download_name=${encodeURIComponent(repName)}`;
-    window.open(url, '_blank');
-}
+	/** Simple direct download for merged PDF — no duplicate check (per spec point 9) */
+	function _downloadMergedPdf(emailLogName, originalFilename) {
+		const base = originalFilename.replace(/\.pdf$/i, "");
+		const repName = base + "_with_email.pdf";
+		const url =
+			`/api/method/endowments.utils.email_fetcher.get_merged_pdf` +
+			`?email_log_name=${encodeURIComponent(emailLogName)}` +
+			`&original_filename=${encodeURIComponent(originalFilename)}` +
+			`&download_name=${encodeURIComponent(repName)}`;
+		window.open(url, "_blank");
+	}
 
-// Email modal close
-document.getElementById('el-modal-close').addEventListener('click', closeEmailModal);
-document.getElementById('el-modal-overlay').addEventListener('click', closeEmailModal);
+	// Email modal close
+	document.getElementById("el-modal-close").addEventListener("click", closeEmailModal);
+	document.getElementById("el-modal-overlay").addEventListener("click", closeEmailModal);
 
-// Duplicate scanning now runs automatically during email fetch (no manual button)
+	// Duplicate scanning now runs automatically during email fetch (no manual button)
 
-// Delegate merged-PDF download buttons inside the email modal
-document.getElementById('el-modal').addEventListener('click', e => {
-    const btn = e.target.closest('.el-dl-merged-btn');
-    if (!btn) return;
-    e.preventDefault();
-    const logName = btn.dataset.log;
-    const fname   = btn.dataset.fname;
-    if (logName && fname) _downloadMergedPdf(logName, fname);
-});
+	// Delegate merged-PDF download buttons inside the email modal
+	document.getElementById("el-modal").addEventListener("click", (e) => {
+		const btn = e.target.closest(".el-dl-merged-btn");
+		if (!btn) return;
+		e.preventDefault();
+		const logName = btn.dataset.log;
+		const fname = btn.dataset.fname;
+		if (logName && fname) _downloadMergedPdf(logName, fname);
+	});
 
-// Fetch Now button
-document.getElementById('el-btn-fetch').addEventListener('click', () => {
-    const btn = document.getElementById('el-btn-fetch');
-    btn.disabled = true;
-    btn.textContent = '⏳ Fetching…';
-    frappe.call({
-        method: 'endowments.utils.email_fetcher.fetch_emails_now',
-        callback(r) {
-            btn.disabled = false;
-            btn.textContent = '⬇ Fetch Now';
-            if (r.exc) {
-                frappe.msgprint({ title: 'Fetch Failed', message: r.exc, indicator: 'red' });
-            } else {
-                frappe.show_alert({ message: 'Fetch complete', indicator: 'green' }, 3);
-                renderEmailLog();
-            }
-        },
-        error() {
-            btn.disabled = false;
-            btn.textContent = '⬇ Fetch Now';
-            frappe.msgprint({ title: 'Connection Error', message: 'Could not connect to email server. Check Email Fetch Settings.', indicator: 'red' });
-        }
-    });
-});
+	// Fetch Now button
+	document.getElementById("el-btn-fetch").addEventListener("click", () => {
+		const btn = document.getElementById("el-btn-fetch");
+		btn.disabled = true;
+		btn.textContent = "⏳ Fetching…";
+		frappe.call({
+			method: "endowments.utils.email_fetcher.fetch_emails_now",
+			callback(r) {
+				btn.disabled = false;
+				btn.textContent = "⬇ Fetch Now";
+				if (r.exc) {
+					frappe.msgprint({ title: "Fetch Failed", message: r.exc, indicator: "red" });
+				} else {
+					frappe.show_alert({ message: "Fetch complete", indicator: "green" }, 3);
+					renderEmailLog();
+				}
+			},
+			error() {
+				btn.disabled = false;
+				btn.textContent = "⬇ Fetch Now";
+				frappe.msgprint({
+					title: "Connection Error",
+					message: "Could not connect to email server. Check Email Fetch Settings.",
+					indicator: "red",
+				});
+			},
+		});
+	});
 
-document.getElementById('el-btn-fix-access').addEventListener('click', () => {
-    const btn = document.getElementById('el-btn-fix-access');
-    btn.disabled = true;
-    btn.textContent = '⏳ Fixing…';
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.fix_file_attachments',
-        callback(r) {
-            btn.disabled = false;
-            btn.textContent = '🔧 Fix File Access';
-            if (r.exc) {
-                frappe.msgprint({ title: 'Fix Failed', message: r.exc, indicator: 'red' });
-            } else {
-                const m = r.message || {};
-                frappe.show_alert({
-                    message: `Fixed ${m.fixed || 0} of ${m.total || 0} files (${m.not_found || 0} not found)`,
-                    indicator: 'green'
-                }, 6);
-            }
-        },
-        error() {
-            btn.disabled = false;
-            btn.textContent = '🔧 Fix File Access';
-            frappe.msgprint({ title: 'Error', message: 'Could not run fix.', indicator: 'red' });
-        }
-    });
-});
+	document.getElementById("el-btn-fix-access").addEventListener("click", () => {
+		const btn = document.getElementById("el-btn-fix-access");
+		btn.disabled = true;
+		btn.textContent = "⏳ Fixing…";
+		frappe.call({
+			method: "endowments.endowments.page.fund_document_upload.fund_document_api.fix_file_attachments",
+			callback(r) {
+				btn.disabled = false;
+				btn.textContent = "🔧 Fix File Access";
+				if (r.exc) {
+					frappe.msgprint({ title: "Fix Failed", message: r.exc, indicator: "red" });
+				} else {
+					const m = r.message || {};
+					frappe.show_alert(
+						{
+							message: `Fixed ${m.fixed || 0} of ${m.total || 0} files (${
+								m.not_found || 0
+							} not found)`,
+							indicator: "green",
+						},
+						6
+					);
+				}
+			},
+			error() {
+				btn.disabled = false;
+				btn.textContent = "🔧 Fix File Access";
+				frappe.msgprint({
+					title: "Error",
+					message: "Could not run fix.",
+					indicator: "red",
+				});
+			},
+		});
+	});
 
-// Search + filter change
-document.getElementById('el-search').addEventListener('input', frappe.utils.debounce(() => {
-    elPage = 0; fetchEmailLogs();
-}, 350));
-document.getElementById('el-status-filter').addEventListener('change', () => {
-    elPage = 0; fetchEmailLogs();
-});
+	// Search + filter change
+	document.getElementById("el-search").addEventListener(
+		"input",
+		frappe.utils.debounce(() => {
+			elPage = 0;
+			fetchEmailLogs();
+		}, 350)
+	);
+	document.getElementById("el-status-filter").addEventListener("change", () => {
+		elPage = 0;
+		fetchEmailLogs();
+	});
 
-// ── INIT ──────────────────────────────────────────────────────────────────────
-// Action column hidden by default (only shown on All Documents tab)
-document.querySelectorAll('.c-action-col').forEach(el => el.style.display = 'none');
+	// ── INIT ──────────────────────────────────────────────────────────────────────
+	// Action column hidden by default (only shown on All Documents tab)
+	document.querySelectorAll(".c-action-col").forEach((el) => (el.style.display = "none"));
 
-fetchDocuments();
-fetchCategories(() => { if (allRows.length) { populateFilters(); applyFilters(); } });
-fetchAssetHeads();
-fetchFundStatuses();
+	fetchDocuments();
+	fetchCategories(() => {
+		if (allRows.length) {
+			populateFilters();
+			applyFilters();
+		}
+	});
+	fetchAssetHeads();
+	fetchFundStatuses();
 
-// Load email log badge count on page load (without rendering the full tab)
-frappe.call({
-    method: 'endowments.utils.email_fetcher.get_email_log_kpis',
-    callback(r) {
-        if (r.message) {
-            document.getElementById('tab-badge-email').textContent = r.message.total ?? 0;
-        }
-    }
-});
-
+	// Load email log badge count on page load (without rendering the full tab)
+	frappe.call({
+		method: "endowments.utils.email_fetcher.get_email_log_kpis",
+		callback(r) {
+			if (r.message) {
+				document.getElementById("tab-badge-email").textContent = r.message.total ?? 0;
+			}
+		},
+	});
 };

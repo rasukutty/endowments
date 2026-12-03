@@ -5,6 +5,7 @@ Each Fund Document is read at most once - the result is cached in Document
 Extraction (one row per Fund Document). A person can correct the JSON and mark
 it Verified; reports always use whatever is stored there.
 """
+
 import io
 import json
 
@@ -144,8 +145,10 @@ def _transactions_instruction(fund_doc):
 	start, end = period_range(fund_doc.financial_year)
 	if not start:
 		return "Transactions: list only the most recent transactions shown (at most 20)."
-	return (f"Transactions: list ONLY transactions dated between {start} and {end} (inclusive). "
-		"Ignore older history even if the statement shows it. Position figures are still the latest balances.")
+	return (
+		f"Transactions: list ONLY transactions dated between {start} and {end} (inclusive). "
+		"Ignore older history even if the statement shows it. Position figures are still the latest balances."
+	)
 
 
 def _build_user_content(fund_doc, data, settings):
@@ -159,10 +162,15 @@ def _build_user_content(fund_doc, data, settings):
 		f"File name: {fund_doc.original_filename or fund_doc.file}"
 	)
 	if ext == "pdf":
-		pdf, total, sent = _prepare_pdf(data, cint(settings.max_pages) or 40, fund_doc.original_filename, category)
+		pdf, total, sent = _prepare_pdf(
+			data, cint(settings.max_pages) or 40, fund_doc.original_filename, category
+		)
 		if sent < total:
 			intro += f"\nNote: only the first {sent} of {total} pages are included."
-		return [{"type": "text", "text": intro}, openrouter.pdf_part(fund_doc.original_filename or "document.pdf", pdf)]
+		return [
+			{"type": "text", "text": intro},
+			openrouter.pdf_part(fund_doc.original_filename or "document.pdf", pdf),
+		]
 	if ext in ("xlsx", "xlsm", "xls", "csv"):
 		return intro + "\n\nDocument contents:\n" + _spreadsheet_as_text(data, ext)
 	frappe.throw(f"File type .{ext} is not supported for extraction (PDF, Excel or CSV only).")
@@ -174,15 +182,17 @@ def get_or_create_extraction(fund_document):
 	fd = frappe.db.get_value(
 		"Fund Document", fund_document, ["fund_name", "category", "financial_year", "quarter"], as_dict=True
 	)
-	doc = frappe.get_doc({
-		"doctype": "Document Extraction",
-		"fund_document": fund_document,
-		"fund_name": fd.fund_name,
-		"category": fd.category,
-		"financial_year": fd.financial_year,
-		"quarter": fd.quarter,
-		"status": "Pending",
-	})
+	doc = frappe.get_doc(
+		{
+			"doctype": "Document Extraction",
+			"fund_document": fund_document,
+			"fund_name": fd.fund_name,
+			"category": fd.category,
+			"financial_year": fd.financial_year,
+			"quarter": fd.quarter,
+			"status": "Pending",
+		}
+	)
 	doc.insert(ignore_permissions=True)
 	return doc
 
@@ -193,6 +203,7 @@ def get_or_create_extraction(fund_document):
 # the same time - Frappe's database connection is not shared across threads,
 # but the slow part (the HTTP call to the model) needs no database at all.
 # ---------------------------------------------------------------------------
+
 
 def _prepare(fund_document, force=False):
 	"""Returns a job dict to send, or a status string when nothing to do."""
@@ -208,11 +219,23 @@ def _prepare(fund_document, force=False):
 			frappe.throw("Fund Document has no file attached.")
 		settings = frappe.get_single("Investment AI Settings")
 		content = _build_user_content(fund_doc, get_file_bytes(fund_doc.file), settings)
-		request = openrouter.build_request(settings.extraction_model, SYSTEM_PROMPT, content,
-			reasoning_effort=settings.extraction_reasoning or "low")
-		return {"name": fund_document, "request": request, "model": settings.extraction_model,
-			"meta": {"fund_name": fund_doc.fund_name, "category": fund_doc.category,
-				"financial_year": fund_doc.financial_year, "quarter": fund_doc.quarter}}
+		request = openrouter.build_request(
+			settings.extraction_model,
+			SYSTEM_PROMPT,
+			content,
+			reasoning_effort=settings.extraction_reasoning or "low",
+		)
+		return {
+			"name": fund_document,
+			"request": request,
+			"model": settings.extraction_model,
+			"meta": {
+				"fund_name": fund_doc.fund_name,
+				"category": fund_doc.category,
+				"financial_year": fund_doc.financial_year,
+				"quarter": fund_doc.quarter,
+			},
+		}
 	except Exception as e:
 		return _save_failure(fund_document, e)
 
@@ -220,7 +243,9 @@ def _prepare(fund_document, force=False):
 def _save_failure(fund_document, error):
 	frappe.db.rollback()
 	frappe.log_error(f"{fund_document}: {error}", "Document extraction failed")
-	frappe.db.set_value("Document Extraction", fund_document, {"status": "Failed", "error": str(error)[:1000]})
+	frappe.db.set_value(
+		"Document Extraction", fund_document, {"status": "Failed", "error": str(error)[:1000]}
+	)
 	frappe.db.commit()
 	return "Failed"
 
@@ -229,17 +254,19 @@ def _save_result(job, result, usage):
 	try:
 		openrouter.record_usage(usage)
 		ext_doc = frappe.get_doc("Document Extraction", job["name"])
-		ext_doc.update({
-			**job["meta"],
-			"extracted_json": json.dumps(result, indent=2, ensure_ascii=False),
-			"status": "Extracted",
-			"model": job["model"],
-			"prompt_tokens": cint(usage.get("prompt_tokens")),
-			"completion_tokens": cint(usage.get("completion_tokens")),
-			"cost_usd": float(usage.get("cost") or 0),
-			"extracted_on": now_datetime(),
-			"error": None,
-		})
+		ext_doc.update(
+			{
+				**job["meta"],
+				"extracted_json": json.dumps(result, indent=2, ensure_ascii=False),
+				"status": "Extracted",
+				"model": job["model"],
+				"prompt_tokens": cint(usage.get("prompt_tokens")),
+				"completion_tokens": cint(usage.get("completion_tokens")),
+				"cost_usd": float(usage.get("cost") or 0),
+				"extracted_on": now_datetime(),
+				"error": None,
+			}
+		)
 		ext_doc.save(ignore_permissions=True)
 		frappe.db.commit()
 		return "Extracted"

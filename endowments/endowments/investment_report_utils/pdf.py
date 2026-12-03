@@ -1,11 +1,12 @@
 """Step 4: render the Investment Report as a meeting-ready PDF (wkhtmltopdf,
 so the template uses tables rather than flex/grid)."""
+
 import json
 
 import frappe
-from jinja2 import Undefined
 from frappe.utils import format_date
 from frappe.utils.pdf import get_pdf
+from jinja2 import Undefined
 
 from endowments.endowments.investment_report_utils import analysis, charts
 
@@ -40,26 +41,39 @@ def render_html(name):
 	snapshot = analysis.enrich_snapshot(json.loads(doc.snapshot_json or "{}"))
 	if not snapshot:
 		frappe.throw("This report has no data yet. Generate it first.")
-	return frappe.render_template(TEMPLATE, {
-		"doc": doc,
-		"s": snapshot,
-		"charts": charts.build_charts(snapshot),
-		"n": json.loads(doc.narrative_json or "{}"),
-		"largest_tx": sorted([t for t in snapshot.get("transactions") or [] if t.get("type") != "Other"], key=lambda t: -abs(t.get("amount") or 0))[:10],
-		"inr_cr": _inr_cr,
-		"money": _money,
-		"num": _num,
-		"fdate": lambda d: format_date(d) if d else "-",
-	})
+	return frappe.render_template(
+		TEMPLATE,
+		{
+			"doc": doc,
+			"s": snapshot,
+			"charts": charts.build_charts(snapshot),
+			"n": json.loads(doc.narrative_json or "{}"),
+			"largest_tx": sorted(
+				[t for t in snapshot.get("transactions") or [] if t.get("type") != "Other"],
+				key=lambda t: -abs(t.get("amount") or 0),
+			)[:10],
+			"inr_cr": _inr_cr,
+			"money": _money,
+			"num": _num,
+			"fdate": lambda d: format_date(d) if d else "-",
+		},
+	)
 
 
 def render_pdf(name):
 	title = frappe.db.get_value("Investment Report", name, "report_title") or ""
-	data = get_pdf(render_html(name), {
-		"page-size": "A4", "margin-top": "12mm", "margin-bottom": "14mm",
-		"margin-left": "12mm", "margin-right": "12mm",
-		"footer-center": "Page [page] of [topage]", "footer-font-size": "7",
-	})
+	data = get_pdf(
+		render_html(name),
+		{
+			"page-size": "A4",
+			"margin-top": "12mm",
+			"margin-bottom": "14mm",
+			"margin-left": "12mm",
+			"margin-right": "12mm",
+			"footer-center": "Page [page] of [topage]",
+			"footer-font-size": "7",
+		},
+	)
 	return _set_title(data, f"{name} · {title}")
 
 

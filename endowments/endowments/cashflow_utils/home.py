@@ -6,12 +6,12 @@ credit-vs-debit trend, a per-bank breakdown and the latest imports.
 Totals follow the same rule as the Summary page: confirmed duplicates are
 excluded (duplicate_status != 'Confirmed Duplicate').
 """
+
 import frappe
 from frappe import _
 from frappe.utils import add_months, get_first_day, getdate, nowdate
 
 from endowments.endowments.cashflow_utils.transaction_sync import sync_counts
-
 
 # Same rule as api.EXCLUDE_DUPLICATE_SQL, written into each query as a fixed
 # string (no f-strings in SQL): confirmed duplicates never count in totals.
@@ -55,12 +55,14 @@ def cashflow_home_data():
 		d = add_months(start, i)
 		ym = d.strftime("%Y-%m")
 		r = by_month.get(ym)
-		monthly.append({
-			"ym": ym,
-			"label": d.strftime("%b %y"),
-			"credit": float(r.credit) if r else 0.0,
-			"debit": abs(float(r.debit)) if r else 0.0,
-		})
+		monthly.append(
+			{
+				"ym": ym,
+				"label": d.strftime("%b %y"),
+				"credit": float(r.credit) if r else 0.0,
+				"debit": abs(float(r.debit)) if r else 0.0,
+			}
+		)
 
 	banks = frappe.db.sql(
 		"""select bank, count(name) as cnt,
@@ -74,8 +76,19 @@ def cashflow_home_data():
 	if frappe.has_permission("Bank Statement Import", "read"):
 		imports = frappe.get_all(
 			"Bank Statement Import",
-			fields=["name", "title", "upload_type", "default_bank", "status", "import_date",
-				"total_rows", "mapped_count", "unmapped_count", "pushed_count", "creation"],
+			fields=[
+				"name",
+				"title",
+				"upload_type",
+				"default_bank",
+				"status",
+				"import_date",
+				"total_rows",
+				"mapped_count",
+				"unmapped_count",
+				"pushed_count",
+				"creation",
+			],
 			order_by="creation desc",
 			limit=6,
 		)
@@ -91,8 +104,13 @@ def cashflow_home_data():
 		"queues": queues,
 		"monthly": monthly,
 		"banks": [
-			{"bank": b.bank, "cnt": b.cnt, "credit": float(b.credit), "debit": float(b.debit),
-				"net": float(b.credit) + float(b.debit)}
+			{
+				"bank": b.bank,
+				"cnt": b.cnt,
+				"credit": float(b.credit),
+				"debit": float(b.debit),
+				"net": float(b.credit) + float(b.debit),
+			}
 			for b in banks
 		],
 		"imports": imports,

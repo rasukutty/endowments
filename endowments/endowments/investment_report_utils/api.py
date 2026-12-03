@@ -4,6 +4,7 @@ runs in background jobs and reports progress over realtime events:
   investment_extraction_progress  - per-document extraction
   investment_report_progress      - report generation
 """
+
 import json
 import time
 
@@ -30,6 +31,7 @@ def _as_list(value):
 # ---------------------------------------------------------------------------
 # Filters & documents
 # ---------------------------------------------------------------------------
+
 
 @frappe.whitelist()
 def get_filter_options(financial_year=None):
@@ -63,6 +65,7 @@ def get_documents(financial_year, quarter=None, fund_status=None, funds=None):
 # Extraction
 # ---------------------------------------------------------------------------
 
+
 @frappe.whitelist()
 def extract_documents(names, force=0):
 	_check("Document Extraction", "write")
@@ -74,7 +77,11 @@ def extract_documents(names, force=0):
 		extraction.get_or_create_extraction(n)
 	frappe.enqueue(
 		"endowments.endowments.investment_report_utils.api.extract_documents_job",
-		queue="long", timeout=60 * 60, names=names, force=cint(force), user=frappe.session.user,
+		queue="long",
+		timeout=60 * 60,
+		names=names,
+		force=cint(force),
+		user=frappe.session.user,
 	)
 	return {"queued": len(names)}
 
@@ -111,12 +118,22 @@ def get_extraction(fund_document):
 	if not frappe.db.exists("Document Extraction", fund_document):
 		return None
 	doc = frappe.get_doc("Document Extraction", fund_document)
-	fd = frappe.db.get_value("Fund Document", fund_document, ["file", "original_filename"], as_dict=True) or {}
+	fd = (
+		frappe.db.get_value("Fund Document", fund_document, ["file", "original_filename"], as_dict=True) or {}
+	)
 	return {
-		"name": doc.name, "status": doc.status, "fund_name": doc.fund_name, "category": doc.category,
-		"extracted_json": doc.extracted_json, "error": doc.error, "model": doc.model,
-		"verified_by": doc.verified_by, "verified_on": doc.verified_on,
-		"cost_usd": doc.cost_usd, "file": fd.get("file"), "filename": fd.get("original_filename"),
+		"name": doc.name,
+		"status": doc.status,
+		"fund_name": doc.fund_name,
+		"category": doc.category,
+		"extracted_json": doc.extracted_json,
+		"error": doc.error,
+		"model": doc.model,
+		"verified_by": doc.verified_by,
+		"verified_on": doc.verified_on,
+		"cost_usd": doc.cost_usd,
+		"file": fd.get("file"),
+		"filename": fd.get("original_filename"),
 	}
 
 
@@ -138,20 +155,25 @@ def save_extraction(fund_document, extracted_json, verify=0):
 # Reports
 # ---------------------------------------------------------------------------
 
+
 @frappe.whitelist()
-def create_report(financial_year, quarter=None, fund_status="Existing", funds=None, meeting_date=None, report_title=None):
+def create_report(
+	financial_year, quarter=None, fund_status="Existing", funds=None, meeting_date=None, report_title=None
+):
 	_check("Investment Report", "create")
 	period = f"{financial_year} {quarter}" if quarter else f"{financial_year}"
-	doc = frappe.get_doc({
-		"doctype": "Investment Report",
-		"report_title": report_title or f"Investment Review - {period}",
-		"financial_year": financial_year,
-		"quarter": quarter or "",
-		"fund_status": fund_status or "Existing",
-		"funds": json.dumps(_as_list(funds)) if _as_list(funds) else "",
-		"meeting_date": meeting_date or None,
-		"status": "Draft",
-	})
+	doc = frappe.get_doc(
+		{
+			"doctype": "Investment Report",
+			"report_title": report_title or f"Investment Review - {period}",
+			"financial_year": financial_year,
+			"quarter": quarter or "",
+			"fund_status": fund_status or "Existing",
+			"funds": json.dumps(_as_list(funds)) if _as_list(funds) else "",
+			"meeting_date": meeting_date or None,
+			"status": "Draft",
+		}
+	)
 	doc.insert()
 	_enqueue_generation(doc)
 	return doc.name
@@ -168,13 +190,22 @@ def regenerate_report(name, narrative_only=0):
 
 
 def _enqueue_generation(doc, narrative_only=0):
-	doc.db_set({"status": "Generating", "progress": "Queued", "error": None,
-		"progress_log": ProgressLog.initial_json(narrative_only)})
+	doc.db_set(
+		{
+			"status": "Generating",
+			"progress": "Queued",
+			"error": None,
+			"progress_log": ProgressLog.initial_json(narrative_only),
+		}
+	)
 	frappe.db.commit()
 	frappe.enqueue(
 		"endowments.endowments.investment_report_utils.api.generate_report_job",
-		queue="long", timeout=2 * 60 * 60, name=doc.name,
-		narrative_only=narrative_only, user=frappe.session.user,
+		queue="long",
+		timeout=2 * 60 * 60,
+		name=doc.name,
+		narrative_only=narrative_only,
+		user=frappe.session.user,
 		enqueue_after_commit=True,
 	)
 
@@ -201,7 +232,10 @@ class ProgressLog:
 		self.log = {
 			"started": time.time(),
 			"narrative_only": bool(narrative_only),
-			"steps": [{"key": k, "label": l, "status": "queued", "detail": "", "started": None, "ended": None} for k, l in self.STEPS],
+			"steps": [
+				{"key": k, "label": l, "status": "queued", "detail": "", "started": None, "ended": None}
+				for k, l in self.STEPS
+			],
 			"documents": [],
 		}
 
@@ -237,10 +271,15 @@ class ProgressLog:
 	def set_documents(self, docs, todo):
 		self.log["documents"] = [
 			{
-				"name": d.name, "fund": d.fund_name or "-", "category": d.category or "", "file": d.original_filename or "",
+				"name": d.name,
+				"fund": d.fund_name or "-",
+				"category": d.category or "",
+				"file": d.original_filename or "",
 				"status": "queued" if d.name in todo else "cached",
 				"detail": "" if d.name in todo else "Already read earlier - reused",
-				"started": None, "ended": None, "cost": None,
+				"started": None,
+				"ended": None,
+				"cost": None,
 			}
 			for d in docs
 		]
@@ -271,11 +310,18 @@ class ProgressLog:
 			return
 		running = next((s for s in self.log["steps"] if s["status"] == "running"), None)
 		message = running["label"] if running else ""
-		frappe.db.set_value("Investment Report", self.name,
-			{"progress_log": json.dumps(self.log, default=str), "progress": message}, update_modified=False)
+		frappe.db.set_value(
+			"Investment Report",
+			self.name,
+			{"progress_log": json.dumps(self.log, default=str), "progress": message},
+			update_modified=False,
+		)
 		frappe.db.commit()
-		frappe.publish_realtime("investment_report_progress",
-			{"report": self.name, "log": self.log, "pct": self.pct(), "message": message}, user=self.user)
+		frappe.publish_realtime(
+			"investment_report_progress",
+			{"report": self.name, "log": self.log, "pct": self.pct(), "message": message},
+			user=self.user,
+		)
 
 
 def generate_report_job(name, narrative_only=0, user=None):
@@ -286,42 +332,79 @@ def generate_report_job(name, narrative_only=0, user=None):
 		funds = _as_list(doc.funds)
 		if not narrative_only:
 			log.start("find", "Looking in the Document Management System...")
-			docs = analysis.get_period_documents(doc.financial_year, doc.quarter or None, doc.fund_status, funds)
+			docs = analysis.get_period_documents(
+				doc.financial_year, doc.quarter or None, doc.fund_status, funds
+			)
 			if not docs:
 				frappe.throw(_("No Fund Documents found for this period and scope."))
 			todo = [d.name for d in docs if d.extraction_status not in ("Extracted", "Verified")]
 			log.set_documents(docs, todo)
-			log.finish("find", _("{0} documents across {1} funds - {2} to read, {3} already read").format(
-				len(docs), len({d.fund_name for d in docs}), len(todo), len(docs) - len(todo)))
+			log.finish(
+				"find",
+				_("{0} documents across {1} funds - {2} to read, {3} already read").format(
+					len(docs), len({d.fund_name for d in docs}), len(todo), len(docs) - len(todo)
+				),
+			)
 
 			if todo:
 				workers = cint(settings.parallel_reads) or 4
-				log.start("read", _("Using {0} - reading {1} at a time").format(settings.extraction_model, min(workers, len(todo))))
+				log.start(
+					"read",
+					_("Using {0} - reading {1} at a time").format(
+						settings.extraction_model, min(workers, len(todo))
+					),
+				)
 				counter = {"started": 0, "failed": 0}
 
 				def on_start(fd):
 					counter["started"] += 1
-					log.doc(fd, status="running", started=time.time(),
-						detail=_("Reading ({0} of {1})...").format(counter["started"], len(todo)))
+					log.doc(
+						fd,
+						status="running",
+						started=time.time(),
+						detail=_("Reading ({0} of {1})...").format(counter["started"], len(todo)),
+					)
 
 				def on_done(fd, status):
-					row = frappe.db.get_value("Document Extraction", fd, ["cost_usd", "error"], as_dict=True) or {}
+					row = (
+						frappe.db.get_value("Document Extraction", fd, ["cost_usd", "error"], as_dict=True)
+						or {}
+					)
 					ok = status in ("Extracted", "Verified")
 					counter["failed"] += 0 if ok else 1
-					log.doc(fd, status="done" if ok else "failed", ended=time.time(), cost=row.get("cost_usd"),
-						detail=_("Figures extracted") if ok else (row.get("error") or _("Could not be read"))[:200])
+					log.doc(
+						fd,
+						status="done" if ok else "failed",
+						ended=time.time(),
+						cost=row.get("cost_usd"),
+						detail=_("Figures extracted")
+						if ok
+						else (row.get("error") or _("Could not be read"))[:200],
+					)
 
 				extraction.extract_many(todo, workers=workers, on_start=on_start, on_done=on_done)
 				failed = counter["failed"]
-				log.finish("read", _("{0} read, {1} failed").format(len(todo) - failed, failed) if failed
-					else _("{0} documents read").format(len(todo)))
+				log.finish(
+					"read",
+					_("{0} read, {1} failed").format(len(todo) - failed, failed)
+					if failed
+					else _("{0} documents read").format(len(todo)),
+				)
 			else:
-				log.finish("read", _("Nothing new to read - all documents were read earlier"), status="skipped")
+				log.finish(
+					"read", _("Nothing new to read - all documents were read earlier"), status="skipped"
+				)
 
 			log.start("calculate", _("Totals, TVPI / DPI, transactions, allocation..."))
-			snapshot = analysis.build_snapshot(doc.financial_year, doc.quarter or None, doc.fund_status, funds)
-			log.finish("calculate", _("{0} funds, {1} transactions, {2} warnings").format(
-				len(snapshot["funds"]), len(snapshot["transactions"]), len(snapshot["warnings"])))
+			snapshot = analysis.build_snapshot(
+				doc.financial_year, doc.quarter or None, doc.fund_status, funds
+			)
+			log.finish(
+				"calculate",
+				_("{0} funds, {1} transactions, {2} warnings").format(
+					len(snapshot["funds"]), len(snapshot["transactions"]), len(snapshot["warnings"])
+				),
+			)
 		else:
 			snapshot = json.loads(doc.snapshot_json or "{}")
 			if not snapshot:
@@ -331,7 +414,12 @@ def generate_report_job(name, narrative_only=0, user=None):
 
 		log.start("write", _("Using {0} - usually takes 30-90 seconds").format(settings.narrative_model))
 		text = narrative.generate_narrative(snapshot)
-		log.finish("write", _("Summary, highlights, concerns, {0} fund notes, discussion points").format(len(text.get("fund_notes") or [])))
+		log.finish(
+			"write",
+			_("Summary, highlights, concerns, {0} fund notes, discussion points").format(
+				len(text.get("fund_notes") or [])
+			),
+		)
 
 		doc.reload()
 		doc.snapshot_json = json.dumps(snapshot, indent=1, default=str, ensure_ascii=False)
@@ -343,13 +431,17 @@ def generate_report_job(name, narrative_only=0, user=None):
 		doc.save(ignore_permissions=True)
 		frappe.db.commit()
 		log.finish("done", _("Total time {0}s").format(int(time.time() - log.log["started"])))
-		frappe.publish_realtime("investment_report_progress", {"report": name, "done": 1, "log": log.log, "pct": 100}, user=user)
+		frappe.publish_realtime(
+			"investment_report_progress", {"report": name, "done": 1, "log": log.log, "pct": 100}, user=user
+		)
 	except Exception as e:
 		frappe.db.rollback()
 		frappe.log_error(frappe.get_traceback(), f"Investment Report generation failed: {name}")
 		frappe.db.set_value("Investment Report", name, {"status": "Failed", "error": str(e)[:1000]})
 		log.fail_running(str(e))
-		frappe.publish_realtime("investment_report_progress", {"report": name, "failed": 1, "log": log.log, "pct": 100}, user=user)
+		frappe.publish_realtime(
+			"investment_report_progress", {"report": name, "failed": 1, "log": log.log, "pct": 100}, user=user
+		)
 
 
 @frappe.whitelist()
@@ -357,8 +449,19 @@ def list_reports(limit=20):
 	_check()
 	return frappe.get_all(
 		"Investment Report",
-		fields=["name", "report_title", "financial_year", "quarter", "fund_status", "status",
-			"meeting_date", "generated_on", "approved_by", "documents_used", "modified"],
+		fields=[
+			"name",
+			"report_title",
+			"financial_year",
+			"quarter",
+			"fund_status",
+			"status",
+			"meeting_date",
+			"generated_on",
+			"approved_by",
+			"documents_used",
+			"modified",
+		],
 		order_by="modified desc",
 		limit_page_length=cint(limit) or 20,
 	)
@@ -370,11 +473,19 @@ def get_report(name):
 	doc.check_permission("read")
 	snapshot = analysis.enrich_snapshot(json.loads(doc.snapshot_json)) if doc.snapshot_json else None
 	return {
-		"name": doc.name, "report_title": doc.report_title, "financial_year": doc.financial_year,
-		"quarter": doc.quarter, "fund_status": doc.fund_status, "meeting_date": doc.meeting_date,
-		"status": doc.status, "progress": doc.progress, "error": doc.error,
+		"name": doc.name,
+		"report_title": doc.report_title,
+		"financial_year": doc.financial_year,
+		"quarter": doc.quarter,
+		"fund_status": doc.fund_status,
+		"meeting_date": doc.meeting_date,
+		"status": doc.status,
+		"progress": doc.progress,
+		"error": doc.error,
 		"progress_log": json.loads(doc.progress_log) if doc.progress_log else None,
-		"generated_on": doc.generated_on, "approved_by": doc.approved_by, "approved_on": doc.approved_on,
+		"generated_on": doc.generated_on,
+		"approved_by": doc.approved_by,
+		"approved_on": doc.approved_on,
 		"report_pdf": doc.report_pdf,
 		"snapshot": snapshot,
 		"narrative": json.loads(doc.narrative_json) if doc.narrative_json else None,
@@ -422,7 +533,6 @@ def download_pdf(name):
 	frappe.local.response.filename = f"{name}.pdf"
 	frappe.local.response.filecontent = render_pdf(name)
 	frappe.local.response.type = "download"
-
 
 
 @frappe.whitelist()
