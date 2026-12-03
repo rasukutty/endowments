@@ -1171,6 +1171,7 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             letter-spacing: 0.12em !important;
         }
 
+        .dt-group-meta { color: var(--fg-2) !important; font-size: 12px !important; }
         .dt-group-l1 {
             font-family: var(--sans) !important;
             font-weight: 600 !important;
@@ -2982,6 +2983,24 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
 
     function renderTable(rows) {
 
+        // Group-total rows (indent 0) sum many funds, so they carry no single
+        // Entity / Type. Show the entities inside each group instead of a blank
+        // cell, and "TOTAL" as the Type (like the Grand Total row). Display only:
+        // the row data and the export are unchanged.
+        const groupEntities = {};
+        let groupIdx = null;
+        rows.forEach((r, i) => {
+            if (!r || r._is_total) return;
+            if (r.indent === 0) { groupIdx = r.fund_name; groupEntities[groupIdx] = new Set(); return; }
+            if (groupIdx !== null && r.entity) groupEntities[groupIdx].add(String(r.entity).replace(/"/g, "").trim());
+        });
+        const entitySummary = (key) => {
+            const list = [...(groupEntities[key] || [])].filter(Boolean).sort();
+            if (!list.length) return "";
+            return list.length <= 3 ? list.join(", ") : `${list.slice(0, 2).join(", ")} +${list.length - 2}`;
+        };
+        const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+
         const columns = [
             {
                 name: "Fund / Sub-Category",
@@ -2997,7 +3016,17 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                     return link;
                 }
             },
-            { name: "Entity",         id: "entity",                width: 110 },
+            {
+                name: "Entity",       id: "entity",                width: 190, align: "left",
+                // DataTable passes (value, cells, column, rowData) - rowData is the row
+                format: (value, _cells, _col, r) => {
+                    if (r?.indent === 0 && !r._is_total && !value) {
+                        const all = [...(groupEntities[r.fund_name] || [])].sort().join(", ");
+                        return `<span class="dt-group-meta" title="${esc(all)}">${esc(entitySummary(r.fund_name))}</span>`;
+                    }
+                    return esc(value);
+                }
+            },
             {
                 name: "Closing",      id: "closing_value",         width: 180, align: "right",
                 format: v => formatMoney(v)
@@ -3015,7 +3044,13 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 format: v => v ? `${parseFloat(v).toFixed(2)} %` : ""
             },
             { name: "Date",           id: "transaction_date",      width: 100 },
-            { name: "Type",           id: "transaction_type",      width: 100 },
+            {
+                name: "Type",         id: "transaction_type",      width: 100,
+                format: (value, _cells, _col, r) => {
+                    if (r?.indent === 0 && !r._is_total && !value) return `<span class="dt-group-meta">${__("TOTAL")}</span>`;
+                    return esc(value);
+                }
+            },
             {
                 name: "Quantity",     id: "quantity_with_sign",    width: 190, align: "right",
                 format: v => v ? formatNumber(v) : ""
