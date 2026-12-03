@@ -96,7 +96,6 @@ def execute(filters=None):
 	view_type = (filters.get("view_type") or "Detailed").strip()
 	start_date = to_date(getdate(filters.get("start_date")))
 	end_date = to_date(getdate(filters.get("end_date")))
-	filters.get("show_closing_only") or 0
 
 	fund_name_filter_list = filters.get("fund_name") or []  # from report
 	sub_cat_filter_list = filters.get("sub_cat") or []  # from report
@@ -491,12 +490,6 @@ def execute(filters=None):
 
 	# Latest available price date per map — surfaced to the dashboard so
 	# users can see how fresh each price source is.
-	{
-		"mutual_fund": _latest_date_2(price_map),
-		"other_investment": _latest_date_2(oi_price_map),
-		"oi_isin": _latest_date_3(oi_isin_price_map),
-		"aif": _latest_date_2(aif_price_map),
-	}
 
 	# --- Query transactions ---
 	rows = frappe.get_all(
@@ -524,7 +517,6 @@ def execute(filters=None):
 		ttype = (row.transaction_type or "").strip().upper()
 		txn_date = to_date(getdate(row.transaction_date))
 		quantity = flt(row.get("quantity") or 0)
-		flt(row.get("unit_cost") or 0)
 		total_cost = flt(row.get("total_cost") or 0)
 		isin = row.isin
 		entity = row.entity
@@ -542,7 +534,6 @@ def execute(filters=None):
 		xirr_date = start_date if txn_date <= start_date else txn_date
 		is_opening_or_start = txn_date <= start_date
 		if benchmark and benchmark != "NA":
-			price_map.get(sensext, {})
 			sensex_price = _np2(price_map, sensext, xirr_date, 0, "p")
 			sensex_value_price = _np2(price_map, sensext, xirr_date, 0, "p")
 
@@ -621,12 +612,10 @@ def execute(filters=None):
 		ttype = (row.transaction_type or "").strip().upper()
 		txn_date = to_date(getdate(row.transaction_date))
 		quantity = flt(row.get("quantity") or 0)
-		flt(row.get("unit_cost") or 0)
 		isin = row.isin
 		entity = row.entity
 		key = (isin, entity)
 		ticker = normalize_key(row.get("ticker"))
-		normalize_key(row.get("fund_name") or "")
 		conc = normalize_key(row.get("conc") or "")
 		total_cost = flt(row.get("total_cost") or 0)
 		xirr_date = start_date if txn_date <= start_date else txn_date
@@ -838,11 +827,8 @@ def execute(filters=None):
 	total_return_post_tax_accumulator = defaultdict(float)  # sum of per-row Cashflows Post Tax (AD)
 	investment_only_accumulator = defaultdict(float)
 	total_avg_investment_accumulator = defaultdict(float)
-	defaultdict(float)
 	avgi_investment_accumulator = defaultdict(float)
-	defaultdict(float)
 	total_investment_key_accumulator = defaultdict(float)
-	defaultdict(float)
 	total_investment_isin_accumulator = defaultdict(float)
 	total_return_isin_accumulator = defaultdict(float)
 	total_return_accumulator = defaultdict(float)
@@ -852,14 +838,10 @@ def execute(filters=None):
 	value_with_sign_isin_accumulator = defaultdict(float)
 	value_with_sign_key_accumulator = defaultdict(float)
 	pre_tax_return_accumulator = defaultdict(float)
-	defaultdict(float)
 	value_at_cost_key_accumulator = defaultdict(float)
 	closing_value_key_accumulator = defaultdict(float)
 	total_closing_value_accumulator = defaultdict(float)
-	defaultdict(float)
-	defaultdict(float)
 	post_tax_return_accumulator = defaultdict(float)
-	defaultdict(float)
 	unrealised_profit_key_accumulator = defaultdict(float)
 	tax_liability_key_accumulator = defaultdict(float)
 	value_with_sign_opening_accumulator = defaultdict(float)
@@ -872,9 +854,6 @@ def execute(filters=None):
 	closing_value_accumulator = defaultdict(float)
 	value_with_sign_accumulator = defaultdict(float)
 	fifo_securities_accumulator = defaultdict(float)
-	defaultdict(float)
-	defaultdict(float)
-	defaultdict(float)
 	sensex_units_accumulator = defaultdict(float)
 	sensex_value_accumulator = defaultdict(float)
 	sensex_avg_accumulator = defaultdict(float)
@@ -885,11 +864,8 @@ def execute(filters=None):
 	sensex_closing_value_accumulator = defaultdict(float)
 	sensex_outperformance_accumulator = defaultdict(float)
 	# avg_investment_counts = defaultdict(int)
-	defaultdict(float)
 
 	# FIFO queues
-	defaultdict(deque)  # for Equity / MF
-	defaultdict(deque)  # for AIF / PE / Bank
 
 	# # Accumulators
 	# value_at_cost_accumulator = defaultdict(float)
@@ -924,7 +900,6 @@ def execute(filters=None):
 			new_mis = (row.get("new_mis") or "").upper()
 			ttype = (row.transaction_type or "").strip().upper()
 			fund_name_raw = row.get("fund_name") or ""
-			normalize_key(fund_name_raw)
 			ticker_raw = row.get("ticker")  # or fund_name_raw
 			ticker = normalize_key(ticker_raw)
 			days_diff = (end_date - start_date).days or 1
@@ -965,7 +940,6 @@ def execute(filters=None):
 				# bm_price_dates = mf_price_map.get(benchmark, {})
 				# bm_price = bm_price_dates.get(txn_date, 0)
 				# bm_value_price = bm_price_dates.get(filter_date, 0)
-				price_map.get(sensext, {})
 				sensex_price = _np2(price_map, sensext, filter_date, 0, "p")
 				sensex_value_price = _np2(price_map, sensext, filter_date, 0, "p")
 				# sensex_avg_price_dates = price_map.get(sensex, {})
@@ -1370,7 +1344,6 @@ def execute(filters=None):
 				total_return = 0
 
 				has_ticker = bool(ticker)
-				isin_entity_map.get(isin, set())
 				isin_key = normalize_key(isin)
 				entity_key = normalize_key(entity)
 				if ticker:
@@ -2207,8 +2180,6 @@ def build_entity_pivot_view(grouped):
 
 	# --- Build rows ---
 	for new_mis in sorted(pivot.keys()):
-		defaultdict(float)
-
 		# 🔽 New_MIS subtotal row (collapsed parent)
 		parent_row = {
 			"new_mis": f"{new_mis} TOTAL",
