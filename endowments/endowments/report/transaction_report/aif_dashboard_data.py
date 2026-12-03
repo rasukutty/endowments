@@ -576,6 +576,9 @@ def _eq_selected(name_of_aif, portfolio_company):
 	}
 
 
+# These desk pages pass multiselect filters as either a JSON string or a list, and
+# Frappe coerces whitelisted arguments against their type hints, so the signature
+# stays untyped on purpose and the arguments are normalised in the body instead.
 @frappe.whitelist()
 def get_aif_equity_pivot(
 	start_date=None, end_date=None, name_of_aif=None, portfolio_company=None, market="public"

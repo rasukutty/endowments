@@ -2566,6 +2566,9 @@ def get_transaction_totals(
 # ======================================================================
 #  3. DRILLDOWN ROWS (modal detail table)
 # ======================================================================
+# These desk pages pass multiselect filters as either a JSON string or a list, and
+# Frappe coerces whitelisted arguments against their type hints, so the signature
+# stays untyped on purpose and the arguments are normalised in the body instead.
 @frappe.whitelist()
 def get_closing_rows(
 	start_date=None,
