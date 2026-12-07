@@ -808,7 +808,9 @@ def microsoft_oauth_callback():
 	if error:
 		frappe.respond_as_web_page(
 			"Microsoft Sign In Failed",
-			f"Sign in failed: {error_desc or error}<br><br>Please close this tab and try again.",
+			# Guest endpoint: error/error_description come from the URL, so escape them
+			# (otherwise anyone can inject links/text into a page on our domain).
+			f"Sign in failed: {frappe.utils.escape_html(error_desc or error)}<br><br>Please close this tab and try again.",
 			indicator_color="red",
 			http_status_code=400,
 		)
@@ -867,7 +869,7 @@ def microsoft_oauth_callback():
 		msg = resp.json().get("error_description", resp.text)
 		frappe.respond_as_web_page(
 			"Microsoft Sign In Failed",
-			f"Token exchange failed: {msg}<br><br>Please close this tab and try again.",
+			f"Token exchange failed: {frappe.utils.escape_html(msg)}<br><br>Please close this tab and try again.",
 			indicator_color="red",
 			http_status_code=400,
 		)

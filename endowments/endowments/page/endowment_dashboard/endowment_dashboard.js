@@ -66,11 +66,6 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             border-bottom: 1px solid var(--line) !important;
         }
 
-        [data-page-route="endowment-dashboard"] .page-head .title-area,
-        [data-page-route="endowment-dashboard"] .page-head .page-title {
-            display: none !important;
-        }
-
         .endow-wrap {
             padding: 0;
             min-height: calc(100vh - 60px);

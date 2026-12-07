@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2026-10-21 20:02:44.271845",
+ "modified": "2026-12-06 16:45:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "fund-analysis",
@@ -14,5 +14,6 @@
  "script": null,
  "standard": "Yes",
  "style": null,
- "system_page": 1
+ "system_page": 0,
+ "title": "Fund Analysis"
 }
