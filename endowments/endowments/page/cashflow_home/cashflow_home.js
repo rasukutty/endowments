@@ -4,14 +4,20 @@
 // imports - all from one call (cashflow_utils/home.py). Colours come from
 // the portal theme tokens in public/js/cashflow_portal.js.
 
-frappe.pages['cashflow-home'].on_page_load = function (wrapper) {
-	const page = frappe.ui.make_app_page({ parent: wrapper, title: __('Home'), single_column: true });
-	page.set_secondary_action(__('Refresh'), () => load(), 'refresh');
+frappe.pages["cashflow-home"].on_page_load = function (wrapper) {
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: __("Home"),
+		single_column: true,
+	});
+	page.set_secondary_action(__("Refresh"), () => load(), "refresh");
 	wrapper.cfh = new CashflowHome(wrapper, page);
-	function load() { wrapper.cfh.load(); }
+	function load() {
+		wrapper.cfh.load();
+	}
 };
 
-frappe.pages['cashflow-home'].on_page_show = function (wrapper) {
+frappe.pages["cashflow-home"].on_page_show = function (wrapper) {
 	// Counts change as people work through the queues - refresh on every visit.
 	if (wrapper.cfh && wrapper.cfh.loaded) wrapper.cfh.load();
 };
@@ -22,7 +28,7 @@ class CashflowHome {
 		this.page = page;
 		this.loaded = false;
 		this.inject_styles();
-		$(wrapper).find('.layout-main-section').addClass('cfh-host');
+		$(wrapper).find(".layout-main-section").addClass("cfh-host");
 		this.$root = $('<div class="cfh-wrap"></div>').appendTo(page.main);
 		this.render_skeleton();
 		this.bind();
@@ -34,7 +40,8 @@ class CashflowHome {
 		upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
 		alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
 		copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-		refresh: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
+		refresh:
+			'<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
 		chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
 		grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
 		table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
@@ -51,51 +58,85 @@ class CashflowHome {
 		arrow: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
 	};
 	icon(name, size = 18) {
-		return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CashflowHome.ICONS[name] || ''}</svg>`;
+		return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${
+			CashflowHome.ICONS[name] || ""
+		}</svg>`;
 	}
-	esc(v) { return frappe.utils.escape_html(v == null ? '' : String(v)); }
+	esc(v) {
+		return frappe.utils.escape_html(v == null ? "" : String(v));
+	}
 
 	// Indian-style compact money: ₹ 33.12 Cr / ₹ 4.50 L / ₹ 12,345
 	money(v, { sign = false } = {}) {
 		const n = Number(v) || 0;
 		const a = Math.abs(n);
 		let s;
-		if (a >= 1e7) s = (a / 1e7).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + ' Cr';
-		else if (a >= 1e5) s = (a / 1e5).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + ' L';
-		else s = a.toLocaleString('en-IN', { maximumFractionDigits: 0 });
-		const pre = n < 0 ? '−' : (sign && n > 0 ? '+' : '');
+		if (a >= 1e7)
+			s =
+				(a / 1e7).toLocaleString("en-IN", {
+					maximumFractionDigits: 2,
+					minimumFractionDigits: 2,
+				}) + " Cr";
+		else if (a >= 1e5)
+			s =
+				(a / 1e5).toLocaleString("en-IN", {
+					maximumFractionDigits: 2,
+					minimumFractionDigits: 2,
+				}) + " L";
+		else s = a.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+		const pre = n < 0 ? "−" : sign && n > 0 ? "+" : "";
 		return `${pre}₹ ${s}`;
 	}
 	full_money(v) {
 		const n = Number(v) || 0;
-		return (n < 0 ? '−' : '') + '₹ ' + Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+		return (
+			(n < 0 ? "−" : "") +
+			"₹ " +
+			Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 })
+		);
 	}
-	num(v) { return (Number(v) || 0).toLocaleString('en-IN'); }
+	num(v) {
+		return (Number(v) || 0).toLocaleString("en-IN");
+	}
 
 	// ── layout ──────────────────────────────────────────────────────────────
 	render_skeleton() {
 		this.$root.html(`
-			<section class="cfh-kpis" id="cfh-kpis">${[1, 2, 3, 4].map(() => '<div class="cfh-kpi cfh-skel"></div>').join('')}</section>
+			<section class="cfh-kpis" id="cfh-kpis">${[1, 2, 3, 4]
+				.map(() => '<div class="cfh-kpi cfh-skel"></div>')
+				.join("")}</section>
 
 			<section class="cfh-card">
 				<header class="cfh-card-head">
-					<div><h2>${__('Work queue')}</h2><p>${__('Move each statement through these steps - the numbers are what is waiting right now.')}</p></div>
+					<div><h2>${__("Work queue")}</h2><p>${__(
+			"Move each statement through these steps - the numbers are what is waiting right now."
+		)}</p></div>
 				</header>
-				<div class="cfh-flow" id="cfh-flow">${[1, 2, 3, 4].map(() => '<div class="cfh-step cfh-skel"></div>').join('')}</div>
+				<div class="cfh-flow" id="cfh-flow">${[1, 2, 3, 4]
+					.map(() => '<div class="cfh-step cfh-skel"></div>')
+					.join("")}</div>
 			</section>
 
 			<div class="cfh-split">
 				<section class="cfh-card">
 					<header class="cfh-card-head">
-						<div><h2>${__('Monthly cash movement')}</h2><p id="cfh-chart-sub">${__('Inflow vs outflow, last 6 months')}</p></div>
-						<button class="cfh-link-btn" id="cfh-chart-toggle" type="button">${this.icon('table', 15)}<span>${__('Table')}</span></button>
+						<div><h2>${__("Monthly cash movement")}</h2><p id="cfh-chart-sub">${__(
+			"Inflow vs outflow, last 6 months"
+		)}</p></div>
+						<button class="cfh-link-btn" id="cfh-chart-toggle" type="button">${this.icon(
+							"table",
+							15
+						)}<span>${__("Table")}</span></button>
 					</header>
 					<div class="cfh-card-body"><div id="cfh-chart" class="cfh-chart"><div class="cfh-skel" style="height:240px"></div></div></div>
 				</section>
 				<section class="cfh-card">
 					<header class="cfh-card-head">
-						<div><h2>${__('By bank')}</h2><p>${__('Net movement per account')}</p></div>
-						<button class="cfh-link-btn" data-list="Cashflow Bank" type="button">${__('All banks')}${this.icon('arrow', 14)}</button>
+						<div><h2>${__("By bank")}</h2><p>${__("Net movement per account")}</p></div>
+						<button class="cfh-link-btn" data-list="Cashflow Bank" type="button">${__("All banks")}${this.icon(
+			"arrow",
+			14
+		)}</button>
 					</header>
 					<div class="cfh-card-body" id="cfh-banks"><div class="cfh-skel" style="height:200px"></div></div>
 				</section>
@@ -103,15 +144,17 @@ class CashflowHome {
 
 			<section class="cfh-card">
 				<header class="cfh-card-head">
-					<div><h2>${__('Quick actions')}</h2><p>${__('Jump to any part of Cashflow')}</p></div>
+					<div><h2>${__("Quick actions")}</h2><p>${__("Jump to any part of Cashflow")}</p></div>
 				</header>
 				<div class="cfh-card-body"><div class="cfh-actions" id="cfh-actions"></div></div>
 			</section>
 
 			<section class="cfh-card">
 				<header class="cfh-card-head">
-					<div><h2>${__('Recent imports')}</h2><p>${__('Latest bank statement uploads')}</p></div>
-					<button class="cfh-link-btn" data-list="Bank Statement Import" type="button">${__('View all')}${this.icon('arrow', 14)}</button>
+					<div><h2>${__("Recent imports")}</h2><p>${__("Latest bank statement uploads")}</p></div>
+					<button class="cfh-link-btn" data-list="Bank Statement Import" type="button">${__(
+						"View all"
+					)}${this.icon("arrow", 14)}</button>
 				</header>
 				<div id="cfh-imports"><div class="cfh-card-body"><div class="cfh-skel" style="height:120px"></div></div></div>
 			</section>
@@ -120,32 +163,35 @@ class CashflowHome {
 	}
 
 	bind() {
-		this.$root.on('click', '[data-route]', (e) => {
+		this.$root.on("click", "[data-route]", (e) => {
 			e.preventDefault();
-			frappe.set_route($(e.currentTarget).data('route'));
+			frappe.set_route($(e.currentTarget).data("route"));
 		});
-		this.$root.on('click', '[data-list]', (e) => {
+		this.$root.on("click", "[data-list]", (e) => {
 			e.preventDefault();
 			const $t = $(e.currentTarget);
-			const filters = $t.data('filters');
+			const filters = $t.data("filters");
 			// A plain menu link opens the whole list (not last time's filters).
-			if (!filters && window.cfOpenListClean) window.cfOpenListClean($t.data('list'));
-			else frappe.set_route('List', $t.data('list'), filters || {});
+			if (!filters && window.cfOpenListClean) window.cfOpenListClean($t.data("list"));
+			else frappe.set_route("List", $t.data("list"), filters || {});
 		});
-		this.$root.on('click', '[data-form]', (e) => {
+		this.$root.on("click", "[data-form]", (e) => {
 			e.preventDefault();
-			const [dt, name] = String($(e.currentTarget).data('form')).split('::');
-			frappe.set_route('Form', dt, name);
+			const [dt, name] = String($(e.currentTarget).data("form")).split("::");
+			frappe.set_route("Form", dt, name);
 		});
-		this.$root.on('click', '#cfh-chart-toggle', () => {
+		this.$root.on("click", "#cfh-chart-toggle", () => {
 			this.show_table = !this.show_table;
-			this.$root.find('#cfh-chart-toggle span').text(this.show_table ? __('Chart') : __('Table'));
+			this.$root
+				.find("#cfh-chart-toggle span")
+				.text(this.show_table ? __("Chart") : __("Table"));
 			this.render_chart(this.data ? this.data.monthly : []);
 		});
 	}
 
 	load() {
-		frappe.xcall('endowments.endowments.cashflow_utils.home.cashflow_home_data', {}, 'GET')
+		frappe
+			.xcall("endowments.endowments.cashflow_utils.home.cashflow_home_data", {}, "GET")
 			.then((d) => {
 				this.data = d;
 				this.loaded = true;
@@ -157,68 +203,167 @@ class CashflowHome {
 				this.render_imports(d.imports);
 			})
 			.catch(() => {
-				this.$root.find('#cfh-kpis').html(`<div class="cfh-empty">${__('Could not load Cashflow figures. Try Refresh.')}</div>`);
+				this.$root
+					.find("#cfh-kpis")
+					.html(
+						`<div class="cfh-empty">${__(
+							"Could not load Cashflow figures. Try Refresh."
+						)}</div>`
+					);
 			});
 	}
 
 	render_kpis(t) {
-		const last = t.last_date ? frappe.datetime.str_to_user(t.last_date) : '—';
+		const last = t.last_date ? frappe.datetime.str_to_user(t.last_date) : "—";
 		const card = (cls, ico, label, value, title, foot) => `
 			<div class="cfh-kpi ${cls}">
-				<div class="cfh-kpi-top"><span class="cfh-kpi-ico">${this.icon(ico, 18)}</span><span class="cfh-kpi-lbl">${label}</span></div>
+				<div class="cfh-kpi-top"><span class="cfh-kpi-ico">${this.icon(
+					ico,
+					18
+				)}</span><span class="cfh-kpi-lbl">${label}</span></div>
 				<div class="cfh-kpi-val" title="${this.esc(title)}">${value}</div>
 				<div class="cfh-kpi-foot">${foot}</div>
 			</div>`;
-		this.$root.find('#cfh-kpis').html([
-			card('is-net', 'wallet', __('Net cashflow'), this.money(t.net, { sign: true }), this.full_money(t.net), __('Inflow minus outflow')),
-			card('is-in', 'down', __('Total inflow'), this.money(t.credit), this.full_money(t.credit), __('Credits received')),
-			card('is-out', 'up', __('Total outflow'), this.money(Math.abs(t.debit)), this.full_money(Math.abs(t.debit)), __('Debits paid')),
-			card('is-count', 'list', __('Transactions'), this.num(t.transactions), this.num(t.transactions), `${__('Latest')}: ${this.esc(last)}`),
-		].join(''));
+		this.$root
+			.find("#cfh-kpis")
+			.html(
+				[
+					card(
+						"is-net",
+						"wallet",
+						__("Net cashflow"),
+						this.money(t.net, { sign: true }),
+						this.full_money(t.net),
+						__("Inflow minus outflow")
+					),
+					card(
+						"is-in",
+						"down",
+						__("Total inflow"),
+						this.money(t.credit),
+						this.full_money(t.credit),
+						__("Credits received")
+					),
+					card(
+						"is-out",
+						"up",
+						__("Total outflow"),
+						this.money(Math.abs(t.debit)),
+						this.full_money(Math.abs(t.debit)),
+						__("Debits paid")
+					),
+					card(
+						"is-count",
+						"list",
+						__("Transactions"),
+						this.num(t.transactions),
+						this.num(t.transactions),
+						`${__("Latest")}: ${this.esc(last)}`
+					),
+				].join("")
+			);
 	}
 
 	render_flow(q) {
 		const steps = [
-			{ n: 1, key: 'needs_review', title: __('Needs review'), desc: __('Rows flagged for a human check'), route: 'cashflow-needs-review', tone: 'amber', icon: 'alert' },
-			{ n: 2, key: 'potential_duplicates', title: __('Possible duplicates'), desc: __('Confirm or clear lookalike rows'), route: 'cashflow-duplicate-review', tone: 'red', icon: 'copy' },
-			{ n: 3, key: 'unmapped', title: __('Unmapped rows'), desc: __('No ISIN or rule matched yet'), list: 'Cashflow', filters: { mapping_status: 'Unmapped' }, tone: 'violet', icon: 'link' },
-			{ n: 4, key: 'pending_sync', title: __('Ready to sync'), desc: __('Push to the Transaction master'), route: 'sync-to-transactions', tone: 'teal', icon: 'refresh' },
+			{
+				n: 1,
+				key: "needs_review",
+				title: __("Needs review"),
+				desc: __("Rows flagged for a human check"),
+				route: "cashflow-needs-review",
+				tone: "amber",
+				icon: "alert",
+			},
+			{
+				n: 2,
+				key: "potential_duplicates",
+				title: __("Possible duplicates"),
+				desc: __("Confirm or clear lookalike rows"),
+				route: "cashflow-duplicate-review",
+				tone: "red",
+				icon: "copy",
+			},
+			{
+				n: 3,
+				key: "unmapped",
+				title: __("Unmapped rows"),
+				desc: __("No ISIN or rule matched yet"),
+				list: "Cashflow",
+				filters: { mapping_status: "Unmapped" },
+				tone: "violet",
+				icon: "link",
+			},
+			{
+				n: 4,
+				key: "pending_sync",
+				title: __("Ready to sync"),
+				desc: __("Push to the Transaction master"),
+				route: "sync-to-transactions",
+				tone: "teal",
+				icon: "refresh",
+			},
 		];
-		this.$root.find('#cfh-flow').html(steps.map((s) => {
-			const count = q[s.key] || 0;
-			const done = count === 0;
-			const target = s.route
-				? `data-route="${s.route}"`
-				: `data-list="${this.esc(s.list)}" data-filters='${this.esc(JSON.stringify(s.filters))}'`;
-			return `
-				<button class="cfh-step tone-${s.tone} ${done ? 'is-done' : ''}" ${target} type="button">
+		this.$root.find("#cfh-flow").html(
+			steps
+				.map((s) => {
+					const count = q[s.key] || 0;
+					const done = count === 0;
+					const target = s.route
+						? `data-route="${s.route}"`
+						: `data-list="${this.esc(s.list)}" data-filters='${this.esc(
+								JSON.stringify(s.filters)
+						  )}'`;
+					return `
+				<button class="cfh-step tone-${s.tone} ${done ? "is-done" : ""}" ${target} type="button">
 					<div class="cfh-step-top">
-						<span class="cfh-step-ico">${this.icon(done ? 'check' : s.icon, 18)}</span>
-						<span class="cfh-step-n">${__('Step')} ${s.n}</span>
+						<span class="cfh-step-ico">${this.icon(done ? "check" : s.icon, 18)}</span>
+						<span class="cfh-step-n">${__("Step")} ${s.n}</span>
 					</div>
 					<div class="cfh-step-count">${this.num(count)}</div>
 					<div class="cfh-step-title">${s.title}</div>
-					<div class="cfh-step-desc">${done ? __('All clear') : s.desc}</div>
-					<div class="cfh-step-cta">${done ? __('Open') : __('Start now')} ${this.icon('arrow', 14)}</div>
+					<div class="cfh-step-desc">${done ? __("All clear") : s.desc}</div>
+					<div class="cfh-step-cta">${done ? __("Open") : __("Start now")} ${this.icon("arrow", 14)}</div>
 				</button>`;
-		}).join(''));
+				})
+				.join("")
+		);
 	}
 
 	render_chart(rows) {
-		const $c = this.$root.find('#cfh-chart');
+		const $c = this.$root.find("#cfh-chart");
 		if (!rows || !rows.length || rows.every((r) => !r.credit && !r.debit)) {
-			$c.html(`<div class="cfh-empty">${__('No cashflow in the last 6 months yet.')}</div>`);
+			$c.html(`<div class="cfh-empty">${__("No cashflow in the last 6 months yet.")}</div>`);
 			return;
 		}
 		if (this.show_table) {
-			$c.html(`<table class="cfh-table"><thead><tr><th>${__('Month')}</th><th class="r">${__('Inflow')}</th><th class="r">${__('Outflow')}</th><th class="r">${__('Net')}</th></tr></thead><tbody>${
-				rows.map((r) => `<tr><td>${this.esc(r.label)}</td><td class="r">${this.full_money(r.credit)}</td><td class="r">${this.full_money(r.debit)}</td><td class="r">${this.full_money(r.credit - r.debit)}</td></tr>`).join('')
-			}</tbody></table>`);
+			$c.html(
+				`<table class="cfh-table"><thead><tr><th>${__("Month")}</th><th class="r">${__(
+					"Inflow"
+				)}</th><th class="r">${__("Outflow")}</th><th class="r">${__(
+					"Net"
+				)}</th></tr></thead><tbody>${rows
+					.map(
+						(r) =>
+							`<tr><td>${this.esc(r.label)}</td><td class="r">${this.full_money(
+								r.credit
+							)}</td><td class="r">${this.full_money(
+								r.debit
+							)}</td><td class="r">${this.full_money(r.credit - r.debit)}</td></tr>`
+					)
+					.join("")}</tbody></table>`
+			);
 			return;
 		}
 		// Grouped bars: inflow (teal) / outflow (orange), one shared y-axis.
-		const W = 640, H = 250, L = 64, R = 12, T = 12, B = 30;
-		const pw = W - L - R, ph = H - T - B;
+		const W = 640,
+			H = 250,
+			L = 64,
+			R = 12,
+			T = 12,
+			B = 30;
+		const pw = W - L - R,
+			ph = H - T - B;
 		const max = Math.max(...rows.map((r) => Math.max(r.credit, r.debit)), 1);
 		const step = this.nice_step(max / 4);
 		const top = Math.ceil(max / step) * step;
@@ -226,49 +371,73 @@ class CashflowHome {
 		const gw = pw / rows.length;
 		const bw = Math.min(26, gw * 0.28);
 		const bar = (x, v, cls) => {
-			if (v <= 0) return '';
-			const h = Math.max(2, (v / top) * ph), yy = T + ph - h, r = Math.min(4, bw / 2, h);
-			return `<path class="${cls}" d="M${x},${T + ph} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${T + ph} Z"/>`;
+			if (v <= 0) return "";
+			const h = Math.max(2, (v / top) * ph),
+				yy = T + ph - h,
+				r = Math.min(4, bw / 2, h);
+			return `<path class="${cls}" d="M${x},${T + ph} V${yy + r} Q${x},${yy} ${
+				x + r
+			},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${T + ph} Z"/>`;
 		};
-		let grid = '';
+		let grid = "";
 		for (let v = 0; v <= top + 1e-6; v += step) {
-			grid += `<line class="cfh-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`
-				+ `<text class="cfh-axis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${this.esc(this.axis_label(v))}</text>`;
+			grid +=
+				`<line class="cfh-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>` +
+				`<text class="cfh-axis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${this.esc(
+					this.axis_label(v)
+				)}</text>`;
 		}
-		let bars = '', hits = '', labels = '';
+		let bars = "",
+			hits = "",
+			labels = "";
 		rows.forEach((r, i) => {
 			const cx = L + gw * i + gw / 2;
-			bars += bar(cx - bw - 1, r.credit, 'cfh-bar-in') + bar(cx + 1, r.debit, 'cfh-bar-out');
-			labels += `<text class="cfh-axis" x="${cx}" y="${H - 8}" text-anchor="middle">${this.esc(r.label)}</text>`;
-			hits += `<rect class="cfh-hit" data-i="${i}" x="${L + gw * i}" y="${T}" width="${gw}" height="${ph}"/>`;
+			bars += bar(cx - bw - 1, r.credit, "cfh-bar-in") + bar(cx + 1, r.debit, "cfh-bar-out");
+			labels += `<text class="cfh-axis" x="${cx}" y="${
+				H - 8
+			}" text-anchor="middle">${this.esc(r.label)}</text>`;
+			hits += `<rect class="cfh-hit" data-i="${i}" x="${
+				L + gw * i
+			}" y="${T}" width="${gw}" height="${ph}"/>`;
 		});
 		$c.html(`
-			<div class="cfh-legend"><span><i class="sw-in"></i>${__('Inflow (credit)')}</span><span><i class="sw-out"></i>${__('Outflow (debit)')}</span></div>
+			<div class="cfh-legend"><span><i class="sw-in"></i>${__(
+				"Inflow (credit)"
+			)}</span><span><i class="sw-out"></i>${__("Outflow (debit)")}</span></div>
 			<div class="cfh-plot">
-				<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${__('Monthly inflow and outflow')}">${grid}${bars}${labels}${hits}</svg>
+				<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${__(
+			"Monthly inflow and outflow"
+		)}">${grid}${bars}${labels}${hits}</svg>
 				<div class="cfh-tip" hidden></div>
 			</div>`);
-		const $tip = $c.find('.cfh-tip');
-		$c.find('.cfh-hit').on('mouseenter mousemove', (e) => {
-			const r = rows[$(e.currentTarget).data('i')];
-			const box = $c.find('.cfh-plot')[0].getBoundingClientRect();
-			$c.find('.cfh-hit').removeClass('on');
-			$(e.currentTarget).addClass('on');
-			$tip.html(`<b>${this.esc(r.label)}</b>
-				<div><i class="sw-in"></i>${__('Inflow')}<span>${this.full_money(r.credit)}</span></div>
-				<div><i class="sw-out"></i>${__('Outflow')}<span>${this.full_money(r.debit)}</span></div>
-				<div class="net">${__('Net')}<span>${this.full_money(r.credit - r.debit)}</span></div>`)
-				.prop('hidden', false);
-			const x = e.clientX - box.left, w = $tip.outerWidth();
-			$tip.css({ left: Math.min(Math.max(x - w / 2, 0), box.width - w), top: 6 });
-		}).on('mouseleave', () => { $tip.prop('hidden', true); $c.find('.cfh-hit').removeClass('on'); });
+		const $tip = $c.find(".cfh-tip");
+		$c.find(".cfh-hit")
+			.on("mouseenter mousemove", (e) => {
+				const r = rows[$(e.currentTarget).data("i")];
+				const box = $c.find(".cfh-plot")[0].getBoundingClientRect();
+				$c.find(".cfh-hit").removeClass("on");
+				$(e.currentTarget).addClass("on");
+				$tip.html(
+					`<b>${this.esc(r.label)}</b>
+				<div><i class="sw-in"></i>${__("Inflow")}<span>${this.full_money(r.credit)}</span></div>
+				<div><i class="sw-out"></i>${__("Outflow")}<span>${this.full_money(r.debit)}</span></div>
+				<div class="net">${__("Net")}<span>${this.full_money(r.credit - r.debit)}</span></div>`
+				).prop("hidden", false);
+				const x = e.clientX - box.left,
+					w = $tip.outerWidth();
+				$tip.css({ left: Math.min(Math.max(x - w / 2, 0), box.width - w), top: 6 });
+			})
+			.on("mouseleave", () => {
+				$tip.prop("hidden", true);
+				$c.find(".cfh-hit").removeClass("on");
+			});
 	}
 
 	axis_label(v) {
-		if (!v) return '0';
+		if (!v) return "0";
 		if (v >= 1e7) return `${(+(v / 1e7).toFixed(1)).toLocaleString("en-IN")} Cr`;
 		if (v >= 1e5) return `${(+(v / 1e5).toFixed(1)).toLocaleString("en-IN")} L`;
-		return v.toLocaleString('en-IN');
+		return v.toLocaleString("en-IN");
 	}
 
 	nice_step(raw) {
@@ -278,77 +447,207 @@ class CashflowHome {
 	}
 
 	render_banks(banks) {
-		const $b = this.$root.find('#cfh-banks');
-		if (!banks || !banks.length) { $b.html(`<div class="cfh-empty">${__('No bank activity yet.')}</div>`); return; }
+		const $b = this.$root.find("#cfh-banks");
+		if (!banks || !banks.length) {
+			$b.html(`<div class="cfh-empty">${__("No bank activity yet.")}</div>`);
+			return;
+		}
 		const total = banks.reduce((s, b) => s + b.cnt, 0) || 1;
-		$b.html(banks.map((b) => `
-			<div class="cfh-bank" data-list="Cashflow" data-filters='${this.esc(JSON.stringify({ bank: b.bank }))}' role="button" tabindex="0">
+		$b.html(
+			banks
+				.map(
+					(b) => `
+			<div class="cfh-bank" data-list="Cashflow" data-filters='${this.esc(
+				JSON.stringify({ bank: b.bank })
+			)}' role="button" tabindex="0">
 				<div class="cfh-bank-row">
-					<span class="cfh-bank-ico">${this.icon('bank', 16)}</span>
+					<span class="cfh-bank-ico">${this.icon("bank", 16)}</span>
 					<span class="cfh-bank-name">${this.esc(b.bank)}</span>
-					<span class="cfh-bank-net ${b.net < 0 ? 'neg' : 'pos'}">${this.money(b.net, { sign: true })}</span>
+					<span class="cfh-bank-net ${b.net < 0 ? "neg" : "pos"}">${this.money(b.net, { sign: true })}</span>
 				</div>
-				<div class="cfh-bank-meta"><span>${this.num(b.cnt)} ${__('transactions')}</span><span>${Math.round((b.cnt / total) * 100)}%</span></div>
+				<div class="cfh-bank-meta"><span>${this.num(b.cnt)} ${__("transactions")}</span><span>${Math.round(
+						(b.cnt / total) * 100
+					)}%</span></div>
 				<div class="cfh-meter"><span style="width:${(b.cnt / total) * 100}%"></span></div>
-			</div>`).join(''));
+			</div>`
+				)
+				.join("")
+		);
 	}
 
 	render_actions(q) {
 		const can_page = (p) => !!(frappe.boot.page_info && frappe.boot.page_info[p]);
 		const items = [
-			{ group: __('Workflow'), label: __('Bank Statement Upload'), desc: __('Import a statement and auto-map rows'), route: 'bank-statement-upload', icon: 'upload', tone: 'teal' },
-			{ group: __('Workflow'), label: __('Cashflow Needs Review'), desc: __('Approve, reject or fix flagged rows'), route: 'cashflow-needs-review', icon: 'alert', tone: 'amber', count: q.needs_review },
-			{ group: __('Workflow'), label: __('Cashflow Duplicate Review'), desc: __('Confirm or clear possible duplicates'), route: 'cashflow-duplicate-review', icon: 'copy', tone: 'red', count: q.potential_duplicates },
-			{ group: __('Workflow'), label: __('Sync to Transactions'), desc: __('Push rows to the Transaction master'), route: 'sync-to-transactions', icon: 'refresh', tone: 'teal', count: q.pending_sync },
-			{ group: __('Workflow'), label: __('Cashflow Summary'), desc: __('Totals by bank, asset and month'), route: 'cashflow-summary', icon: 'chart', tone: 'navy' },
-			{ group: __('Workflow'), label: __('New MIS Map'), desc: __('Categories and sub-categories'), route: 'new-mis-map', icon: 'grid', tone: 'navy' },
-			{ group: __('Data & masters'), label: __('Cashflow'), desc: __('Every Cashflow row'), list: 'Cashflow', icon: 'table', tone: 'slate' },
-			{ group: __('Data & masters'), label: __('Transactions'), desc: __('The Transaction master'), list: 'Transactions', icon: 'db', tone: 'slate' },
-			{ group: __('Data & masters'), label: __('Cashflow Bank'), desc: __('Bank accounts and codes'), list: 'Cashflow Bank', icon: 'bank', tone: 'slate' },
-			{ group: __('Data & masters'), label: __('Classification Rules'), desc: __('Keyword rules for auto-mapping'), list: 'Cashflow Classification Rule', icon: 'filter', tone: 'slate' },
-			{ group: __('Data & masters'), label: __('Fund Name'), desc: __('Fund master list'), list: 'fund name', icon: 'tag', tone: 'slate' },
+			{
+				group: __("Workflow"),
+				label: __("Bank Statement Upload"),
+				desc: __("Import a statement and auto-map rows"),
+				route: "bank-statement-upload",
+				icon: "upload",
+				tone: "teal",
+			},
+			{
+				group: __("Workflow"),
+				label: __("Cashflow Needs Review"),
+				desc: __("Approve, reject or fix flagged rows"),
+				route: "cashflow-needs-review",
+				icon: "alert",
+				tone: "amber",
+				count: q.needs_review,
+			},
+			{
+				group: __("Workflow"),
+				label: __("Cashflow Duplicate Review"),
+				desc: __("Confirm or clear possible duplicates"),
+				route: "cashflow-duplicate-review",
+				icon: "copy",
+				tone: "red",
+				count: q.potential_duplicates,
+			},
+			{
+				group: __("Workflow"),
+				label: __("Sync to Transactions"),
+				desc: __("Push rows to the Transaction master"),
+				route: "sync-to-transactions",
+				icon: "refresh",
+				tone: "teal",
+				count: q.pending_sync,
+			},
+			{
+				group: __("Workflow"),
+				label: __("Cashflow Summary"),
+				desc: __("Totals by bank, asset and month"),
+				route: "cashflow-summary",
+				icon: "chart",
+				tone: "navy",
+			},
+			{
+				group: __("Workflow"),
+				label: __("New MIS Map"),
+				desc: __("Categories and sub-categories"),
+				route: "new-mis-map",
+				icon: "grid",
+				tone: "navy",
+			},
+			{
+				group: __("Data & masters"),
+				label: __("Cashflow"),
+				desc: __("Every Cashflow row"),
+				list: "Cashflow",
+				icon: "table",
+				tone: "slate",
+			},
+			{
+				group: __("Data & masters"),
+				label: __("Transactions"),
+				desc: __("The Transaction master"),
+				list: "Transactions",
+				icon: "db",
+				tone: "slate",
+			},
+			{
+				group: __("Data & masters"),
+				label: __("Cashflow Bank"),
+				desc: __("Bank accounts and codes"),
+				list: "Cashflow Bank",
+				icon: "bank",
+				tone: "slate",
+			},
+			{
+				group: __("Data & masters"),
+				label: __("Classification Rules"),
+				desc: __("Keyword rules for auto-mapping"),
+				list: "Cashflow Classification Rule",
+				icon: "filter",
+				tone: "slate",
+			},
+			{
+				group: __("Data & masters"),
+				label: __("Fund Name"),
+				desc: __("Fund master list"),
+				list: "fund name",
+				icon: "tag",
+				tone: "slate",
+			},
 		].filter((i) => (i.route ? can_page(i.route) : frappe.model.can_read(i.list)));
 
-		this.$root.find('#cfh-actions').html(items.map((i) => {
-			const target = i.route ? `data-route="${i.route}"` : `data-list="${this.esc(i.list)}"`;
-			const badge = i.count ? `<span class="cfh-action-badge">${this.num(i.count)}</span>` : '';
-			return `
+		this.$root.find("#cfh-actions").html(
+			items
+				.map((i) => {
+					const target = i.route
+						? `data-route="${i.route}"`
+						: `data-list="${this.esc(i.list)}"`;
+					const badge = i.count
+						? `<span class="cfh-action-badge">${this.num(i.count)}</span>`
+						: "";
+					return `
 				<button class="cfh-action tone-${i.tone}" ${target} type="button">
 					<span class="cfh-action-ico">${this.icon(i.icon, 18)}</span>
-					<span class="cfh-action-text"><span class="cfh-action-label">${i.label}</span><span class="cfh-action-desc">${i.desc}</span></span>
+					<span class="cfh-action-text"><span class="cfh-action-label">${
+						i.label
+					}</span><span class="cfh-action-desc">${i.desc}</span></span>
 					${badge}
 				</button>`;
-		}).join(''));
+				})
+				.join("")
+		);
 	}
 
 	render_imports(rows) {
-		const $i = this.$root.find('#cfh-imports');
+		const $i = this.$root.find("#cfh-imports");
 		if (!rows || !rows.length) {
-			$i.html(`<div class="cfh-card-body"><div class="cfh-empty">${__('No imports yet.')} <a data-route="bank-statement-upload">${__('Upload your first statement')}</a></div></div>`);
+			$i.html(
+				`<div class="cfh-card-body"><div class="cfh-empty">${__(
+					"No imports yet."
+				)} <a data-route="bank-statement-upload">${__(
+					"Upload your first statement"
+				)}</a></div></div>`
+			);
 			return;
 		}
 		const pill = (s) => {
-			const tone = { Pushed: 'good', Reviewing: 'warn', Processing: 'info', Draft: 'muted', Cancelled: 'bad' }[s] || 'muted';
-			return `<span class="cfh-pill ${tone}">${this.esc(s || '—')}</span>`;
+			const tone =
+				{
+					Pushed: "good",
+					Reviewing: "warn",
+					Processing: "info",
+					Draft: "muted",
+					Cancelled: "bad",
+				}[s] || "muted";
+			return `<span class="cfh-pill ${tone}">${this.esc(s || "—")}</span>`;
 		};
 		$i.html(`<div class="cfh-table-wrap"><table class="cfh-table">
-			<thead><tr><th>${__('File')}</th><th>${__('Bank')}</th><th>${__('Status')}</th><th class="r">${__('Rows')}</th><th class="r">${__('Mapped')}</th><th class="r">${__('Unmapped')}</th><th>${__('Imported')}</th></tr></thead>
-			<tbody>${rows.map((r) => `
-				<tr data-form="${this.esc('Bank Statement Import::' + r.name)}">
-					<td><div class="cfh-file"><span class="cfh-file-name">${this.esc(r.title || r.name)}</span><span class="cfh-file-sub">${this.esc(r.upload_type || '')} · ${this.esc(r.name)}</span></div></td>
-					<td class="nw">${this.esc(r.default_bank || '—')}</td>
+			<thead><tr><th>${__("File")}</th><th>${__("Bank")}</th><th>${__("Status")}</th><th class="r">${__(
+			"Rows"
+		)}</th><th class="r">${__("Mapped")}</th><th class="r">${__("Unmapped")}</th><th>${__(
+			"Imported"
+		)}</th></tr></thead>
+			<tbody>${rows
+				.map(
+					(r) => `
+				<tr data-form="${this.esc("Bank Statement Import::" + r.name)}">
+					<td><div class="cfh-file"><span class="cfh-file-name">${this.esc(
+						r.title || r.name
+					)}</span><span class="cfh-file-sub">${this.esc(
+						r.upload_type || ""
+					)} · ${this.esc(r.name)}</span></div></td>
+					<td class="nw">${this.esc(r.default_bank || "—")}</td>
 					<td>${pill(r.status)}</td>
 					<td class="r">${this.num(r.total_rows)}</td>
 					<td class="r">${this.num(r.mapped_count)}</td>
-					<td class="r ${r.unmapped_count ? 'warn-txt' : ''}">${this.num(r.unmapped_count)}</td>
-					<td class="nw">${this.esc(r.import_date ? frappe.datetime.prettyDate(r.import_date) : '—')}</td>
-				</tr>`).join('')}</tbody></table></div>`);
+					<td class="r ${r.unmapped_count ? "warn-txt" : ""}">${this.num(r.unmapped_count)}</td>
+					<td class="nw">${this.esc(r.import_date ? frappe.datetime.prettyDate(r.import_date) : "—")}</td>
+				</tr>`
+				)
+				.join("")}</tbody></table></div>`);
 	}
 
 	// ── styles ──────────────────────────────────────────────────────────────
 	inject_styles() {
-		if (document.getElementById('cfh-styles')) return;
-		$('<style id="cfh-styles">').text(`
+		if (document.getElementById("cfh-styles")) return;
+		$('<style id="cfh-styles">')
+			.text(
+				`
   .cfh-host { background: transparent !important; box-shadow: none !important; border: 0 !important; }
   .cfh-wrap { padding: 28px 32px 64px; max-width: 1440px; margin: 0 auto; color: var(--ink-700, #3D4859);
     --cfh-in: #335FFF; --cfh-out: #eb6834; }
@@ -480,6 +779,8 @@ class CashflowHome {
     .cfh-wrap { padding: 16px 16px 48px; }
     .cfh-kpis, .cfh-flow { grid-template-columns: 1fr; } .cfh-actions { grid-template-columns: 1fr; }
   }
-`).appendTo('head');
+`
+			)
+			.appendTo("head");
 	}
 }

@@ -1,5 +1,6 @@
 """Step 3 of the report: Gemini writes the committee commentary from the
 figures snapshot. It may quote figures but never invents or recalculates them."""
+
 import json
 
 import frappe
@@ -34,9 +35,16 @@ Return exactly this JSON:
 }"""
 
 NARRATIVE_KEYS = [
-	"executive_summary", "key_highlights", "key_concerns", "portfolio_commentary",
-	"transactions_commentary", "performance_commentary", "fund_notes",
-	"pipeline_commentary", "discussion_points", "decisions_required",
+	"executive_summary",
+	"key_highlights",
+	"key_concerns",
+	"portfolio_commentary",
+	"transactions_commentary",
+	"performance_commentary",
+	"fund_notes",
+	"pipeline_commentary",
+	"discussion_points",
+	"decisions_required",
 ]
 
 
@@ -46,11 +54,19 @@ def generate_narrative(snapshot):
 	result, _usage = openrouter.chat_json(
 		settings.narrative_model,
 		SYSTEM_PROMPT,
-		"Data for the period " + data["period"]["label"] + ":\n" + json.dumps(data, ensure_ascii=False, default=str),
+		"Data for the period "
+		+ data["period"]["label"]
+		+ ":\n"
+		+ json.dumps(data, ensure_ascii=False, default=str),
 		temperature=0.3,
 	)
 	# Guarantee every section exists so the page/PDF never breaks on a missing key.
 	for k in NARRATIVE_KEYS:
 		if k not in result:
-			result[k] = [] if k in ("key_highlights", "key_concerns", "fund_notes", "discussion_points", "decisions_required") else ""
+			result[k] = (
+				[]
+				if k
+				in ("key_highlights", "key_concerns", "fund_notes", "discussion_points", "decisions_required")
+				else ""
+			)
 	return {k: result[k] for k in NARRATIVE_KEYS}

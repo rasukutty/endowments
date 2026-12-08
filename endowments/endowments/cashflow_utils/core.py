@@ -5,15 +5,29 @@ Kept free of Frappe Document objects so the same functions can run both
 inside a Document.validate() and inside a pure-python preview (no DB writes)
 during the Review step of the Bank Statement Upload wizard.
 """
+
 import hashlib
 import re
 from difflib import SequenceMatcher
 
 # The 16 business columns of the source APT Cash Flow excel, in order.
 APT_CASHFLOW_COLUMNS = [
-	"Bank", "Period", "DATE", "Particulars", "DEBIT AMT", "CREDIT AMT", "Total",
-	"Asset Nature", "Category", "ISIN", "New MIS", "Type", "Sub-Cat",
-	"Transaction Category", "Amount", "Amount with sign",
+	"Bank",
+	"Period",
+	"DATE",
+	"Particulars",
+	"DEBIT AMT",
+	"CREDIT AMT",
+	"Total",
+	"Asset Nature",
+	"Category",
+	"ISIN",
+	"New MIS",
+	"Type",
+	"Sub-Cat",
+	"Transaction Category",
+	"Amount",
+	"Amount with sign",
 ]
 
 # Structurally required - a row without these cannot be reasoned about at all.
@@ -77,13 +91,15 @@ def text_similarity(a, b):
 
 def compute_row_hash(bank, date, particulars, debit_amt, credit_amt):
 	"""Level 2 exact-match key: Bank + Date + full Particulars text + Debit + Credit."""
-	key = "|".join([
-		normalize_text(bank),
-		str(date or ""),
-		normalize_text(particulars),
-		f"{float(debit_amt or 0):.2f}",
-		f"{float(credit_amt or 0):.2f}",
-	])
+	key = "|".join(
+		[
+			normalize_text(bank),
+			str(date or ""),
+			normalize_text(particulars),
+			f"{float(debit_amt or 0):.2f}",
+			f"{float(credit_amt or 0):.2f}",
+		]
+	)
 	return hashlib.sha1(key.encode("utf-8")).hexdigest()
 
 

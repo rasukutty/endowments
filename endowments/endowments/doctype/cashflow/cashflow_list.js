@@ -19,8 +19,12 @@ frappe.listview_settings["Cashflow"] = {
 
 	onload: function (listview) {
 		listview.page.add_inner_button(__("All"), () => listview.filter_area.clear());
-		listview.page.add_inner_button(__("Needs Review"), () => frappe.set_route("cashflow-needs-review"));
-		listview.page.add_inner_button(__("Duplicate Review"), () => frappe.set_route("cashflow-duplicate-review"));
+		listview.page.add_inner_button(__("Needs Review"), () =>
+			frappe.set_route("cashflow-needs-review")
+		);
+		listview.page.add_inner_button(__("Duplicate Review"), () =>
+			frappe.set_route("cashflow-duplicate-review")
+		);
 		listview.page.add_inner_button(__("Unclassified"), () =>
 			listview.filter_area.add([["Cashflow", "classification_status", "=", "Unclassified"]])
 		);
@@ -64,7 +68,10 @@ function cashflow_bulk_action(listview, action) {
 		args: { names: JSON.stringify(names) },
 		freeze: true,
 		callback: () => {
-			frappe.show_alert({ message: __("Updated {0} record(s)", [names.length]), indicator: "green" });
+			frappe.show_alert({
+				message: __("Updated {0} record(s)", [names.length]),
+				indicator: "green",
+			});
 			listview.refresh();
 		},
 	});

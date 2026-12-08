@@ -37,8 +37,12 @@ class Transactions(Document):
 		quoted per 100 of face value) keep it unless those numbers change."""
 		if not flt(self.quantity):
 			return
-		changed = self.is_new() or not flt(self.unit_cost) \
-			or self.has_value_changed("quantity") or self.has_value_changed("total_cost")
+		changed = (
+			self.is_new()
+			or not flt(self.unit_cost)
+			or self.has_value_changed("quantity")
+			or self.has_value_changed("total_cost")
+		)
 		if changed:
 			self.unit_cost = unit_cost_for(self.total_cost, self.quantity)
 
@@ -78,8 +82,20 @@ def _cashflow_entry(doc):
 	legs = frappe.get_list(
 		"Transactions",
 		filters={"cashflow_reference": ref},
-		fields=["name", "transaction_date", "fund_name", "isin", "entity", "new_mis", "sub_cat",
-			"transaction_type", "quantity", "unit_cost", "value_at_cost", "total_cost"],
+		fields=[
+			"name",
+			"transaction_date",
+			"fund_name",
+			"isin",
+			"entity",
+			"new_mis",
+			"sub_cat",
+			"transaction_type",
+			"quantity",
+			"unit_cost",
+			"value_at_cost",
+			"total_cost",
+		],
 		order_by="creation asc",
 		limit=20,
 	)
@@ -89,9 +105,14 @@ def _cashflow_entry(doc):
 
 	cashflow = {"name": ref}
 	if frappe.has_permission("Cashflow", "read", doc=ref) and frappe.db.exists("Cashflow", ref):
-		cashflow.update(frappe.db.get_value(
-			"Cashflow", ref,
-			["date", "bank", "particulars", "amount_with_sign", "transaction_category"], as_dict=True))
+		cashflow.update(
+			frappe.db.get_value(
+				"Cashflow",
+				ref,
+				["date", "bank", "particulars", "amount_with_sign", "transaction_category"],
+				as_dict=True,
+			)
+		)
 	return {"cashflow": cashflow, "legs": legs}
 
 
@@ -109,8 +130,20 @@ def _holding_summary(doc):
 	rows = frappe.get_list(
 		"Transactions",
 		filters=filters,
-		fields=["name", "transaction_date", "transaction_type", "quantity", "unit_cost", "value_at_cost", "total_cost",
-			"fund_name", "isin", "entity", "new_mis", "sub_cat"],
+		fields=[
+			"name",
+			"transaction_date",
+			"transaction_type",
+			"quantity",
+			"unit_cost",
+			"value_at_cost",
+			"total_cost",
+			"fund_name",
+			"isin",
+			"entity",
+			"new_mis",
+			"sub_cat",
+		],
 		order_by="transaction_date desc, name desc",
 		limit=_RELATED_LIMIT,
 	)
@@ -118,7 +151,9 @@ def _holding_summary(doc):
 	by_type = {}
 	for r in rows:
 		t = (r.transaction_type or "").strip() or "(No type)"
-		s = by_type.setdefault(t, {"type": t, "count": 0, "total_cost": 0.0, "value_at_cost": 0.0, "quantity": 0.0})
+		s = by_type.setdefault(
+			t, {"type": t, "count": 0, "total_cost": 0.0, "value_at_cost": 0.0, "quantity": 0.0}
+		)
 		s["count"] += 1
 		s["total_cost"] += float(r.total_cost or 0)
 		s["value_at_cost"] += float(r.value_at_cost or 0)
@@ -155,8 +190,15 @@ def _recent_with_current(rows, current):
 # Data fields shown as filters on the Transactions list that get a dropdown
 # of their existing values (transactions_list.js). Allowlist: only these.
 FILTER_OPTION_FIELDS = (
-	"entity", "type", "new_mis1", "new_mis", "sub_cat", "fund_name", "conc",
-	"transaction_type", "transaction_category",
+	"entity",
+	"type",
+	"new_mis1",
+	"new_mis",
+	"sub_cat",
+	"fund_name",
+	"conc",
+	"transaction_type",
+	"transaction_category",
 )
 _MAX_OPTIONS = 2000
 

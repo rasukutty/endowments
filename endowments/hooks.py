@@ -27,6 +27,7 @@ add_to_apps_screen = [
 # Includes in <head>
 # ------------------
 
+
 # include js, css files in header of desk.html
 # app_include_css = "/assets/endowments/css/endowments.css"
 def _versioned(path):
@@ -36,6 +37,7 @@ def _versioned(path):
 	# The file's mtime changes the URL whenever the file changes (picked up
 	# after `bench clear-cache` / a deploy).
 	import os
+
 	try:
 		mtime = int(os.path.getmtime(os.path.join(os.path.dirname(__file__), "public", path)))
 	except OSError:
@@ -143,7 +145,7 @@ app_include_js = [
 # }
 
 has_permission = {
-    "File": "endowments.endowments.doctype.fund_document.fund_document.has_file_permission",
+	"File": "endowments.endowments.doctype.fund_document.fund_document.has_file_permission",
 }
 
 # DocType Class
@@ -170,9 +172,7 @@ has_permission = {
 # ---------------
 
 scheduler_events = {
-	"all": [
-		"endowments.utils.email_fetcher.fetch_emails_scheduled"
-	],
+	"all": ["endowments.utils.email_fetcher.fetch_emails_scheduled"],
 }
 
 # Testing
@@ -262,6 +262,7 @@ after_migrate = [
 	"endowments.endowments.cashflow_utils.setup.merge_cashflow_shortcuts_into_sidebar",
 ]
 
+
 # "Workspace Sidebar" only exists on newer Frappe versions - importing it
 # crashes fixture sync entirely (ModuleNotFoundError) on a site that can't
 # actually use that doctype, taking down `bench migrate` for every fixture
@@ -272,26 +273,34 @@ after_migrate = [
 # intermediate package segment doesn't exist), so this is wrapped in
 # try/except rather than trusted to fail quietly.
 def _workspace_sidebar_importable():
-    import importlib.util
+	import importlib.util
 
-    for candidate in ("frappe.core.doctype.workspace_sidebar.workspace_sidebar",
-                       "frappe.desk.doctype.workspace_sidebar.workspace_sidebar"):
-        try:
-            if importlib.util.find_spec(candidate):
-                return True
-        except (ImportError, ModuleNotFoundError, ValueError):
-            continue
-    return False
+	for candidate in (
+		"frappe.core.doctype.workspace_sidebar.workspace_sidebar",
+		"frappe.desk.doctype.workspace_sidebar.workspace_sidebar",
+	):
+		try:
+			if importlib.util.find_spec(candidate):
+				return True
+		except (ImportError, ModuleNotFoundError, ValueError):
+			continue
+	return False
 
 
 _fixtures = [
-    "Workspace",
-    "Asset Head Sub Head",
-    "Current Fund Status",
-    "Fund Document Category",
-    {"doctype": "Role", "filters": [["name", "in", ["Cashflow Manager", "Cashflow Reviewer", "Cashflow Viewer"]]]},
-    {"doctype": "Number Card", "filters": [["module", "=", "endowments"], ["document_type", "=", "Cashflow"]]},
+	"Workspace",
+	"Asset Head Sub Head",
+	"Current Fund Status",
+	"Fund Document Category",
+	{
+		"doctype": "Role",
+		"filters": [["name", "in", ["Cashflow Manager", "Cashflow Reviewer", "Cashflow Viewer"]]],
+	},
+	{
+		"doctype": "Number Card",
+		"filters": [["module", "=", "endowments"], ["document_type", "=", "Cashflow"]],
+	},
 ]
 if _workspace_sidebar_importable():
-    _fixtures.insert(0, "Workspace Sidebar")
+	_fixtures.insert(0, "Workspace Sidebar")
 fixtures = _fixtures

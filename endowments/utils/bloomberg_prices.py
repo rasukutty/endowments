@@ -57,7 +57,9 @@ def get_bloomberg_tickers():
 			last_dates[t.upper()] = (t, row.last_date)
 
 	candidates = list(ALWAYS_INCLUDE)
-	candidates += frappe.get_all("Transaction", filters={"ticker": ["is", "set"]}, pluck="ticker", distinct=True)
+	candidates += frappe.get_all(
+		"Transaction", filters={"ticker": ["is", "set"]}, pluck="ticker", distinct=True
+	)
 	candidates += frappe.get_all("ISIN Ticker", filters={"ticker": ["is", "set"]}, pluck="ticker")
 
 	for c in candidates:

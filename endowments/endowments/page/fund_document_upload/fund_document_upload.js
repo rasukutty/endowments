@@ -1,14 +1,18 @@
-frappe.pages['fund-document-upload'].on_page_load = function(wrapper) {
+frappe.pages["fund-document-upload"].on_page_load = function (wrapper) {
+	/* ── Load Inter font from Google Fonts (if not already loaded) ── */
+	if (!document.getElementById("fdu-inter-font")) {
+		$('<link id="fdu-inter-font" rel="stylesheet">')
+			.attr(
+				"href",
+				"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+			)
+			.appendTo("head");
+	}
 
-/* ── Load Inter font from Google Fonts (if not already loaded) ── */
-if (!document.getElementById('fdu-inter-font')) {
-    $('<link id="fdu-inter-font" rel="stylesheet">')
-        .attr('href', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap')
-        .appendTo('head');
-}
-
-/* ── Override Frappe's container constraints for this page ── */
-$('<style id="fdu-layout-override">').text(`
+	/* ── Override Frappe's container constraints for this page ── */
+	$('<style id="fdu-layout-override">')
+		.text(
+			`
   .page-content-wrapper,
   .page-content-wrapper > .container,
   .page-content-wrapper > .container-fluid,
@@ -20,9 +24,13 @@ $('<style id="fdu-layout-override">').text(`
     padding-left: 0 !important;
     padding-right: 0 !important;
   }
-`).appendTo('head');
+`
+		)
+		.appendTo("head");
 
-$('<style id="fdu-styles">').text(`
+	$('<style id="fdu-styles">')
+		.text(
+			`
   /* ── TOKENS ─────────────────────────────────────────── */
   :root {
     --blue:      #3b82f6;
@@ -552,29 +560,37 @@ $('<style id="fdu-styles">').text(`
     .fdu-actions { flex-direction: column; }
     .fdu-btn { justify-content: center; }
   }
-`).appendTo('head');
+`
+		)
+		.appendTo("head");
 
-/* ── Force parent wrappers to be full-width via JS ── */
-$(wrapper).css({ 'max-width': '100%', 'padding': '0' });
-$(wrapper).parents('.page-content, .container, .container-fluid').css({
-    'max-width': '100%', 'width': '100%', 'padding-left': '0', 'padding-right': '0'
-});
+	/* ── Force parent wrappers to be full-width via JS ── */
+	$(wrapper).css({ "max-width": "100%", padding: "0" });
+	$(wrapper).parents(".page-content, .container, .container-fluid").css({
+		"max-width": "100%",
+		width: "100%",
+		"padding-left": "0",
+		"padding-right": "0",
+	});
 
-const page = frappe.ui.make_app_page({
-    parent: wrapper,
-    title: 'Fund Document Upload',
-    single_column: true
-});
-page.add_action_item('View Dashboard', () => frappe.set_route('fund-document-dashboard'));
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: "Fund Document Upload",
+		single_column: true,
+	});
+	page.add_action_item("View Dashboard", () => frappe.set_route("fund-document-dashboard"));
 
-/* Also override after page renders */
-setTimeout(() => {
-    $(wrapper).parents('.page-content, .container, .container-fluid').css({
-        'max-width': '100%', 'width': '100%', 'padding-left': '0', 'padding-right': '0'
-    });
-}, 100);
+	/* Also override after page renders */
+	setTimeout(() => {
+		$(wrapper).parents(".page-content, .container, .container-fluid").css({
+			"max-width": "100%",
+			width: "100%",
+			"padding-left": "0",
+			"padding-right": "0",
+		});
+	}, 100);
 
-page.main.html(`
+	page.main.html(`
 <div class="fdu-wrap">
 
   <!-- PAGE HEADER -->
@@ -747,186 +763,247 @@ page.main.html(`
 </div><!-- /.fdu-wrap -->
 `);
 
-// ── STATE ────────────────────────────────────────────────────────────────────
-let selectedFiles   = [];
-let validFiles      = [];
-let invalidFiles    = [];
-let categoriesFound = [];
+	// ── STATE ────────────────────────────────────────────────────────────────────
+	let selectedFiles = [];
+	let validFiles = [];
+	let invalidFiles = [];
+	let categoriesFound = [];
 
-// ── FILE SELECTION ───────────────────────────────────────────────────────────
-$('#fdu-dropzone').on('click', function(e) {
-    if (e.target.id !== 'fdu-file-input') document.getElementById('fdu-file-input').click();
-});
-$('#fdu-file-input').on('change', function() {
-    selectedFiles = Array.from(this.files);
-    if (selectedFiles.length) parseAndValidate();
-});
+	// ── FILE SELECTION ───────────────────────────────────────────────────────────
+	$("#fdu-dropzone").on("click", function (e) {
+		if (e.target.id !== "fdu-file-input") document.getElementById("fdu-file-input").click();
+	});
+	$("#fdu-file-input").on("change", function () {
+		selectedFiles = Array.from(this.files);
+		if (selectedFiles.length) parseAndValidate();
+	});
 
-const dz = document.getElementById('fdu-dropzone');
-dz.addEventListener('dragover',  e => { e.preventDefault(); $(dz).addClass('dragover'); });
-dz.addEventListener('dragleave', ()  => $(dz).removeClass('dragover'));
-dz.addEventListener('drop', e => {
-    e.preventDefault(); $(dz).removeClass('dragover');
-    selectedFiles = Array.from(e.dataTransfer.files);
-    if (selectedFiles.length) parseAndValidate();
-});
+	const dz = document.getElementById("fdu-dropzone");
+	dz.addEventListener("dragover", (e) => {
+		e.preventDefault();
+		$(dz).addClass("dragover");
+	});
+	dz.addEventListener("dragleave", () => $(dz).removeClass("dragover"));
+	dz.addEventListener("drop", (e) => {
+		e.preventDefault();
+		$(dz).removeClass("dragover");
+		selectedFiles = Array.from(e.dataTransfer.files);
+		if (selectedFiles.length) parseAndValidate();
+	});
 
-// ── PARSE & VALIDATE ─────────────────────────────────────────────────────────
-const MONTH_TO_QUARTER = {
-    'Jan':'Q4','Feb':'Q4','Mar':'Q4',
-    'Apr':'Q1','May':'Q1','Jun':'Q1',
-    'Jul':'Q2','Aug':'Q2','Sep':'Q2',
-    'Oct':'Q3','Nov':'Q3','Dec':'Q3',
-};
+	// ── PARSE & VALIDATE ─────────────────────────────────────────────────────────
+	const MONTH_TO_QUARTER = {
+		Jan: "Q4",
+		Feb: "Q4",
+		Mar: "Q4",
+		Apr: "Q1",
+		May: "Q1",
+		Jun: "Q1",
+		Jul: "Q2",
+		Aug: "Q2",
+		Sep: "Q2",
+		Oct: "Q3",
+		Nov: "Q3",
+		Dec: "Q3",
+	};
 
-function _showParseLoader(title, sub) {
-    $('#fdu-parse-loader').addClass('active');
-    $('#fdu-parse-title').text(title || 'Analysing filenames…');
-    $('#fdu-parse-sub').text(sub   || 'Parsing fields and checking for duplicates');
-    $('#fdu-parse-count').text(selectedFiles.length.toLocaleString('en-IN'));
-}
-function _hideParseLoader() {
-    $('#fdu-parse-loader').removeClass('active');
-    $('#fdu-parse-count').text('');
-}
+	function _showParseLoader(title, sub) {
+		$("#fdu-parse-loader").addClass("active");
+		$("#fdu-parse-title").text(title || "Analysing filenames…");
+		$("#fdu-parse-sub").text(sub || "Parsing fields and checking for duplicates");
+		$("#fdu-parse-count").text(selectedFiles.length.toLocaleString("en-IN"));
+	}
+	function _hideParseLoader() {
+		$("#fdu-parse-loader").removeClass("active");
+		$("#fdu-parse-count").text("");
+	}
 
-function parseAndValidate() {
-    _showParseLoader(
-        `Parsing ${selectedFiles.length.toLocaleString('en-IN')} file${selectedFiles.length !== 1 ? 's' : ''}…`,
-        'Extracting fund, period and category from filenames'
-    );
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.parse_filenames',
-        args: { filenames: JSON.stringify(selectedFiles.map(f => f.name)), assign_quarter: 1 },
-        callback: r => {
-            const results   = r.message.files;
-            categoriesFound = r.message.categories_found;
-            validFiles = []; invalidFiles = [];
+	function parseAndValidate() {
+		_showParseLoader(
+			`Parsing ${selectedFiles.length.toLocaleString("en-IN")} file${
+				selectedFiles.length !== 1 ? "s" : ""
+			}…`,
+			"Extracting fund, period and category from filenames"
+		);
+		frappe.call({
+			method: "endowments.endowments.page.fund_document_upload.fund_document_api.parse_filenames",
+			args: {
+				filenames: JSON.stringify(selectedFiles.map((f) => f.name)),
+				assign_quarter: 1,
+			},
+			callback: (r) => {
+				const results = r.message.files;
+				categoriesFound = r.message.categories_found;
+				validFiles = [];
+				invalidFiles = [];
 
-            // Step 1: auto-derive quarter from month where missing
-            results.forEach(p => {
-                if (!p.quarter && p.month) {
-                    const m = p.month.charAt(0).toUpperCase() + p.month.slice(1).toLowerCase();
-                    p.quarter = MONTH_TO_QUARTER[m] || '';
-                }
-            });
+				// Step 1: auto-derive quarter from month where missing
+				results.forEach((p) => {
+					if (!p.quarter && p.month) {
+						const m = p.month.charAt(0).toUpperCase() + p.month.slice(1).toLowerCase();
+						p.quarter = MONTH_TO_QUARTER[m] || "";
+					}
+				});
 
-            // Step 2: detect within-batch combination duplicates
-            const batchKeys = {};
-            results.forEach(p => {
-                const key = [
-                    p.current_fund_status||'', p.asset_head_shortcode||'',
-                    p.sub_head_name||'', p.fund_name||'', p.financial_year||'',
-                    p.quarter||'', p.month||'', p.category||'', p.file_reference||'',
-                    (p.file_extension||'').toLowerCase()
-                ].join('|');
-                batchKeys[key] = (batchKeys[key] || 0) + 1;
-            });
+				// Step 2: detect within-batch combination duplicates
+				const batchKeys = {};
+				results.forEach((p) => {
+					const key = [
+						p.current_fund_status || "",
+						p.asset_head_shortcode || "",
+						p.sub_head_name || "",
+						p.fund_name || "",
+						p.financial_year || "",
+						p.quarter || "",
+						p.month || "",
+						p.category || "",
+						p.file_reference || "",
+						(p.file_extension || "").toLowerCase(),
+					].join("|");
+					batchKeys[key] = (batchKeys[key] || 0) + 1;
+				});
 
-            // Step 3: check combination uniqueness against DB (single API call)
-            _showParseLoader(
-                'Checking for duplicates…',
-                `Comparing ${results.length.toLocaleString('en-IN')} files against existing records`
-            );
-            frappe.call({
-                method: 'endowments.endowments.page.fund_document_upload.fund_document_api.check_duplicate_combinations',
-                args: { records: JSON.stringify(results) },
-                callback: dr => {
-                    const dbDuplicates = new Set(dr.message || []);
+				// Step 3: check combination uniqueness against DB (single API call)
+				_showParseLoader(
+					"Checking for duplicates…",
+					`Comparing ${results.length.toLocaleString(
+						"en-IN"
+					)} files against existing records`
+				);
+				frappe.call({
+					method: "endowments.endowments.page.fund_document_upload.fund_document_api.check_duplicate_combinations",
+					args: { records: JSON.stringify(results) },
+					callback: (dr) => {
+						const dbDuplicates = new Set(dr.message || []);
 
-                    results.forEach((parsed, i) => {
-                        const reasons     = [];
-                        const reviewReasons = [];
+						results.forEach((parsed, i) => {
+							const reasons = [];
+							const reviewReasons = [];
 
-                        // Combination key for within-batch duplicate check
-                        const batchKey = [
-                            parsed.current_fund_status||'', parsed.asset_head_shortcode||'',
-                            parsed.sub_head_name||'', parsed.fund_name||'', parsed.financial_year||'',
-                            parsed.quarter||'', parsed.month||'', parsed.category||'', parsed.file_reference||'',
-                            (parsed.file_extension||'').toLowerCase()
-                        ].join('|');
+							// Combination key for within-batch duplicate check
+							const batchKey = [
+								parsed.current_fund_status || "",
+								parsed.asset_head_shortcode || "",
+								parsed.sub_head_name || "",
+								parsed.fund_name || "",
+								parsed.financial_year || "",
+								parsed.quarter || "",
+								parsed.month || "",
+								parsed.category || "",
+								parsed.file_reference || "",
+								(parsed.file_extension || "").toLowerCase(),
+							].join("|");
 
-                        if (dbDuplicates.has(parsed.original_filename)) {
-                            // Duplicate combination already exists in DB
-                            reasons.push('Duplicate — a record with the same combination already exists');
-                        } else if (batchKeys[batchKey] > 1) {
-                            // Duplicate within this upload batch
-                            reasons.push('Duplicate — same combination appears multiple times in this batch');
-                        } else if (parsed.invalid_combination) {
-                            // Invalid Asset Head ↔ Sub Head mapping → import as Needs Review automatically
-                            reviewReasons.push(`Invalid mapping: ${parsed.invalid_combination_msg}`);
-                        } else {
-                            // Core required fields (must have to import at all)
-                            if (!parsed.fund_name)      reasons.push('Missing fund name');
-                            if (!parsed.financial_year) reasons.push('Missing financial year');
-                            if (!parsed.month)          reasons.push('Missing month');
-                            if (!parsed.category)       reasons.push('Missing category');
+							if (dbDuplicates.has(parsed.original_filename)) {
+								// Duplicate combination already exists in DB
+								reasons.push(
+									"Duplicate — a record with the same combination already exists"
+								);
+							} else if (batchKeys[batchKey] > 1) {
+								// Duplicate within this upload batch
+								reasons.push(
+									"Duplicate — same combination appears multiple times in this batch"
+								);
+							} else if (parsed.invalid_combination) {
+								// Invalid Asset Head ↔ Sub Head mapping → import as Needs Review automatically
+								reviewReasons.push(
+									`Invalid mapping: ${parsed.invalid_combination_msg}`
+								);
+							} else {
+								// Core required fields (must have to import at all)
+								if (!parsed.fund_name) reasons.push("Missing fund name");
+								if (!parsed.financial_year) reasons.push("Missing financial year");
+								if (!parsed.month) reasons.push("Missing month");
+								if (!parsed.category) reasons.push("Missing category");
 
-                            // New-format required fields — missing = import as Needs Review
-                            if (!parsed.current_fund_status) reviewReasons.push('Missing status');
-                            if (!parsed.asset_head_shortcode) reviewReasons.push('Missing asset head');
-                            if (!parsed.sub_head_name)        reviewReasons.push('Missing sub head');
-                        }
+								// New-format required fields — missing = import as Needs Review
+								if (!parsed.current_fund_status)
+									reviewReasons.push("Missing status");
+								if (!parsed.asset_head_shortcode)
+									reviewReasons.push("Missing asset head");
+								if (!parsed.sub_head_name) reviewReasons.push("Missing sub head");
+							}
 
-                        parsed._reviewReasons = reviewReasons;
+							parsed._reviewReasons = reviewReasons;
 
-                        if (!reasons.length) validFiles.push({ ...parsed, file: selectedFiles[i] });
-                        else                 invalidFiles.push({ ...parsed, file: selectedFiles[i], reasons: reasons.join(', ') });
-                    });
+							if (!reasons.length)
+								validFiles.push({ ...parsed, file: selectedFiles[i] });
+							else
+								invalidFiles.push({
+									...parsed,
+									file: selectedFiles[i],
+									reasons: reasons.join(", "),
+								});
+						});
 
-                    _hideParseLoader();
-                    if (categoriesFound.length) showCategorySetup();
-                    else                        showPreview();
-                }
-            });
-        }
-    });
-}
+						_hideParseLoader();
+						if (categoriesFound.length) showCategorySetup();
+						else showPreview();
+					},
+				});
+			},
+		});
+	}
 
-// ── CATEGORY SETUP ───────────────────────────────────────────────────────────
-function showCategorySetup() {
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.get_categories',
-        callback: r => {
-            const existing = {};
-            (r.message || []).forEach(c => existing[c.category_code] = c.category_name);
-            const newCodes = categoriesFound.filter(c => !existing[c] || !existing[c].trim());
-            if (!newCodes.length) { showPreview(); return; }
-            const tbody = $('#fdu-cat-tbody');
-            tbody.empty();
-            newCodes.forEach(code => {
-                tbody.append(`<tr>
+	// ── CATEGORY SETUP ───────────────────────────────────────────────────────────
+	function showCategorySetup() {
+		frappe.call({
+			method: "endowments.endowments.page.fund_document_upload.fund_document_api.get_categories",
+			callback: (r) => {
+				const existing = {};
+				(r.message || []).forEach((c) => (existing[c.category_code] = c.category_name));
+				const newCodes = categoriesFound.filter(
+					(c) => !existing[c] || !existing[c].trim()
+				);
+				if (!newCodes.length) {
+					showPreview();
+					return;
+				}
+				const tbody = $("#fdu-cat-tbody");
+				tbody.empty();
+				newCodes.forEach((code) => {
+					tbody.append(`<tr>
                     <td><span class="fdu-code-pill">${code}</span></td>
-                    <td><input type="text" data-code="${code}" placeholder="e.g. Statement of Account" value="${existing[code]||''}"></td>
+                    <td><input type="text" data-code="${code}" placeholder="e.g. Statement of Account" value="${
+						existing[code] || ""
+					}"></td>
                 </tr>`);
-            });
-            $('#fdu-cat-section').show();
-        }
-    });
-}
+				});
+				$("#fdu-cat-section").show();
+			},
+		});
+	}
 
-$('#btn-save-cats').on('click', () => {
-    const promises = [];
-    $('#fdu-cat-tbody input').each(function() {
-        const val = $(this).val().trim();
-        if (val) promises.push(frappe.call({
-            method: 'endowments.endowments.page.fund_document_upload.fund_document_api.create_category',
-            args: { category_code: $(this).data('code'), category_name: val },
-        }));
-    });
-    Promise.all(promises).then(() => { $('#fdu-cat-section').hide(); showPreview(); });
-});
+	$("#btn-save-cats").on("click", () => {
+		const promises = [];
+		$("#fdu-cat-tbody input").each(function () {
+			const val = $(this).val().trim();
+			if (val)
+				promises.push(
+					frappe.call({
+						method: "endowments.endowments.page.fund_document_upload.fund_document_api.create_category",
+						args: { category_code: $(this).data("code"), category_name: val },
+					})
+				);
+		});
+		Promise.all(promises).then(() => {
+			$("#fdu-cat-section").hide();
+			showPreview();
+		});
+	});
 
-// ── PREVIEW ──────────────────────────────────────────────────────────────────
-function showPreview() {
-    // Split valid files into fully-parsed vs needs-review (missing new-format fields)
-    const fullyParsed  = validFiles.filter(f => !f._reviewReasons || !f._reviewReasons.length);
-    const needsReview  = validFiles.filter(f =>  f._reviewReasons &&  f._reviewReasons.length);
-    const dupCount  = invalidFiles.filter(f => f.reasons.includes('Duplicate')).length;
-    const nonDupCnt = invalidFiles.filter(f => !f.reasons.includes('Duplicate')).length;
-    const reviewCnt = needsReview.length + nonDupCnt;
+	// ── PREVIEW ──────────────────────────────────────────────────────────────────
+	function showPreview() {
+		// Split valid files into fully-parsed vs needs-review (missing new-format fields)
+		const fullyParsed = validFiles.filter(
+			(f) => !f._reviewReasons || !f._reviewReasons.length
+		);
+		const needsReview = validFiles.filter((f) => f._reviewReasons && f._reviewReasons.length);
+		const dupCount = invalidFiles.filter((f) => f.reasons.includes("Duplicate")).length;
+		const nonDupCnt = invalidFiles.filter((f) => !f.reasons.includes("Duplicate")).length;
+		const reviewCnt = needsReview.length + nonDupCnt;
 
-    $('#fdu-summary-bar').html(`
+		$("#fdu-summary-bar").html(`
       <div class="fdu-stat ok">
         <div class="fdu-stat-val">${fullyParsed.length}</div>
         <div class="fdu-stat-lbl">Fully Parsed</div>
@@ -945,326 +1022,430 @@ function showPreview() {
       </div>
     `);
 
-    // ── Fully parsed (green table) ──────────────────────────────────────────
-    $('#valid-title').html(`✅ ${fullyParsed.length} file${fullyParsed.length!==1?'s':''} fully parsed`);
-    const vtbody = $('#fdu-valid-tbody');
-    vtbody.empty();
-    fullyParsed.forEach(f => {
-        vtbody.append(`<tr class="valid-row">
+		// ── Fully parsed (green table) ──────────────────────────────────────────
+		$("#valid-title").html(
+			`✅ ${fullyParsed.length} file${fullyParsed.length !== 1 ? "s" : ""} fully parsed`
+		);
+		const vtbody = $("#fdu-valid-tbody");
+		vtbody.empty();
+		fullyParsed.forEach((f) => {
+			vtbody.append(`<tr class="valid-row">
             <td title="${f.original_filename}">${f.original_filename}</td>
-            <td>${f.current_fund_status||'—'}</td>
-            <td>${f.asset_head_shortcode||'—'}</td>
-            <td>${f.sub_head_name||'—'}</td>
+            <td>${f.current_fund_status || "—"}</td>
+            <td>${f.asset_head_shortcode || "—"}</td>
+            <td>${f.sub_head_name || "—"}</td>
             <td>${f.fund_name}</td><td>${f.financial_year}</td>
-            <td>${f.quarter||''}</td><td>${f.month}</td>
-            <td>${f.category||'—'}</td><td>${f.file_reference||'—'}</td>
+            <td>${f.quarter || ""}</td><td>${f.month}</td>
+            <td>${f.category || "—"}</td><td>${f.file_reference || "—"}</td>
         </tr>`);
-    });
+		});
 
-    // ── Helper: build a full-detail row ────────────────────────────────────────
-    function _fullRow(f, badgeClass, label) {
-        const calYear = f.calendar_year || '—';
-        return `<tr class="invalid-row">
-            <td title="${f.original_filename}" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.original_filename}</td>
+		// ── Helper: build a full-detail row ────────────────────────────────────────
+		function _fullRow(f, badgeClass, label) {
+			const calYear = f.calendar_year || "—";
+			return `<tr class="invalid-row">
+            <td title="${
+				f.original_filename
+			}" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${
+				f.original_filename
+			}</td>
             <td><span class="fdu-badge ${badgeClass}" style="white-space:normal;max-width:280px">${label}</span></td>
-            <td>${f.current_fund_status||'—'}</td>
-            <td>${f.asset_head_shortcode||'—'}</td>
-            <td>${f.sub_head_name||'—'}</td>
-            <td>${f.fund_name||'—'}</td>
-            <td>${f.financial_year||'—'}</td>
-            <td>${f.month||'—'}</td>
+            <td>${f.current_fund_status || "—"}</td>
+            <td>${f.asset_head_shortcode || "—"}</td>
+            <td>${f.sub_head_name || "—"}</td>
+            <td>${f.fund_name || "—"}</td>
+            <td>${f.financial_year || "—"}</td>
+            <td>${f.month || "—"}</td>
             <td>${calYear}</td>
-            <td>${f.quarter||'—'}</td>
-            <td>${f.category||'—'}</td>
-            <td>${f.file_reference||'—'}</td>
+            <td>${f.quarter || "—"}</td>
+            <td>${f.category || "—"}</td>
+            <td>${f.file_reference || "—"}</td>
         </tr>`;
-    }
+		}
 
-    // ── Needs Review: missing/invalid fields ────────────────────────────────────
-    const nonDupInvalid = invalidFiles.filter(f => !f.reasons.includes('Duplicate'));
-    const allReviewFiles = [
-        ...needsReview.map(f => ({ ...f, _missingLabel: f._reviewReasons.join(', ') })),
-        ...nonDupInvalid.map(f => ({ ...f, _missingLabel: f.reasons })),
-    ];
-    const reviewTotal = allReviewFiles.length;
+		// ── Needs Review: missing/invalid fields ────────────────────────────────────
+		const nonDupInvalid = invalidFiles.filter((f) => !f.reasons.includes("Duplicate"));
+		const allReviewFiles = [
+			...needsReview.map((f) => ({ ...f, _missingLabel: f._reviewReasons.join(", ") })),
+			...nonDupInvalid.map((f) => ({ ...f, _missingLabel: f.reasons })),
+		];
+		const reviewTotal = allReviewFiles.length;
 
-    if (reviewTotal) {
-        $('#review-title').html(`⚠ ${reviewTotal} file${reviewTotal!==1?'s':''} will import as <b>Needs Review</b>`);
-        const rtbody = $('#fdu-review-tbody');
-        rtbody.empty();
-        allReviewFiles.forEach(f => {
-            rtbody.append(_fullRow(f, 'fdu-badge-warn', f._missingLabel));
-        });
-        $('#review-block').show();
-    } else {
-        $('#review-block').hide();
-    }
+		if (reviewTotal) {
+			$("#review-title").html(
+				`⚠ ${reviewTotal} file${
+					reviewTotal !== 1 ? "s" : ""
+				} will import as <b>Needs Review</b>`
+			);
+			const rtbody = $("#fdu-review-tbody");
+			rtbody.empty();
+			allReviewFiles.forEach((f) => {
+				rtbody.append(_fullRow(f, "fdu-badge-warn", f._missingLabel));
+			});
+			$("#review-block").show();
+		} else {
+			$("#review-block").hide();
+		}
 
-    // ── Duplicates (skipped) ───────────────────────────────────────────────────
-    const dupFiles = invalidFiles.filter(f => f.reasons.includes('Duplicate'));
-    if (dupFiles.length) {
-        $('#invalid-title').html(`🚫 ${dupFiles.length} duplicate${dupFiles.length!==1?'s':''} — same combination already exists, will be skipped`);
-        const itbody = $('#fdu-invalid-tbody');
-        itbody.empty();
-        dupFiles.forEach(f => {
-            itbody.append(_fullRow(f, 'fdu-badge-bad', f.reasons));
-        });
-        $('#invalid-block').show();
-        $('#btn-download-rejects').show();
-    } else {
-        $('#invalid-block').hide();
-        $('#btn-download-rejects').hide();
-    }
-    $('#fdu-preview-section').show();
-}
+		// ── Duplicates (skipped) ───────────────────────────────────────────────────
+		const dupFiles = invalidFiles.filter((f) => f.reasons.includes("Duplicate"));
+		if (dupFiles.length) {
+			$("#invalid-title").html(
+				`🚫 ${dupFiles.length} duplicate${
+					dupFiles.length !== 1 ? "s" : ""
+				} — same combination already exists, will be skipped`
+			);
+			const itbody = $("#fdu-invalid-tbody");
+			itbody.empty();
+			dupFiles.forEach((f) => {
+				itbody.append(_fullRow(f, "fdu-badge-bad", f.reasons));
+			});
+			$("#invalid-block").show();
+			$("#btn-download-rejects").show();
+		} else {
+			$("#invalid-block").hide();
+			$("#btn-download-rejects").hide();
+		}
+		$("#fdu-preview-section").show();
+	}
 
-// ── IMPORT ───────────────────────────────────────────────────────────────────
-$('#btn-import').on('click', async () => {
-    const allFilesToUpload = [
-        ...validFiles,
-        ...invalidFiles.filter(f => !f.reasons.includes('Duplicate')),
-    ];
-    if (!allFilesToUpload.length) {
-        frappe.msgprint({ title: 'Nothing to import', message: 'All files are duplicates, invalid, or skipped.', indicator: 'orange' });
-        return;
-    }
+	// ── IMPORT ───────────────────────────────────────────────────────────────────
+	$("#btn-import").on("click", async () => {
+		const allFilesToUpload = [
+			...validFiles,
+			...invalidFiles.filter((f) => !f.reasons.includes("Duplicate")),
+		];
+		if (!allFilesToUpload.length) {
+			frappe.msgprint({
+				title: "Nothing to import",
+				message: "All files are duplicates, invalid, or skipped.",
+				indicator: "orange",
+			});
+			return;
+		}
 
-    $('#btn-import').prop('disabled', true).text('Uploading…');
-    $('#fdu-progress').show();
+		$("#btn-import").prop("disabled", true).text("Uploading…");
+		$("#fdu-progress").show();
 
-    const records = new Array(allFilesToUpload.length);
-    const total   = allFilesToUpload.length;
-    const BATCH   = 20;
-    let completed = 0;
+		const records = new Array(allFilesToUpload.length);
+		const total = allFilesToUpload.length;
+		const BATCH = 20;
+		let completed = 0;
 
-    for (let start = 0; start < total; start += BATCH) {
-        const batch = allFilesToUpload.slice(start, start + BATCH);
-        await Promise.all(batch.map(async (item, bi) => {
-            const idx = start + bi;
-            try {
-                const fd = new FormData();
-                fd.append('file', item.file, item.file.name);
-                fd.append('is_private', '1');
-                const resp   = await fetch('/api/method/upload_file', {
-                    method: 'POST',
-                    headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token },
-                    body: fd
-                });
-                const result = await resp.json();
-                const fileUrl = result.message?.file_url || result.message?.file_name || '';
-                // parseable=0 if: core fields missing (reasons), OR new-format fields missing (_reviewReasons)
-                const isFullyParsed = !item.reasons && (!item._reviewReasons || !item._reviewReasons.length);
-                records[idx] = { ...item, file_url: fileUrl, file: undefined, parseable: isFullyParsed ? 1 : 0 };
-            } catch(e) {
-                records[idx] = { ...item, file_url: '', file: undefined };
-            }
-            completed++;
-            setProgress(Math.round((completed / total) * 85), `Uploading ${completed} of ${total}…`);
-        }));
-    }
+		for (let start = 0; start < total; start += BATCH) {
+			const batch = allFilesToUpload.slice(start, start + BATCH);
+			await Promise.all(
+				batch.map(async (item, bi) => {
+					const idx = start + bi;
+					try {
+						const fd = new FormData();
+						fd.append("file", item.file, item.file.name);
+						fd.append("is_private", "1");
+						const resp = await fetch("/api/method/upload_file", {
+							method: "POST",
+							headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
+							body: fd,
+						});
+						const result = await resp.json();
+						const fileUrl =
+							result.message?.file_url || result.message?.file_name || "";
+						// parseable=0 if: core fields missing (reasons), OR new-format fields missing (_reviewReasons)
+						const isFullyParsed =
+							!item.reasons && (!item._reviewReasons || !item._reviewReasons.length);
+						records[idx] = {
+							...item,
+							file_url: fileUrl,
+							file: undefined,
+							parseable: isFullyParsed ? 1 : 0,
+						};
+					} catch (e) {
+						records[idx] = { ...item, file_url: "", file: undefined };
+					}
+					completed++;
+					setProgress(
+						Math.round((completed / total) * 85),
+						`Uploading ${completed} of ${total}…`
+					);
+				})
+			);
+		}
 
-    setProgress(90, 'Saving records…');
-    frappe.call({
-        method: 'endowments.endowments.page.fund_document_upload.fund_document_api.save_fund_documents',
-        args: { records: JSON.stringify(records) },
-        callback: r => {
-            setProgress(100, 'Done!');
-            setTimeout(() => $('#fdu-progress').hide(), 1200);
-            const saved  = r.message.saved;
-            const errors = r.message.errors || [];
-            frappe.msgprint({
-                title: 'Import Complete',
-                message: `✅ ${saved} records saved.${r.message.unlocked ? ' 🔓 ' + r.message.unlocked + ' password-protected file(s) unlocked.' : ''}${errors.length ? ' ⚠ ' + errors.length + ' errors.' : ''}`,
-                indicator: errors.length ? 'orange' : 'green'
-            });
-            $('#btn-import').prop('disabled', false).text('⬆ Import Valid Files');
-            $('#fdu-preview-section').hide();
-            reset();
-        }
-    });
-});
+		setProgress(90, "Saving records…");
+		frappe.call({
+			method: "endowments.endowments.page.fund_document_upload.fund_document_api.save_fund_documents",
+			args: { records: JSON.stringify(records) },
+			callback: (r) => {
+				setProgress(100, "Done!");
+				setTimeout(() => $("#fdu-progress").hide(), 1200);
+				const saved = r.message.saved;
+				const errors = r.message.errors || [];
+				frappe.msgprint({
+					title: "Import Complete",
+					message: `✅ ${saved} records saved.${
+						r.message.unlocked
+							? " 🔓 " + r.message.unlocked + " password-protected file(s) unlocked."
+							: ""
+					}${errors.length ? " ⚠ " + errors.length + " errors." : ""}`,
+					indicator: errors.length ? "orange" : "green",
+				});
+				$("#btn-import").prop("disabled", false).text("⬆ Import Valid Files");
+				$("#fdu-preview-section").hide();
+				reset();
+			},
+		});
+	});
 
-// ── DOWNLOAD REJECTS ─────────────────────────────────────────────────────────
+	// ── DOWNLOAD REJECTS ─────────────────────────────────────────────────────────
 
-$('#btn-download-rejects').on('click', () => {
-    const cols = ['original_filename','reasons','current_fund_status','asset_head_shortcode','sub_head_name','fund_name','financial_year','month','calendar_year','quarter','category','file_reference'];
-    const csv  = [cols.join(','), ...invalidFiles.map(f => cols.map(c => `"${(f[c]||'').toString().replace(/"/g,'""')}"`).join(','))].join('\n');
-    const a    = document.createElement('a');
-    a.href     = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = 'rejected_files.csv';
-    a.click();
-});
+	$("#btn-download-rejects").on("click", () => {
+		const cols = [
+			"original_filename",
+			"reasons",
+			"current_fund_status",
+			"asset_head_shortcode",
+			"sub_head_name",
+			"fund_name",
+			"financial_year",
+			"month",
+			"calendar_year",
+			"quarter",
+			"category",
+			"file_reference",
+		];
+		const csv = [
+			cols.join(","),
+			...invalidFiles.map((f) =>
+				cols.map((c) => `"${(f[c] || "").toString().replace(/"/g, '""')}"`).join(",")
+			),
+		].join("\n");
+		const a = document.createElement("a");
+		a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+		a.download = "rejected_files.csv";
+		a.click();
+	});
 
-// ── HELPERS ──────────────────────────────────────────────────────────────────
-function setProgress(pct, label) {
-    $('#fdu-progress-bar').css('width', pct + '%');
-    $('#fdu-progress-label').text(label);
-    $('#fdu-progress-pct').text(pct + '%');
-}
+	// ── HELPERS ──────────────────────────────────────────────────────────────────
+	function setProgress(pct, label) {
+		$("#fdu-progress-bar").css("width", pct + "%");
+		$("#fdu-progress-label").text(label);
+		$("#fdu-progress-pct").text(pct + "%");
+	}
 
-function reset() {
-    selectedFiles = []; validFiles = []; invalidFiles = []; categoriesFound = [];
-    _hideParseLoader();
-    $('#fdu-file-input').val('');
-}
+	function reset() {
+		selectedFiles = [];
+		validFiles = [];
+		invalidFiles = [];
+		categoriesFound = [];
+		_hideParseLoader();
+		$("#fdu-file-input").val("");
+	}
 
-$('#btn-reset').on('click', () => {
-    reset();
-    $('#fdu-cat-section, #fdu-preview-section').hide();
-    $('#review-block, #invalid-block').hide();
-    $('#fdu-review-tbody, #fdu-mapping-tbody, #fdu-invalid-tbody, #fdu-valid-tbody').empty();
-});
+	$("#btn-reset").on("click", () => {
+		reset();
+		$("#fdu-cat-section, #fdu-preview-section").hide();
+		$("#review-block, #invalid-block").hide();
+		$("#fdu-review-tbody, #fdu-mapping-tbody, #fdu-invalid-tbody, #fdu-valid-tbody").empty();
+	});
 
-// ── DATATABLES LOADER ────────────────────────────────────────────────────────
-let _dtHistory = null;
+	// ── DATATABLES LOADER ────────────────────────────────────────────────────────
+	let _dtHistory = null;
 
-function loadDataTablesCDN() {
-    return new Promise(resolve => {
-        if ($.fn && $.fn.DataTable) { resolve(); return; }
-        // CSS
-        if (!document.getElementById('fdu-dt-css')) {
-            $('<link id="fdu-dt-css" rel="stylesheet">')
-                .attr('href', 'https://cdn.datatables.net/1.13.7/css/jquery.dataTables.min.css')
-                .appendTo('head');
-        }
-        // JS
-        const s = document.createElement('script');
-        s.src = 'https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js';
-        s.onload = resolve;
-        s.onerror = resolve; // Fail gracefully — table still works without DT
-        document.head.appendChild(s);
-    });
-}
+	function loadDataTablesCDN() {
+		return new Promise((resolve) => {
+			if ($.fn && $.fn.DataTable) {
+				resolve();
+				return;
+			}
+			// CSS
+			if (!document.getElementById("fdu-dt-css")) {
+				$('<link id="fdu-dt-css" rel="stylesheet">')
+					.attr(
+						"href",
+						"https://cdn.datatables.net/1.13.7/css/jquery.dataTables.min.css"
+					)
+					.appendTo("head");
+			}
+			// JS
+			const s = document.createElement("script");
+			s.src = "https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js";
+			s.onload = resolve;
+			s.onerror = resolve; // Fail gracefully — table still works without DT
+			document.head.appendChild(s);
+		});
+	}
 
-async function initHistoryDataTable() {
-    await loadDataTablesCDN();
-    if (!$.fn || !$.fn.DataTable) return; // CDN unavailable
+	async function initHistoryDataTable() {
+		await loadDataTablesCDN();
+		if (!$.fn || !$.fn.DataTable) return; // CDN unavailable
 
-    if (_dtHistory) { _dtHistory.destroy(); _dtHistory = null; }
+		if (_dtHistory) {
+			_dtHistory.destroy();
+			_dtHistory = null;
+		}
 
-    _dtHistory = $('#fdu-history-tbl').DataTable({
-        pageLength: 10,
-        lengthMenu: [[5, 10, 25, -1], ['5', '10', '25', 'All']],
-        order: [[1, 'desc']], // Sort by When descending
-        autoWidth: false,
-        language: {
-            search:          '',
-            searchPlaceholder: '🔍  Search sessions…',
-            lengthMenu:      'Show _MENU_ sessions',
-            info:            'Showing _START_–_END_ of _TOTAL_ sessions',
-            infoEmpty:       'No sessions',
-            infoFiltered:    '(filtered from _MAX_)',
-            emptyTable:      'No upload sessions found',
-            zeroRecords:     'No matching sessions',
-            paginate: { first: '«', last: '»', next: '›', previous: '‹' }
-        },
-        columnDefs: [
-            // Numeric sort for stat columns (strip HTML, sort by text = number)
-            { type: 'num', targets: [2, 3, 4, 5] },
-            // Not orderable: FY chips + Fund/Category chips columns
-            { orderable: false, targets: [6, 7] },
-            // Not searchable: stat badge columns
-            { searchable: false, targets: [2, 3, 4, 5] },
-        ]
-    });
-}
+		_dtHistory = $("#fdu-history-tbl").DataTable({
+			pageLength: 10,
+			lengthMenu: [
+				[5, 10, 25, -1],
+				["5", "10", "25", "All"],
+			],
+			order: [[1, "desc"]], // Sort by When descending
+			autoWidth: false,
+			language: {
+				search: "",
+				searchPlaceholder: "🔍  Search sessions…",
+				lengthMenu: "Show _MENU_ sessions",
+				info: "Showing _START_–_END_ of _TOTAL_ sessions",
+				infoEmpty: "No sessions",
+				infoFiltered: "(filtered from _MAX_)",
+				emptyTable: "No upload sessions found",
+				zeroRecords: "No matching sessions",
+				paginate: { first: "«", last: "»", next: "›", previous: "‹" },
+			},
+			columnDefs: [
+				// Numeric sort for stat columns (strip HTML, sort by text = number)
+				{ type: "num", targets: [2, 3, 4, 5] },
+				// Not orderable: FY chips + Fund/Category chips columns
+				{ orderable: false, targets: [6, 7] },
+				// Not searchable: stat badge columns
+				{ searchable: false, targets: [2, 3, 4, 5] },
+			],
+		});
+	}
 
-// ── UPLOAD HISTORY — session-based ──────────────────────────────────────────
-const SESSION_GAP_MS = 15 * 60 * 1000; // 15 min gap = new session
+	// ── UPLOAD HISTORY — session-based ──────────────────────────────────────────
+	const SESSION_GAP_MS = 15 * 60 * 1000; // 15 min gap = new session
 
-function loadUploadHistory() {
-    const tbody = document.getElementById('fdu-history-tbody');
-    if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="fdu-history-empty"><span class="fdu-history-empty-icon">⏳</span>Loading…</td></tr>`;
+	function loadUploadHistory() {
+		const tbody = document.getElementById("fdu-history-tbody");
+		if (tbody)
+			tbody.innerHTML = `<tr><td colspan="8" class="fdu-history-empty"><span class="fdu-history-empty-icon">⏳</span>Loading…</td></tr>`;
 
-    frappe.call({
-        method: 'frappe.client.get_list',
-        args: {
-            doctype: 'Fund Document',
-            fields: ['name','original_filename','current_fund_status','asset_head','sub_head',
-                     'fund_name','financial_year','quarter','category','file_extension','parseable','creation','owner'],
-            limit_page_length: 0,
-            order_by: 'creation asc'
-        },
-        callback: r => renderUploadSessions(r.message || [])
-    });
-}
+		frappe.call({
+			method: "frappe.client.get_list",
+			args: {
+				doctype: "Fund Document",
+				fields: [
+					"name",
+					"original_filename",
+					"current_fund_status",
+					"asset_head",
+					"sub_head",
+					"fund_name",
+					"financial_year",
+					"quarter",
+					"category",
+					"file_extension",
+					"parseable",
+					"creation",
+					"owner",
+				],
+				limit_page_length: 0,
+				order_by: "creation asc",
+			},
+			callback: (r) => renderUploadSessions(r.message || []),
+		});
+	}
 
-function groupIntoSessions(rows) {
-    // rows arrive sorted creation asc
-    const sessions = [];
-    let cur = null;
+	function groupIntoSessions(rows) {
+		// rows arrive sorted creation asc
+		const sessions = [];
+		let cur = null;
 
-    rows.forEach(row => {
-        const t = new Date(row.creation).getTime();
-        if (!cur || row.owner !== cur.owner || (t - cur.lastMs) > SESSION_GAP_MS) {
-            cur = { owner: row.owner, startTs: row.creation, lastMs: t, docs: [] };
-            sessions.push(cur);
-        }
-        cur.lastMs = t;
-        cur.docs.push(row);
-    });
+		rows.forEach((row) => {
+			const t = new Date(row.creation).getTime();
+			if (!cur || row.owner !== cur.owner || t - cur.lastMs > SESSION_GAP_MS) {
+				cur = { owner: row.owner, startTs: row.creation, lastMs: t, docs: [] };
+				sessions.push(cur);
+			}
+			cur.lastMs = t;
+			cur.docs.push(row);
+		});
 
-    return sessions.reverse(); // most recent first
-}
+		return sessions.reverse(); // most recent first
+	}
 
-function renderUploadSessions(rows) {
-    const tbody = document.getElementById('fdu-history-tbody');
+	function renderUploadSessions(rows) {
+		const tbody = document.getElementById("fdu-history-tbody");
 
-    if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="fdu-history-empty">
+		if (!rows.length) {
+			tbody.innerHTML = `<tr><td colspan="8" class="fdu-history-empty">
             <span class="fdu-history-empty-icon">📭</span>
             No upload sessions yet. Start by dragging files above.
         </td></tr>`;
-        return;
-    }
+			return;
+		}
 
-    const sessions = groupIntoSessions(rows);
+		const sessions = groupIntoSessions(rows);
 
-    const formatDate = ts => {
-        const d    = new Date(ts);
-        const now  = new Date();
-        const ms   = now - d;
-        const h    = ms / 3600000;
-        const days = ms / 86400000;
-        const time = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+		const formatDate = (ts) => {
+			const d = new Date(ts);
+			const now = new Date();
+			const ms = now - d;
+			const h = ms / 3600000;
+			const days = ms / 86400000;
+			const time = d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 
-        if (ms  < 60000) return 'Just now';
-        if (h   < 1)     return `${Math.floor(ms/60000)}m ago`;
-        if (h   < 24)    return `${Math.floor(h)}h ago · ${time}`;
-        if (days < 2)    return `Yesterday · ${time}`;
-        if (days < 7)    return d.toLocaleDateString('en-IN', { weekday: 'short' }) + ` · ${time}`;
-        return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + ` · ${time}`;
-    };
+			if (ms < 60000) return "Just now";
+			if (h < 1) return `${Math.floor(ms / 60000)}m ago`;
+			if (h < 24) return `${Math.floor(h)}h ago · ${time}`;
+			if (days < 2) return `Yesterday · ${time}`;
+			if (days < 7)
+				return d.toLocaleDateString("en-IN", { weekday: "short" }) + ` · ${time}`;
+			return (
+				d.toLocaleDateString("en-IN", {
+					day: "numeric",
+					month: "short",
+					year: "numeric",
+				}) + ` · ${time}`
+			);
+		};
 
-    const avatarLetter = email => ((email||'').split('@')[0][0]||'?').toUpperCase();
-    const displayName  = email => {
-        const n = (email||'').split('@')[0];
-        return n.replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    };
+		const avatarLetter = (email) => ((email || "").split("@")[0][0] || "?").toUpperCase();
+		const displayName = (email) => {
+			const n = (email || "").split("@")[0];
+			return n.replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+		};
 
-    tbody.innerHTML = sessions.map(s => {
-        const clean  = s.docs.filter(d => d.parseable).length;
-        const review = s.docs.length - clean;
-        const funds  = [...new Set(s.docs.map(d => d.fund_name).filter(Boolean))];
-        const cats   = [...new Set(s.docs.map(d => d.category).filter(Boolean))];
-        const fys    = [...new Set(s.docs.map(d => d.financial_year).filter(Boolean))].sort().reverse();
+		tbody.innerHTML = sessions
+			.map((s) => {
+				const clean = s.docs.filter((d) => d.parseable).length;
+				const review = s.docs.length - clean;
+				const funds = [...new Set(s.docs.map((d) => d.fund_name).filter(Boolean))];
+				const cats = [...new Set(s.docs.map((d) => d.category).filter(Boolean))];
+				const fys = [...new Set(s.docs.map((d) => d.financial_year).filter(Boolean))]
+					.sort()
+					.reverse();
 
-        const fyChips = fys.slice(0,3).map(f =>
-            `<span class="fdu-chip-xs fy">${f}</span>`).join('') +
-            (fys.length > 3 ? `<span class="fdu-chip-xs">+${fys.length-3}</span>` : '');
+				const fyChips =
+					fys
+						.slice(0, 3)
+						.map((f) => `<span class="fdu-chip-xs fy">${f}</span>`)
+						.join("") +
+					(fys.length > 3 ? `<span class="fdu-chip-xs">+${fys.length - 3}</span>` : "");
 
-        const fundChips = funds.slice(0,3).map(f =>
-            `<span class="fdu-chip-xs fund">${f}</span>`).join('') +
-            (funds.length > 3 ? `<span class="fdu-chip-xs">+${funds.length-3}</span>` : '');
+				const fundChips =
+					funds
+						.slice(0, 3)
+						.map((f) => `<span class="fdu-chip-xs fund">${f}</span>`)
+						.join("") +
+					(funds.length > 3
+						? `<span class="fdu-chip-xs">+${funds.length - 3}</span>`
+						: "");
 
-        const catChips = cats.slice(0,4).map(c =>
-            `<span class="fdu-chip-xs cat">${c}</span>`).join('') +
-            (cats.length > 4 ? `<span class="fdu-chip-xs">+${cats.length-4}</span>` : '');
+				const catChips =
+					cats
+						.slice(0, 4)
+						.map((c) => `<span class="fdu-chip-xs cat">${c}</span>`)
+						.join("") +
+					(cats.length > 4
+						? `<span class="fdu-chip-xs">+${cats.length - 4}</span>`
+						: "");
 
-        // Use epoch ms as data-sort so DataTables sorts by real timestamp
-        const epochMs = new Date(s.startTs).getTime();
+				// Use epoch ms as data-sort so DataTables sorts by real timestamp
+				const epochMs = new Date(s.startTs).getTime();
 
-        return `<tr>
+				return `<tr>
           <td>
             <div class="fdu-h-user">
               <div class="fdu-h-avatar">${avatarLetter(s.owner)}</div>
@@ -1274,38 +1455,49 @@ function renderUploadSessions(rows) {
               </div>
             </div>
           </td>
-          <td data-sort="${epochMs}" style="white-space:nowrap;color:var(--gray-500);font-size:12px">${formatDate(s.startTs)}</td>
-          <td class="num" data-sort="${s.docs.length}"><span class="fdu-h-num total">${s.docs.length}</span></td>
+          <td data-sort="${epochMs}" style="white-space:nowrap;color:var(--gray-500);font-size:12px">${formatDate(
+					s.startTs
+				)}</td>
+          <td class="num" data-sort="${s.docs.length}"><span class="fdu-h-num total">${
+					s.docs.length
+				}</span></td>
           <td class="num" data-sort="${clean}"><span class="fdu-h-num clean">${clean}</span></td>
           <td class="num" data-sort="${review}"><span class="fdu-h-num review">${review}</span></td>
-          <td class="num" data-sort="${funds.length}"><span class="fdu-h-num funds">${funds.length}</span></td>
-          <td style="white-space:nowrap">${fyChips || '—'}</td>
+          <td class="num" data-sort="${funds.length}"><span class="fdu-h-num funds">${
+					funds.length
+				}</span></td>
+          <td style="white-space:nowrap">${fyChips || "—"}</td>
           <td>
             <div style="display:flex;flex-wrap:wrap;gap:3px;align-items:center">
               ${fundChips}
-              ${funds.length && cats.length ? `<span style="color:var(--gray-300);margin:0 3px;font-size:11px">·</span>` : ''}
+              ${
+					funds.length && cats.length
+						? `<span style="color:var(--gray-300);margin:0 3px;font-size:11px">·</span>`
+						: ""
+				}
               ${catChips}
             </div>
           </td>
         </tr>`;
-    }).join('');
+			})
+			.join("");
 
-    // Initialize DataTables after rows are in the DOM
-    initHistoryDataTable();
-}
+		// Initialize DataTables after rows are in the DOM
+		initHistoryDataTable();
+	}
 
-// Refresh button
-document.getElementById('btn-refresh-history').addEventListener('click', loadUploadHistory);
+	// Refresh button
+	document.getElementById("btn-refresh-history").addEventListener("click", loadUploadHistory);
 
-// Load on page open
-loadUploadHistory();
+	// Load on page open
+	loadUploadHistory();
 
-// Auto-refresh after successful import
-const _importBtn = document.getElementById('btn-import');
-if (_importBtn) {
-    new MutationObserver(() => {
-        if (_importBtn.textContent.includes('Import Valid')) setTimeout(loadUploadHistory, 1500);
-    }).observe(_importBtn, { childList: true, characterData: true, subtree: true });
-}
-
+	// Auto-refresh after successful import
+	const _importBtn = document.getElementById("btn-import");
+	if (_importBtn) {
+		new MutationObserver(() => {
+			if (_importBtn.textContent.includes("Import Valid"))
+				setTimeout(loadUploadHistory, 1500);
+		}).observe(_importBtn, { childList: true, characterData: true, subtree: true });
+	}
 };

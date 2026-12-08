@@ -26,6 +26,10 @@
 	"root": true,
 	"globals": {
 		"frappe": true,
+		"XLSX": "readonly",
+		"JSZip": "readonly",
+		"mammoth": "readonly",
+		"cashflowLegs": "readonly",
 		"Vue": true,
 		"SetVueGlobals": true,
 		"__": true,

@@ -13,12 +13,20 @@ frappe.ui.form.on("Transactions", {
 		body.html(`<div class="cf-rel-muted">${__("Loading related transactions...")}</div>`);
 		const docname = frm.doc.name;
 		frappe
-			.xcall("endowments.endowments.doctype.transactions.transactions.get_related_transactions", { name: docname }, "GET")
+			.xcall(
+				"endowments.endowments.doctype.transactions.transactions.get_related_transactions",
+				{ name: docname },
+				"GET"
+			)
 			.then((data) => {
 				if (frm.doc.name !== docname) return; // user moved to another record meanwhile
 				cf_render_related(frm, body, data);
 			})
-			.catch(() => body.html(`<div class="cf-rel-muted">${__("Could not load related transactions.")}</div>`));
+			.catch(() =>
+				body.html(
+					`<div class="cf-rel-muted">${__("Could not load related transactions.")}</div>`
+				)
+			);
 	},
 });
 
@@ -51,7 +59,9 @@ function cf_render_related(frm, body, data) {
 		const isBank = l.side === "Bank account";
 		const current = l.name == frm.doc.name;
 		return `
-		<div class="cf-pair-card ${current ? "is-current" : ""}" data-name="${esc(l.name)}" role="button" tabindex="0">
+		<div class="cf-pair-card ${current ? "is-current" : ""}" data-name="${esc(
+			l.name
+		)}" role="button" tabindex="0">
 			<div class="cf-pair-top">
 				<div>
 					<div class="cf-pair-side">${isBank ? __("Bank account") : __("Investment")}</div>
@@ -64,10 +74,16 @@ function cf_render_related(frm, body, data) {
 				<b>${esc(money(l.value_at_cost))}</b>
 			</div>
 			<div class="cf-pair-fields">
-				${field(__("Date"), esc(l.transaction_date ? frappe.datetime.str_to_user(l.transaction_date) : "—"))}
+				${field(
+					__("Date"),
+					esc(l.transaction_date ? frappe.datetime.str_to_user(l.transaction_date) : "—")
+				)}
 				${field(__("Entity"), esc(l.entity || "—"))}
 				${field(__("ISIN"), esc(l.isin || "—"))}
-				${field(__("New MIS / Sub Cat"), `${esc(l.new_mis || "—")}${l.sub_cat ? " / " + esc(l.sub_cat) : ""}`)}
+				${field(
+					__("New MIS / Sub Cat"),
+					`${esc(l.new_mis || "—")}${l.sub_cat ? " / " + esc(l.sub_cat) : ""}`
+				)}
 				${field(__("Quantity"), esc(num(l.quantity)), "num")}
 				${field(__("Unit cost"), esc(money(l.unit_cost)), "num")}
 				${field(__("Total cost"), esc(money(l.total_cost)), "num")}
@@ -76,30 +92,64 @@ function cf_render_related(frm, body, data) {
 		</div>`;
 	};
 	const legs = entry.legs;
-	const arrow = legs.length === 2
-		? `<div class="cf-pair-arrow" title="${moneyIn ? __("Money in") : __("Money out")}">
+	const arrow =
+		legs.length === 2
+			? `<div class="cf-pair-arrow" title="${moneyIn ? __("Money in") : __("Money out")}">
 				<span>${moneyIn ? "→" : "←"}</span><small>${esc(amount)}</small></div>`
+			: "";
+	const cards =
+		legs.length === 2 ? card(legs[0]) + arrow + card(legs[1]) : legs.map(card).join("");
+	const holdingName = data.holding
+		? data.basis === "isin"
+			? data.holding.fund_name || data.holding.isin
+			: `${data.holding.new_mis} › ${data.holding.sub_cat}`
 		: "";
-	const cards = legs.length === 2 ? card(legs[0]) + arrow + card(legs[1]) : legs.map(card).join("");
-	const holdingName = data.holding ? (data.basis === "isin" ? (data.holding.fund_name || data.holding.isin) : `${data.holding.new_mis} › ${data.holding.sub_cat}`) : "";
 
 	body.html(`
 		<div class="cf-rel">
 			<div class="cf-pair-head">
 				<div class="cf-pair-head-main">
-					<div class="cf-rel-holding">${__("Pushed from Cashflow")} <a href="${frappe.utils.get_form_link("Cashflow", cf.name)}">${esc(cf.name)}</a></div>
-					<div class="cf-rel-sub">${esc(cf.date ? frappe.datetime.str_to_user(cf.date) : "")}${cf.bank ? ` · ${esc(cf.bank)}` : ""}</div>
-					${cf.particulars ? `<div class="cf-pair-part" title="${esc(cf.particulars)}">${esc(cf.particulars)}</div>` : ""}
+					<div class="cf-rel-holding">${__("Pushed from Cashflow")} <a href="${frappe.utils.get_form_link(
+		"Cashflow",
+		cf.name
+	)}">${esc(cf.name)}</a></div>
+					<div class="cf-rel-sub">${esc(cf.date ? frappe.datetime.str_to_user(cf.date) : "")}${
+		cf.bank ? ` · ${esc(cf.bank)}` : ""
+	}</div>
+					${
+						cf.particulars
+							? `<div class="cf-pair-part" title="${esc(cf.particulars)}">${esc(
+									cf.particulars
+							  )}</div>`
+							: ""
+					}
 				</div>
-				${cf.amount_with_sign != null ? `<div class="cf-pair-total"><span>${moneyIn ? __("Money in") : __("Money out")}</span><b>${esc(amount)}</b></div>` : ""}
+				${
+					cf.amount_with_sign != null
+						? `<div class="cf-pair-total"><span>${
+								moneyIn ? __("Money in") : __("Money out")
+						  }</span><b>${esc(amount)}</b></div>`
+						: ""
+				}
 			</div>
-			<div class="cf-rel-sub" style="margin: 4px 0 12px">${legs.length === 2
-				? __("Recorded as 2 Transactions - the investment and the bank account on the other side of the same money.")
-				: __("Recorded as {0} Transaction(s).", [legs.length])}</div>
+			<div class="cf-rel-sub" style="margin: 4px 0 12px">${
+				legs.length === 2
+					? __(
+							"Recorded as 2 Transactions - the investment and the bank account on the other side of the same money."
+					  )
+					: __("Recorded as {0} Transaction(s).", [legs.length])
+			}</div>
 			<div class="cf-pair ${legs.length === 2 ? "two" : ""}">${cards}</div>
-			${data.holding ? `<div class="cf-rel-foot"><span></span>
-				<button type="button" class="btn btn-xs btn-default cf-rel-holding-btn">${__("Show all {0} transactions for {1}", [(Number(data.count) || 0).toLocaleString("en-IN"), esc(holdingName)])}</button></div>
-				<div class="cf-rel-holding-area" style="margin-top:14px"></div>` : ""}
+			${
+				data.holding
+					? `<div class="cf-rel-foot"><span></span>
+				<button type="button" class="btn btn-xs btn-default cf-rel-holding-btn">${__(
+					"Show all {0} transactions for {1}",
+					[(Number(data.count) || 0).toLocaleString("en-IN"), esc(holdingName)]
+				)}</button></div>
+				<div class="cf-rel-holding-area" style="margin-top:14px"></div>`
+					: ""
+			}
 		</div>`);
 
 	body.find(".cf-pair-card").on("click keydown", function (e) {
@@ -109,7 +159,10 @@ function cf_render_related(frm, body, data) {
 	});
 	body.find(".cf-rel-holding-btn").on("click", function () {
 		const $area = body.find(".cf-rel-holding-area");
-		if ($area.children().length) { $area.empty(); return; }
+		if ($area.children().length) {
+			$area.empty();
+			return;
+		}
 		cf_render_holding(frm, $area, data);
 	});
 }
@@ -120,7 +173,11 @@ function cf_render_holding(frm, body, data) {
 	const num = (v) => (Number(v) || 0).toLocaleString("en-IN");
 
 	if (!data || !data.holding) {
-		body.html(`<div class="cf-rel-muted">${__("This transaction has no ISIN and no New MIS / Sub Category, so it can't be linked to other transactions.")}</div>`);
+		body.html(
+			`<div class="cf-rel-muted">${__(
+				"This transaction has no ISIN and no New MIS / Sub Category, so it can't be linked to other transactions."
+			)}</div>`
+		);
 		return;
 	}
 	const h = data.holding;
@@ -128,55 +185,110 @@ function cf_render_holding(frm, body, data) {
 	const base = byIsin
 		? { isin: h.isin, entity: h.entity || ["is", "not set"] }
 		: { new_mis: h.new_mis, sub_cat: h.sub_cat, entity: h.entity || ["is", "not set"] };
-	const title = byIsin ? (h.fund_name || h.isin) : `${h.new_mis} › ${h.sub_cat}`;
+	const title = byIsin ? h.fund_name || h.isin : `${h.new_mis} › ${h.sub_cat}`;
 	const basisLine = byIsin
 		? `${__("Same ISIN")}: <b>${esc(h.isin)}</b>`
 		: `${__("No ISIN - grouped by New MIS / Sub Category")}`;
-	const tone = (t) => ({ BUY: "buy", SELL: "sell", INTEREST: "income", "SB INTEREST": "income", EXPENSES: "expense", TDS: "expense" })[String(t).toUpperCase()] || "other";
+	const tone = (t) =>
+		({
+			BUY: "buy",
+			SELL: "sell",
+			INTEREST: "income",
+			"SB INTEREST": "income",
+			EXPENSES: "expense",
+			TDS: "expense",
+		}[String(t).toUpperCase()] || "other");
 
-	const cards = data.by_type.map((s) => `
-		<button type="button" class="cf-rel-card tone-${tone(s.type)}" data-type="${esc(s.type)}" title="${__("Open these in the Transaction list")}">
+	const cards = data.by_type
+		.map(
+			(s) => `
+		<button type="button" class="cf-rel-card tone-${tone(s.type)}" data-type="${esc(
+				s.type
+			)}" title="${__("Open these in the Transaction list")}">
 			<span class="cf-rel-card-type">${esc(s.type)}</span>
 			<span class="cf-rel-card-count">${num(s.count)}</span>
 			<span class="cf-rel-card-amt">${esc(money(s.total_cost))}</span>
-		</button>`).join("");
+		</button>`
+		)
+		.join("");
 
-	const rows = data.recent.map((r) => `
+	const rows = data.recent
+		.map(
+			(r) => `
 		<tr class="${r.name == frm.doc.name ? "is-current" : ""}" data-name="${esc(r.name)}">
 			<td>${esc(r.transaction_date ? frappe.datetime.str_to_user(r.transaction_date) : "—")}</td>
-			<td><span class="cf-rel-pill tone-${tone(r.transaction_type)}">${esc(r.transaction_type || __("(No type)"))}</span></td>
-			<td>${esc(r.fund_name || "—")}${r.isin && r.isin !== r.fund_name ? `<small class="cf-rel-small">${esc(r.isin)}</small>` : ""}</td>
+			<td><span class="cf-rel-pill tone-${tone(r.transaction_type)}">${esc(
+				r.transaction_type || __("(No type)")
+			)}</span></td>
+			<td>${esc(r.fund_name || "—")}${
+				r.isin && r.isin !== r.fund_name
+					? `<small class="cf-rel-small">${esc(r.isin)}</small>`
+					: ""
+			}</td>
 			<td>${esc(r.entity || "—")}</td>
-			<td>${esc(r.new_mis || "—")}${r.sub_cat ? `<small class="cf-rel-small">${esc(r.sub_cat)}</small>` : ""}</td>
-			<td class="r">${esc(num(r.quantity))}${Number(r.unit_cost) ? `<small class="cf-rel-small">@ ${esc(money(r.unit_cost))}</small>` : ""}</td>
-			<td class="r">${esc(money(r.value_at_cost))}<small class="cf-rel-small">${__("Total")} ${esc(money(r.total_cost))}</small></td>
-			<td class="cf-rel-id">${esc(r.name)}${r.name == frm.doc.name ? ` <em>${__("this one")}</em>` : ""}</td>
-		</tr>`).join("");
+			<td>${esc(r.new_mis || "—")}${
+				r.sub_cat ? `<small class="cf-rel-small">${esc(r.sub_cat)}</small>` : ""
+			}</td>
+			<td class="r">${esc(num(r.quantity))}${
+				Number(r.unit_cost)
+					? `<small class="cf-rel-small">@ ${esc(money(r.unit_cost))}</small>`
+					: ""
+			}</td>
+			<td class="r">${esc(money(r.value_at_cost))}<small class="cf-rel-small">${__("Total")} ${esc(
+				money(r.total_cost)
+			)}</small></td>
+			<td class="cf-rel-id">${esc(r.name)}${
+				r.name == frm.doc.name ? ` <em>${__("this one")}</em>` : ""
+			}</td>
+		</tr>`
+		)
+		.join("");
 
 	body.html(`
 		<div class="cf-rel">
 			<div class="cf-rel-head">
 				<div>
 					<div class="cf-rel-holding">${esc(title)}</div>
-					<div class="cf-rel-sub">${basisLine} · ${__("Entity")}: <b>${esc(h.entity || "—")}</b> · ${num(data.count)} ${__("transactions")}${data.capped ? ` (${__("first {0} shown", [num(data.count)])})` : ""}</div>
+					<div class="cf-rel-sub">${basisLine} · ${__("Entity")}: <b>${esc(h.entity || "—")}</b> · ${num(
+		data.count
+	)} ${__("transactions")}${
+		data.capped ? ` (${__("first {0} shown", [num(data.count)])})` : ""
+	}</div>
 				</div>
-				<div class="cf-rel-net"><span>${__("Net value at cost")}</span><b>${esc(money(data.net_value_at_cost))}</b></div>
+				<div class="cf-rel-net"><span>${__("Net value at cost")}</span><b>${esc(
+		money(data.net_value_at_cost)
+	)}</b></div>
 			</div>
 			<div class="cf-rel-cards">${cards}</div>
 			<div class="cf-rel-table-wrap">
 				<table class="cf-rel-table">
-					<thead><tr><th>${__("Date")}</th><th>${__("Type")}</th><th>${__("Fund / account")}</th><th>${__("Entity")}</th><th>${__("New MIS / Sub Cat")}</th><th class="r">${__("Qty / unit cost")}</th><th class="r">${__("Value at cost / total")}</th><th>${__("ID")}</th></tr></thead>
+					<thead><tr><th>${__("Date")}</th><th>${__("Type")}</th><th>${__("Fund / account")}</th><th>${__(
+		"Entity"
+	)}</th><th>${__("New MIS / Sub Cat")}</th><th class="r">${__(
+		"Qty / unit cost"
+	)}</th><th class="r">${__("Value at cost / total")}</th><th>${__("ID")}</th></tr></thead>
 					<tbody>${rows}</tbody>
 				</table>
 			</div>
 			<div class="cf-rel-foot">
 				<span>${__("Latest {0} of {1}", [num(data.recent.length), num(data.count)])}</span>
-				<button type="button" class="btn btn-xs btn-default cf-rel-all">${__("View all {0} in list", [num(data.count)])}</button>
+				<button type="button" class="btn btn-xs btn-default cf-rel-all">${__("View all {0} in list", [
+					num(data.count),
+				])}</button>
 			</div>
 		</div>`);
 
 	body.find(".cf-rel-card").on("click", function () {
-		frappe.set_route("List", "Transactions", Object.assign({}, base, { transaction_type: $(this).attr("data-type") === "(No type)" ? ["is", "not set"] : $(this).attr("data-type") }));
+		frappe.set_route(
+			"List",
+			"Transactions",
+			Object.assign({}, base, {
+				transaction_type:
+					$(this).attr("data-type") === "(No type)"
+						? ["is", "not set"]
+						: $(this).attr("data-type"),
+			})
+		);
 	});
 	body.find(".cf-rel-all").on("click", () => frappe.set_route("List", "Transactions", base));
 	body.find("tr[data-name]").on("click", function () {
@@ -187,7 +299,9 @@ function cf_render_holding(frm, body, data) {
 
 function cf_related_styles() {
 	if (document.getElementById("cf-rel-styles")) return;
-	$('<style id="cf-rel-styles">').text(`
+	$('<style id="cf-rel-styles">')
+		.text(
+			`
   .cf-rel { padding: 4px 2px 2px; }
   .cf-rel-type { display: inline-block; min-width: 64px; text-align: center; padding: 1px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600; background: var(--subtle-fg); color: var(--heading-color); }
   .cf-rel-holding a { color: inherit; text-decoration: underline; }
@@ -260,5 +374,7 @@ function cf_related_styles() {
   .cf-rel-pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
     color: var(--tone, #475569); background: color-mix(in srgb, var(--tone, #64748b) 12%, transparent); }
   .cf-rel-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: var(--text-muted); }
-`).appendTo("head");
+`
+		)
+		.appendTo("head");
 }

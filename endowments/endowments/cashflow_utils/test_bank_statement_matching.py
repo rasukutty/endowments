@@ -17,13 +17,19 @@ HEADER = "Value Date,Account Number,Account Name,Transaction Amount,Narrative\n"
 
 
 def _bank(code, account_number):
-	return frappe.get_doc({
-		"doctype": "Cashflow Bank",
-		"bank_code": code,
-		"bank_name": code,
-		"account_number": account_number,
-		"active": 1,
-	}).insert(ignore_permissions=True).name
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "Cashflow Bank",
+				"bank_code": code,
+				"bank_name": code,
+				"account_number": account_number,
+				"active": 1,
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
 
 
 class TestBankPerRow(IntegrationTestCase):
@@ -65,15 +71,17 @@ class TestBankPerRow(IntegrationTestCase):
 		self.assertIsNone(resolve_bank("88526690", accounts))
 
 	def test_rows_from_a_mixed_file_get_their_own_bank(self):
-		url = self._csv("08/31/2026,77120089008,AZIM PREMJI TRUST,100,X\n"
-			"08/31/2026,88526690,PRAZIM,-50,Y\n")
+		url = self._csv(
+			"08/31/2026,77120089008,AZIM PREMJI TRUST,100,X\n" "08/31/2026,88526690,PRAZIM,-50,Y\n"
+		)
 		banks, unmatched = _banks_for_rows(read_statement_rows(url), get_bank_accounts_by_number())
 		self.assertEqual(banks, [self.full, self.masked])
 		self.assertEqual(unmatched, {})
 
 	def test_unknown_account_stops_the_import(self):
-		url = self._csv("08/31/2026,77120089008,AZIM PREMJI TRUST,100,X\n"
-			"08/31/2026,11112222,UNKNOWN TRUST,-50,Y\n")
+		url = self._csv(
+			"08/31/2026,77120089008,AZIM PREMJI TRUST,100,X\n" "08/31/2026,11112222,UNKNOWN TRUST,-50,Y\n"
+		)
 		before = frappe.db.count("Bank Statement Import")
 		with self.assertRaises(frappe.ValidationError) as ctx:
 			start_bank_statement_import(url)
