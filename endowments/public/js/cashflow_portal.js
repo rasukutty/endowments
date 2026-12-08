@@ -37,6 +37,26 @@
 		filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3Z"/>',
 		tag: '<path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.41 0l8.59-8.59a1 1 0 0 0 0-1.41Z"/><circle cx="7" cy="7" r="1.5"/>',
 		menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
+		layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+		activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+		list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+		rupee: '<path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/>',
+		coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+		briefcase:
+			'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+		map: '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>',
+		paperclip:
+			'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+		bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+		tree: '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
+		flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
+		mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+		target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+		clipboard:
+			'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+		barh: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16h8"/><path d="M7 11h12"/><path d="M7 6h3"/>',
+		fileup: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/>',
+		swap: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
 		chevron: '<polyline points="18 15 12 9 6 15"/>',
 		folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/>',
 		invest: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/><path d="M16 8h4v4"/>',
@@ -129,12 +149,31 @@
 			workspace: "Endowment",
 			desktop_icon: "Endowment",
 			nav_label: "Endowment navigation",
+			// Grouped like Desk's dock + sidebar: each Endowments dock icon
+			// (dock/endowments/endowments.json) opens one group, and the sidebar
+			// lists only that group's sections. A group with no sections (Home)
+			// shows the dock alone. Keep the groups in step with the dock.
+			groups: {
+				home: { brand: "Endowment", logo: "landmark", landing: "endowment-home" },
+				dashboards: { brand: "Dashboards", logo: "chart", landing: "endowment-dashboard" },
+				documents: {
+					brand: "Documents",
+					logo: "folder",
+					landing: "fund-document-dashboard",
+				},
+				engagements: { brand: "Engagements", logo: "chat", landing: "pipeline-dashboard" },
+				cashflow: { brand: "Cashflow", logo: "cash", landing: "cashflow-home" },
+			},
+			default_group: "home",
 			sections: [
 				{
+					group: "home",
+					nav: false, // the landing page itself: dock only, no detail sidebar
 					label: "Overview",
 					items: [{ label: "Home", page: "endowment-home", icon: "home" }],
 				},
 				{
+					group: "dashboards",
 					label: "Dashboards",
 					items: [
 						{
@@ -151,29 +190,128 @@
 							report: "Transaction report",
 							icon: "report",
 						},
+						{ label: "Pivot Report", page: "pivot-report", icon: "grid" },
+					],
+				},
+				{
+					group: "dashboards",
+					label: "Data & masters",
+					items: [
+						{
+							label: "AIF Fund Level Summary",
+							doctype: "AIF fund level summary",
+							icon: "layers",
+						},
+						{
+							label: "AIF Equity Public Market",
+							doctype: "AIF equity public market",
+							icon: "activity",
+						},
+						{
+							label: "MF Fund Level Summary",
+							doctype: "MF Fund Level Summary",
+							icon: "list",
+						},
+						{
+							label: "Mutual Fund Prices",
+							doctype: "mutual fund prices",
+							icon: "rupee",
+						},
+						{ label: "AIF Value", doctype: "AIF value", icon: "coins" },
+						{
+							label: "Other Investment Value",
+							doctype: "other investment value",
+							icon: "briefcase",
+						},
+						{ label: "Fund Name", doctype: "fund name", icon: "tag" },
+						{ label: "New MIS Map", page: "new-mis-map", icon: "map" },
+					],
+				},
+				{
+					group: "documents",
+					label: "Documents",
+					items: [
 						{
 							label: "Document Management",
 							page: "fund-document-dashboard",
 							icon: "folder",
 						},
+						{ label: "Document Upload", page: "fund-document-upload", icon: "upload" },
+					],
+				},
+				{
+					group: "documents", // Fund Masters live under Documents
+					label: "Fund Masters",
+					items: [
+						{ label: "Fund Document", doctype: "Fund Document", icon: "paperclip" },
+						{
+							label: "Document Category",
+							doctype: "Fund Document Category",
+							icon: "bookmark",
+						},
+						{
+							label: "Asset / Sub Head",
+							doctype: "Asset Head Sub Head",
+							icon: "tree",
+						},
+						{
+							label: "Current Fund Status",
+							doctype: "Current Fund Status",
+							icon: "flag",
+						},
+						{
+							label: "Email Fetch Settings",
+							doctype: "Email Fetch Settings",
+							single: true,
+							icon: "settings",
+						},
+						{ label: "Email Log", doctype: "Email Log", icon: "mail" },
+					],
+				},
+				{
+					group: "engagements",
+					label: "Engagements",
+					items: [
 						{
 							label: "Engagement Dashboard",
 							page: "pipeline-dashboard",
 							icon: "chat",
 						},
-						{ label: "Cashflow Overview", page: "cashflow-home", icon: "cash" },
-						{ label: "Cashflow Summary", page: "cashflow-summary", icon: "chart" },
+						{ label: "Engagements", doctype: "Pipeline", icon: "users" },
 					],
 				},
 				{
+					group: "engagements",
+					label: "Masters",
+					items: [
+						{
+							label: "Fund Pipeline Master",
+							doctype: "Fund Pipeline Master",
+							icon: "target",
+						},
+						{
+							label: "Pipeline Details",
+							doctype: "Pipeline Details",
+							icon: "clipboard",
+						},
+					],
+				},
+				{
+					group: "cashflow",
+					label: "Cashflow",
+					items: [
+						{ label: "Cashflow Overview", page: "cashflow-home", icon: "cash" },
+						{ label: "Cashflow Summary", page: "cashflow-summary", icon: "barh" },
+					],
+				},
+				{
+					group: "cashflow",
 					label: "Data input",
 					items: [
-						{ label: "Document Upload", page: "fund-document-upload", icon: "upload" },
-						{ label: "Engagements", doctype: "Pipeline", icon: "users" },
 						{
 							label: "Bank Statement Upload",
 							page: "bank-statement-upload",
-							icon: "upload",
+							icon: "fileup",
 						},
 						{
 							label: "Cashflow Review",
@@ -191,54 +329,19 @@
 							page: "sync-to-transactions",
 							icon: "refresh",
 						},
-						{ label: "Pivot Report", page: "pivot-report", icon: "grid" },
 					],
 				},
 				{
-					label: "Data & masters",
+					group: "cashflow",
+					label: "Masters",
 					items: [
-						{
-							label: "AIF Fund Level Summary",
-							doctype: "AIF fund level summary",
-							icon: "db",
-						},
-						{
-							label: "AIF Equity Public Market",
-							doctype: "AIF equity public market",
-							icon: "db",
-						},
-						{
-							label: "MF Fund Level Summary",
-							doctype: "MF Fund Level Summary",
-							icon: "db",
-						},
-						{ label: "Mutual Fund Prices", doctype: "mutual fund prices", icon: "db" },
-						{ label: "AIF Value", doctype: "AIF value", icon: "db" },
-						{
-							label: "Other Investment Value",
-							doctype: "other investment value",
-							icon: "db",
-						},
 						{ label: "Cashflow", doctype: "Cashflow", icon: "table" },
-						{ label: "Transactions", doctype: "Transactions", icon: "db" },
+						{ label: "Transactions", doctype: "Transactions", icon: "swap" },
 						{ label: "Cashflow Bank", doctype: "Cashflow Bank", icon: "bank" },
 						{
 							label: "Classification Rules",
 							doctype: "Cashflow Classification Rule",
 							icon: "filter",
-						},
-						{ label: "Fund Name", doctype: "fund name", icon: "tag" },
-						{ label: "New MIS Map", page: "new-mis-map", icon: "grid" },
-					],
-				},
-				{
-					label: "Other apps",
-					items: [
-						// Opens its own portal (own sidebar).
-						{
-							label: "Investments",
-							portal_page: "investment-analysis",
-							icon: "invest",
 						},
 					],
 				},
@@ -356,8 +459,18 @@
   body.cf-portal .page-head .title-text, body.cf-portal .page-head .page-title,
   body.cf-portal .page-head .title-area, body.cf-portal .page-head .title-area a,
   body.cf-portal .page-head .title-area svg, body.cf-portal .page-head .breadcrumb-container,
-  body.cf-portal .page-head .breadcrumb-container a, body.cf-portal .page-head .breadcrumb-container svg {
+  body.cf-portal .page-head .breadcrumb-container a, body.cf-portal .page-head .breadcrumb-container svg,
+  /* Frappe v16.6x draws the page title as breadcrumbs (.es-breadcrumbs);
+     the current item was near-black on the blue bar. */
+  body.cf-portal .page-head .es-breadcrumbs, body.cf-portal .page-head .es-breadcrumbs__item,
+  body.cf-portal .page-head .es-breadcrumbs__label, body.cf-portal .page-head .es-breadcrumbs a,
+  body.cf-portal .page-head .es-breadcrumbs svg, body.cf-portal .page-head .es-breadcrumbs li {
     color: #fff !important; stroke: currentColor; }
+  body.cf-portal .page-head .es-breadcrumbs__label { font-weight: 600; }
+  body.cf-portal .page-head .es-breadcrumbs { padding-left: 10px; }
+  body.cf-portal .page-head a.es-breadcrumbs__item .es-breadcrumbs__label { font-weight: 500; opacity: .85; }
+  body.cf-portal .page-head a.es-breadcrumbs__item:hover .es-breadcrumbs__label { opacity: 1; text-decoration: underline; }
+  body.cf-portal .page-head .es-breadcrumbs ::selection { background: rgba(255, 255, 255, .35); color: #fff; }
   body.cf-portal .page-head .title-text { font-size: 15px !important; font-weight: 700 !important; }
   body.cf-portal .page-head .btn { height: 32px; border-radius: 8px !important; font-size: 13px !important; font-weight: 500 !important; box-shadow: none !important; }
   /* On the blue bar: outline buttons in white, the primary action as a white button */
@@ -369,8 +482,25 @@
   body.cf-portal .page-head .actions-btn-group > .btn svg { color: #fff !important; stroke: currentColor; }
   body.cf-portal .page-head .btn-default:hover, body.cf-portal .page-head .btn-secondary:hover,
   body.cf-portal .page-head .actions-btn-group > .btn:hover { background: rgba(255, 255, 255, .2) !important; }
-  body.cf-portal .page-head .btn-primary { background: #fff !important; color: var(--cfp-top) !important; border: 1px solid #fff !important; }
-  body.cf-portal .page-head .btn-primary:hover { background: #E6EBFF !important; }
+  /* Primary action in the top bar (e.g. "Add Cashflow"): the amber brand
+     colour, not Frappe's black. Frappe v16.6x renders it as
+     .es-button.primary-action (+ .primary-action-menu for the split arrow);
+     older pages still use .btn-primary. */
+  body.cf-portal .page-head .btn-primary,
+  body.cf-portal .page-head .es-button.primary-action,
+  body.cf-portal .page-head .es-button.primary-action-menu,
+  body.cf-portal .page-head .es-button[data-variant="solid"] {
+    background: var(--cfp-brand-2, #F5AB00) !important; color: var(--cfp-on-brand-2, #2A1A00) !important;
+    border: 1px solid var(--cfp-brand-2, #F5AB00) !important; }
+  body.cf-portal .page-head .btn-primary:hover,
+  body.cf-portal .page-head .es-button.primary-action:hover,
+  body.cf-portal .page-head .es-button.primary-action-menu:hover,
+  body.cf-portal .page-head .es-button[data-variant="solid"]:hover {
+    background: #E09C00 !important; border-color: #E09C00 !important; color: var(--cfp-on-brand-2, #2A1A00) !important; }
+  body.cf-portal .page-head .es-button.primary-action svg,
+  body.cf-portal .page-head .es-button.primary-action-menu svg,
+  body.cf-portal .page-head .es-button[data-variant="solid"] svg { color: inherit !important; stroke: currentColor; }
+  body.cf-portal .page-head .es-button.primary-action-menu { border-left: 1px solid rgba(42, 26, 0, .25) !important; }
   /* status pill ("Not Saved" ...): readable on blue; Frappe leaves an empty one in place on pages */
   body.cf-portal .page-head .indicator-pill:not(:empty) { background: rgba(255, 255, 255, .9) !important; }
   body.cf-portal .page-head .indicator-pill:empty { display: none !important; }
@@ -669,12 +799,19 @@ ${design_css()}
     letter-spacing: 0;
   }
   body.cf-portal #cfp-sidebar { display: flex; }
+  /* Frappe's dock (icon rail) first, then this detailed sidebar, then the
+     page - the same order as Desk's own dock + sidebar. body is a flex row
+     and #cfp-sidebar is prepended to it, so set the order explicitly. */
+  body.cf-portal #desk-dock { order: -2; }
+  body.cf-portal #cfp-sidebar { order: -1; }
+  /* A dock group with nothing to list (Endowment Home): dock only. */
+  body.cf-portal.cfp-no-nav #cfp-sidebar, body.cf-portal.cfp-no-nav #cfp-toggle { display: none !important; }
 
   /* The brand row continues the blue top bar (same height, same amber
      line), like Timetabling's full-width header; the back link sits just
      below it so the two bands line up on every page. */
   #cfp-sidebar > .cfp-brand { order: 0; } #cfp-sidebar > .cfp-back { order: 1; }
-  #cfp-sidebar > .cfp-nav { order: 2; } #cfp-sidebar > .cfp-footer { order: 3; }
+  #cfp-sidebar > .cfp-nav { order: 2; } #cfp-sidebar > .cfp-footer { order: 4; }
   .cfp-back { display: flex; align-items: center; gap: 6px; padding: 12px 22px 0; font-size: 12px; font-weight: 500;
     color: var(--cfp-muted) !important; text-decoration: none !important; }
   .cfp-back:hover { color: var(--cfp-ink) !important; }
@@ -756,8 +893,42 @@ ${design_css()}
   body.cf-portal #freeze .freeze-message .lead { margin: 0 !important; font-size: 13px !important; font-weight: 500 !important;
     color: #162132 !important; line-height: 1.2 !important; }
 
+  /* Collapse button and collapsed mode (desktop only): the sidebar shrinks
+     to an icon rail. Collapsed by default on every page load; the body
+     class keeps the choice while moving between pages. */
+  #cfp-sidebar > .cfp-collapse { order: 3; }
+  .cfp-collapse { display: flex; align-items: center; gap: 8px; margin: 10px 12px 0; padding: 6px 10px; border: 0;
+    border-radius: 7px; background: transparent; color: var(--cfp-muted); font-size: 12px; font-weight: 500;
+    font-family: inherit; cursor: pointer; text-align: left; margin-bottom: 8px; }
+  .cfp-collapse:hover { background: var(--cfp-hover); color: var(--cfp-ink); }
+  .cfp-collapse:focus-visible { outline: 2px solid var(--cfp-active-ink); outline-offset: 1px; }
+  .cfp-collapse svg { transform: rotate(-90deg); transition: transform .15s; flex-shrink: 0; }
+  #cfp-sidebar { transition: flex-basis .18s, width .18s; }
+  @media (min-width: 992px) {
+    body.cf-portal.cfp-collapsed { --cfp-width: 64px; }
+    body.cfp-collapsed .cfp-collapse { justify-content: center; margin: 10px 8px 8px; }
+    body.cfp-collapsed .cfp-collapse svg { transform: rotate(90deg); }
+    body.cfp-collapsed .cfp-collapse span,
+    body.cfp-collapsed #cfp-sidebar .cfp-label,
+    body.cfp-collapsed #cfp-sidebar .cfp-brand-name,
+    body.cfp-collapsed #cfp-sidebar .cfp-back span,
+    body.cfp-collapsed #cfp-sidebar .cfp-user > svg { display: none; }
+    body.cfp-collapsed #cfp-sidebar .cfp-brand { justify-content: center; padding: 0; }
+    body.cfp-collapsed #cfp-sidebar .cfp-back { justify-content: center; padding: 12px 0 0; }
+    body.cfp-collapsed #cfp-sidebar .cfp-nav { padding: 4px 8px 16px; overflow-x: hidden; }
+    body.cfp-collapsed #cfp-sidebar .cfp-section-label { font-size: 0; padding: 10px 0 6px; margin: 0 6px;
+      border-bottom: 1px solid var(--cfp-line); }
+    body.cfp-collapsed #cfp-sidebar .cfp-item { justify-content: center; padding: 9px 0; position: relative; }
+    body.cfp-collapsed #cfp-sidebar .cfp-badge { position: absolute; top: 3px; right: 3px; padding: 2px 4px;
+      min-width: 14px; font-size: 9px; }
+    body.cfp-collapsed #cfp-sidebar .cfp-footer { padding: 12px 8px; }
+    body.cfp-collapsed #cfp-sidebar .cfp-user { justify-content: center; padding: 7px 0; }
+    body.cfp-collapsed #cfp-sidebar .cfp-menu { right: auto; width: 180px; }
+  }
+
   #cfp-toggle { display: none; }
   @media (max-width: 991px) {
+    .cfp-collapse { display: none; }
     body.cf-portal #freeze { inset: 0 !important; }
     #cfp-sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); transition: transform .2s;
       box-shadow: 0 0 30px rgba(0,0,0,.18); }
@@ -779,6 +950,7 @@ ${design_css()}
 		if (item.portal_page) return `pp:${item.portal_page}`;
 		if (item.report) return `rp:${item.report}`;
 		if (item.workspace) return `ws:${item.workspace}`;
+		if (item.single) return `sg:${item.doctype}`;
 		return `dt:${item.doctype}`;
 	}
 	// Desk URL prefix of the running Frappe: "/desk" on v16, "/app" on older
@@ -820,8 +992,36 @@ ${design_css()}
 	}
 	window.cfOpenListClean = open_list_clean;
 
-	function build_sidebar(portal) {
-		if ($sidebar && current === portal) return;
+	// The dock group a route belongs to: the group of the section listing
+	// it. A route no section lists (a click-through doctype) keeps the
+	// group on screen, so the sidebar does not jump.
+	function group_for_route(portal, route) {
+		if (!portal.groups) return null;
+		const hit = portal.sections.find((sec) =>
+			sec.items.some(
+				(item) =>
+					(item.page && item.page === route[0]) ||
+					(item.report && route[0] === "query-report" && item.report === route[1]) ||
+					(item.doctype &&
+						["List", "Form", "Report", "Tree"].includes(route[0]) &&
+						item.doctype === route[1])
+			)
+		);
+		if (hit) return hit.group;
+		return current === portal && current_group ? current_group : portal.default_group;
+	}
+
+	// "List/Fund Document" -> ['List', 'Fund Document'], "cashflow-home" -> ['cashflow-home'].
+	const landing_route = (landing) => landing.split("/");
+	function landing_href(landing) {
+		const r = landing_route(landing);
+		return `${desk_base()}/${r[0] === "List" ? frappe.router.slug(r[1]) : r[0]}`;
+	}
+
+	let current_group = null;
+
+	function build_sidebar(portal, group = null) {
+		if ($sidebar && current === portal && current_group === group) return;
 		inject_styles();
 		// Switching portal: drop the other portal's sidebar and rebuild.
 		if ($sidebar) {
@@ -830,9 +1030,17 @@ ${design_css()}
 			$(document).off("click.cfpmenu");
 		}
 		current = portal;
+		current_group = group;
 		last_badge_fetch = 0;
 
-		const nav = portal.sections
+		const head = (group && portal.groups[group]) || portal;
+		const sections = group
+			? portal.sections.filter((s) => s.group === group && s.nav !== false)
+			: portal.sections;
+		// Nothing to list (Home): show the dock alone.
+		$("body").toggleClass("cfp-no-nav", !sections.length);
+
+		const nav = sections
 			.map((section) => {
 				const items = section.items.filter(can_see);
 				if (!items.length) return "";
@@ -843,7 +1051,7 @@ ${design_css()}
 							(item) => `
 				<a class="cfp-item" href="${item_href(item)}" data-key="${frappe.utils.escape_html(
 								item_key(item)
-							)}">
+							)}" title="${frappe.utils.escape_html(__(item.label))}">
 					${icon(item.icon)}<span class="cfp-label">${__(item.label)}</span>
 					${item.badge ? `<span class="cfp-badge" data-badge="${item.badge}"></span>` : ""}
 				</a>`
@@ -866,10 +1074,14 @@ ${design_css()}
 						  )}<span>${__("Endowment")}</span></a>`
 						: ""
 				}
-				<a class="cfp-brand" href="${desk_base()}/${portal.landing}">
-					<span class="cfp-logo">${icon(portal.logo, 18)}</span>
-					<span class="cfp-brand-name">${__(portal.brand)}</span>
+				<a class="cfp-brand" href="${landing_href(head.landing)}">
+					<span class="cfp-logo">${icon(head.logo, 18)}</span>
+					<span class="cfp-brand-name">${__(head.brand)}</span>
 				</a>
+				<button class="cfp-collapse" type="button" aria-controls="cfp-sidebar">${icon(
+					"chevron",
+					14
+				)}<span>${__("Collapse")}</span></button>
 				<nav class="cfp-nav">${nav}</nav>
 				<div class="cfp-footer">
 					<div class="cfp-menu" role="menu">
@@ -889,18 +1101,34 @@ ${design_css()}
 		`).prependTo("body");
 		$sidebar = $sidebar.filter("#cfp-sidebar");
 
+		const $collapse = $sidebar.find(".cfp-collapse");
+		const sync_collapse = () => {
+			const collapsed = $("body").hasClass("cfp-collapsed");
+			$collapse.attr({
+				"aria-expanded": String(!collapsed),
+				title: collapsed ? __("Expand sidebar") : __("Collapse sidebar"),
+			});
+		};
+		$collapse.on("click", () => {
+			$("body").toggleClass("cfp-collapsed");
+			sync_collapse();
+		});
+		sync_collapse();
+
 		// Route through Frappe's router so pages switch without a full reload.
 		$sidebar.on("click", ".cfp-item, .cfp-brand, .cfp-back", function (e) {
 			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; // allow open-in-new-tab
 			e.preventDefault();
 			const key = String($(this).data("key") || "");
-			if (!key) frappe.set_route(portal.landing);
+			if (!key) frappe.set_route(...landing_route(head.landing));
 			else if (key.startsWith("dt:")) open_list_clean(key.slice(3));
+			else if (key.startsWith("sg:")) frappe.set_route("Form", key.slice(3));
 			else if (key.startsWith("ws:")) frappe.set_route("Workspaces", key.slice(3));
 			else if (key.startsWith("rp:")) frappe.set_route("query-report", key.slice(3));
 			else if (key.startsWith("pp:")) frappe.set_route(key.slice(3));
 			else frappe.set_route(key);
-			$("body").removeClass("cfp-open");
+			$("body").removeClass("cfp-open").addClass("cfp-collapsed");
+			sync_collapse();
 		});
 
 		const $menu = $sidebar.find(".cfp-menu");
@@ -927,15 +1155,15 @@ ${design_css()}
 
 	function set_active(route) {
 		if (!$sidebar || !current) return;
-		const key = current.pages.has(route[0])
-			? route[0]
+		const keys = current.pages.has(route[0])
+			? [route[0]]
 			: route[0] === "query-report"
-			? `rp:${route[1]}`
-			: `dt:${route[1]}`;
+			? [`rp:${route[1]}`]
+			: [`dt:${route[1]}`, `sg:${route[1]}`];
 		$sidebar
 			.find(".cfp-item")
 			.removeClass("active")
-			.filter((_, el) => $(el).data("key") === key)
+			.filter((_, el) => keys.includes($(el).data("key")))
 			.addClass("active");
 	}
 
@@ -1058,9 +1286,12 @@ ${design_css()}
 		const portal = portal_for_route(route);
 		$("body").toggleClass("cf-portal", !!portal).removeClass("cfp-open");
 		PORTALS.forEach((p) => $("body").toggleClass(`cfp-portal-${p.key}`, portal === p));
-		if (!portal) return;
+		if (!portal) {
+			$("body").removeClass("cfp-no-nav");
+			return;
+		}
 
-		build_sidebar(portal);
+		build_sidebar(portal, group_for_route(portal, route));
 		set_active(route);
 		refresh_badges(route);
 		tune_tables();
@@ -1068,6 +1299,7 @@ ${design_css()}
 
 	$(document).ready(() => {
 		if (!frappe.router || !frappe.boot || frappe.session.user === "Guest") return;
+		$("body").addClass("cfp-collapsed"); // sidebar starts collapsed; the user expands it when needed
 		frappe.router.on("change", on_route_change);
 		table_observer.observe(document.body, { childList: true, subtree: true });
 		// Each portal's Desktop Icon (desktop_icon/*.json) is an External

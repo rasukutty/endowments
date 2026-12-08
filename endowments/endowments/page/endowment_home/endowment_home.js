@@ -90,6 +90,7 @@ class EndowmentHome {
 				title: __("Dashboards"),
 				hint: __("Analyse the portfolio"),
 				style: "tiles",
+				cols: 2,
 				items: [
 					{
 						label: __("Endowment Dashboard"),
@@ -106,40 +107,16 @@ class EndowmentHome {
 						icon: "search",
 					},
 					{
-						label: __("AIF Dashboard"),
-						desc: __("Commitments, drawdowns, fund summary and equity holdings"),
-						go: "pg:aif_dashboard",
-						icon: "trend",
-					},
-					{
-						label: __("MF Dashboard"),
-						desc: __("Mutual fund returns vs Sensex and benchmark"),
-						go: "pg:mf-dashboard",
-						icon: "pie",
-					},
-					{
-						label: __("Transaction Report"),
-						desc: __("Position-level cash flows, XIRR, tax and post-tax returns"),
-						go: "rp:Transaction report",
-						icon: "report",
-					},
-					{
-						label: __("Document Management"),
-						desc: __("Browse and search fund documents"),
-						go: "pg:fund-document-dashboard",
-						icon: "folder",
-					},
-					{
 						label: __("Engagement Dashboard"),
 						desc: __("Fund pipeline, meetings and follow-ups"),
 						go: "pg:pipeline-dashboard",
 						icon: "chat",
 					},
 					{
-						label: __("Cashflow Overview"),
-						desc: __("Net cashflow, work queue and movement by bank"),
-						go: "pg:cashflow-home",
-						icon: "cash",
+						label: __("Document Management"),
+						desc: __("Browse and search fund documents"),
+						go: "pg:fund-document-dashboard",
+						icon: "folder",
 					},
 					{
 						label: __("Cashflow Summary"),
@@ -267,9 +244,9 @@ class EndowmentHome {
 			<div class="eh-section-head"><h2>${this.esc(sec.title)}</h2><span>${this.esc(
 					sec.hint
 				)}</span></div>
-			<section class="${sec.style === "list" ? "eh-list" : "eh-grid"}">${sec.items
-					.map(sec.style === "list" ? row : tile)
-					.join("")}</section>`
+			<section class="${sec.style === "list" ? "eh-list" : "eh-grid"}${
+					sec.cols === 2 ? " eh-grid-2" : ""
+				}">${sec.items.map(sec.style === "list" ? row : tile).join("")}</section>`
 			)
 			.join("");
 		this.$root.html(`
@@ -387,6 +364,8 @@ class EndowmentHome {
   .eh-kpi-foot { font-size: 12.5px; color: var(--ink-500, #6B7689); margin-top: 6px; }
   .eh-kpi-foot b.pos { color: #15803d; } .eh-kpi-foot b.neg { color: #b91c1c; }
   .eh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-bottom: 26px; }
+  /* Two cards per row, each as wide as a 4-up Data input card: half the row minus half a gap. */
+  .eh-grid.eh-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: calc(50% - 6px); }
   .eh-card { display: flex; align-items: flex-start; gap: 14px; text-align: left; padding: 16px; border-radius: 12px; cursor: pointer;
     border: 1px solid var(--line, #D9DEE6); background: #fff; transition: border-color .15s, box-shadow .15s, background .15s; }
   .eh-card:hover { border-color: #335FFF; background: #F7F8FA; box-shadow: 0 4px 14px rgba(15, 27, 45, .06); }
@@ -408,7 +387,7 @@ class EndowmentHome {
   .eh-skel { background: linear-gradient(90deg, #E8ECF1 0%, #f6f8fa 50%, #E8ECF1 100%); background-size: 200% 100%;
     animation: eh-shimmer 1.2s infinite linear; border: 0 !important; }
   @keyframes eh-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-  @media (max-width: 900px) { .eh-kpis { grid-template-columns: 1fr; } .eh-wrap { padding: 16px 16px 48px; } }
+  @media (max-width: 900px) { .eh-kpis, .eh-grid.eh-grid-2 { grid-template-columns: 1fr; } .eh-grid.eh-grid-2 { max-width: none; } .eh-wrap { padding: 16px 16px 48px; } }
 `
 			)
 			.appendTo("head");

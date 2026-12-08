@@ -414,6 +414,9 @@ def get_available_years():
 	"""Populates the year checkboxes in the Summary page's filter - queried
 	live so it always reflects whatever years actually exist in the data,
 	rather than a hardcoded range that would go stale."""
+	# Raw SQL skips Frappe's permission layer - same gate as cashflow_summary().
+	if not frappe.has_permission("Cashflow", "read"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	rows = frappe.db.sql("select distinct YEAR(date) as y from `tabCashflow` order by y", as_dict=True)
 	return [r.y for r in rows if r.y]
 
@@ -441,6 +444,8 @@ def get_filter_values(fieldname):
 	actually appear in the data - same idea as get_available_years() above,
 	just generalised to any of the classification columns instead of being
 	hardcoded to one field."""
+	if not frappe.has_permission("Cashflow", "read"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if fieldname not in _FILTER_VALUE_FIELDS:
 		frappe.throw(_("Invalid field"))
 	rows = frappe.db.sql(
@@ -542,7 +547,19 @@ def cashflow_summary(filters: str | dict | None = None):
 		as_dict=True,
 	)
 
+	# Money in / money out per month, for the page's "Monthly cash movement"
+	# chart. Same WHERE as every other block, so the chart agrees with the
+	# KPI cards and tables.
+	monthly_flow = frappe.db.sql(
+		f"select period, sum(credit_amt) as credit, sum(debit_amt) as debit, count(name) as cnt "
+		f"from `tabCashflow` where {where} and period is not null "
+		f"group by period order by period",
+		params,
+		as_dict=True,
+	)
+
 	return {
+		"monthly_flow": monthly_flow,
 		"overall": {
 			"total_debit": overall.debit or 0,
 			"total_credit": overall.credit or 0,

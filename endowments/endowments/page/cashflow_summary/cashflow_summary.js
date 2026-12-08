@@ -31,10 +31,15 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
 			'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
 		externalLink:
 			'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+		// Same KPI icons as Cashflow Overview.
+		wallet: '<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
+		down: '<line x1="7" y1="7" x2="17" y2="17"/><polyline points="17 7 17 17 7 17"/>',
+		up: '<line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>',
+		list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
 	};
 	function icon(name, size) {
 		size = size || 18;
-		return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${
+		return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${
 			ICONS[name] || ""
 		}</svg>`;
 	}
@@ -229,8 +234,86 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
   }
   .cfs-card .paginate_button.disabled, .cfs-card .paginate_button.disabled:hover { opacity: .35; cursor: not-allowed; background: var(--surface) !important; color: var(--ink-500) !important; }
 
-  @media (max-width: 1100px) { .cfs-filter-grid { grid-template-columns: repeat(3, 1fr); } .cfs-stat-row { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 600px) { .cfs-wrap { padding: 14px 16px 40px; } .cfs-filter-grid { grid-template-columns: 1fr; } .cfs-stat-row { grid-template-columns: 1fr; } }
+  /* ── Header scope line + last updated ── */
+  .cfs-page-header > div:nth-child(2) { flex: 1; min-width: 0; }
+  .cfs-scope { font-size: 12.5px; color: var(--ink-500); margin: 4px 0 0; }
+  .cfs-scope b { color: var(--ink-700); font-weight: 600; }
+  .cfs-updated { font-size: 12px; color: var(--ink-500); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .cfs-spin { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--ink-500); border-radius: 50%;
+    animation: cfs-spin .7s linear infinite; display: none; }
+  .cfs-wrap.is-loading .cfs-spin { display: inline-block; }
+  @keyframes cfs-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .cfs-spin { animation: none; } }
+  /* Refreshing: keep the old figures, dimmed, instead of blanking the page. */
+  .cfs-wrap.is-loading .cfs-data { opacity: .55; pointer-events: none; transition: opacity .15s; }
+
+  /* ── Filter actions: Apply (primary) + Reset, unapplied note, active chips ── */
+  .cfs-filter-actions { align-items: center; flex-wrap: wrap; }
+  .cfs-dirty-note { font-size: 12px; color: var(--amber); font-weight: 500; display: none; }
+  .cfs-wrap.is-dirty .cfs-dirty-note { display: inline; }
+  .cfs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .cfs-chips:empty { display: none; }
+  .cfs-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 99px; font-size: 12px;
+    background: var(--canvas-alt); border: 1px solid var(--line); color: var(--ink-700); max-width: 100%; }
+  .cfs-chip b { font-weight: 600; color: var(--ink); }
+  .cfs-chip-x { border: 0; background: transparent; color: var(--ink-500); cursor: pointer; width: 20px; height: 20px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  .cfs-chip-x:hover { background: var(--line); color: var(--ink); }
+  .cfs-chip-clear { border: 0; background: transparent; color: var(--ink-500); font-size: 12px; cursor: pointer; text-decoration: underline; }
+
+  /* ── KPI cards (same design as Cashflow Overview) ── */
+  .cfs-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: var(--gap); }
+  .cfs-kpi { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; min-height: 124px; min-width: 0; }
+  .cfs-kpi-top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .cfs-kpi-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .cfs-kpi.is-net .cfs-kpi-ico { background: #E5EBFF; color: #335FFF; }
+  .cfs-kpi.is-in .cfs-kpi-ico { background: #e7f7f5; color: #0f766e; }
+  .cfs-kpi.is-out .cfs-kpi-ico { background: #fdf0ea; color: #c2410c; }
+  .cfs-kpi.is-count .cfs-kpi-ico { background: #eef2f7; color: #334155; }
+  .cfs-kpi-lbl { font-size: 13px; font-weight: 500; color: var(--ink-500); }
+  .cfs-kpi-val { font-size: 26px; font-weight: 700; letter-spacing: -.6px; color: var(--ink); line-height: 1.15;
+    font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cfs-kpi-val.pos { color: var(--green); } .cfs-kpi-val.neg { color: var(--red); }
+  .cfs-kpi-foot { font-size: 12px; color: var(--ink-500); margin-top: 6px; }
+
+  /* ── Monthly cash movement chart ── */
+  .cfs-flow-legend { display: flex; gap: 18px; font-size: 12.5px; color: var(--ink-700); margin-bottom: 10px; flex-wrap: wrap; }
+  .cfs-flow-legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .cfs-wrap i.cfs-sw-in, .cfs-wrap i.cfs-sw-out { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+  .cfs-wrap i.cfs-sw-in { background: #335FFF; } .cfs-wrap i.cfs-sw-out { background: #eb6834; }
+  .cfs-flow-plot { position: relative; min-width: 0; }
+  .cfs-flow-plot svg { width: 100%; height: 260px; display: block; overflow: visible; }
+  .cfs-flow-grid { stroke: #E8ECF1; stroke-width: 1; }
+  .cfs-flow-axis { fill: #8a96a8; font-size: 11px; }
+  .cfs-flow-in { fill: #335FFF; } .cfs-flow-out { fill: #eb6834; }
+  .cfs-flow-hit { fill: transparent; }
+  .cfs-flow-hit.on { fill: rgba(15, 27, 45, .04); }
+  .cfs-flow-tip { position: absolute; pointer-events: none; background: #0b2e55; color: #fff; border-radius: 10px; padding: 10px 12px;
+    font-size: 12px; min-width: 200px; box-shadow: 0 8px 24px rgba(15, 27, 45, .2); z-index: 5; }
+  .cfs-flow-tip b { display: block; margin-bottom: 6px; font-size: 12.5px; }
+  .cfs-flow-tip div { display: flex; align-items: center; gap: 7px; margin-top: 3px; }
+  .cfs-flow-tip div span { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .cfs-flow-tip div.net { border-top: 1px solid rgba(255, 255, 255, .15); padding-top: 5px; margin-top: 6px; }
+  .cfs-flow-summary { font-size: 12.5px; color: var(--ink-500); margin: 10px 0 0; }
+  .cfs-toggle-btn { margin-left: 8px; }
+
+  /* ── Bank table: share-of-volume meter, numbers right-aligned ── */
+  table.cfs-tbl td.cfs-r, table.cfs-tbl th.cfs-r { text-align: right; font-variant-numeric: tabular-nums; }
+  .cfs-share { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+  .cfs-share-bar { flex: 1; height: 6px; border-radius: 99px; background: #E8ECF1; overflow: hidden; }
+  .cfs-share-bar span { display: block; height: 100%; border-radius: 99px; background: #335FFF; }
+  .cfs-share-pct { font-size: 11.5px; color: var(--ink-500); width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+  .cfs-net-pos { color: var(--green); } .cfs-net-neg { color: var(--red); }
+  .cfs-card-header .cfs-hint .cfs-hint-click { color: var(--ink-500); }
+
+  /* ── Block states ── */
+  .cfs-state { padding: 28px; text-align: center; color: var(--ink-500); font-size: 13.5px; }
+  .cfs-state.error { color: var(--red); }
+  .cfs-state button { margin-top: 10px; }
+
+  @media (max-width: 1100px) { .cfs-filter-grid { grid-template-columns: repeat(3, 1fr); } .cfs-stat-row, .cfs-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .cfs-wrap { padding: 14px 16px 40px; } .cfs-filter-grid { grid-template-columns: 1fr; } .cfs-stat-row, .cfs-kpis { grid-template-columns: 1fr; }
+    .cfs-page-header { flex-wrap: wrap; } }
 `
 		)
 		.appendTo("head");
@@ -330,57 +413,79 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
   <div class="cfs-page-header">
     <div class="cfs-page-header-icon">${icon("chart", 19)}</div>
     <div>
-      <h1 class="cfs-page-title">Cashflow Summary</h1>
-      <p class="cfs-page-sub">Calculated live from Cashflow records - confirmed duplicates are always excluded.</p>
+      <h1 class="cfs-page-title">${__("Cashflow Summary")}</h1>
+      <p class="cfs-scope" id="cfs-scope">${__("Loading…")}</p>
     </div>
+    <span class="cfs-updated"><span class="cfs-spin" aria-hidden="true"></span><span id="cfs-updated"></span></span>
   </div>
 
   <div class="cfs-card filters">
     <div class="cfs-card-header">
       <div class="cfs-card-header-icon">${icon("search", 15)}</div>
-      <div class="cfs-card-header-text"><h3>Filters</h3></div>
+      <div class="cfs-card-header-text"><h3>${__("Filters")}</h3></div>
     </div>
     <div class="cfs-card-body">
       <div class="cfs-filter-grid" id="cf-summary-filters"></div>
       <div class="cfs-filter-actions">
-        <button class="cfs-btn" id="cf-apply-filters">${icon("refresh", 14)} ${__(
-		"Apply Filters"
-	)}</button>
+        <button class="cfs-btn cfs-btn-primary" id="cf-apply-filters">${icon(
+			"refresh",
+			14
+		)} <span id="cf-apply-label">${__("Apply")}</span></button>
         <button class="cfs-btn cfs-btn-outline" id="cf-clear-filters">${icon("x", 14)} ${__(
-		"Clear Filters"
+		"Reset"
+	)}</button>
+        <span class="cfs-dirty-note">${__("Unapplied changes")}</span>
+      </div>
+      <div class="cfs-chips" id="cfs-chips" aria-label="${__("Active filters")}"></div>
+    </div>
+  </div>
+
+  <div class="cfs-data">
+    <div class="cfs-kpis" id="cf-overall" aria-live="polite"></div>
+
+    <div class="cfs-card flow">
+      <div class="cfs-card-header">
+        <div class="cfs-card-header-icon">${icon("chart", 15)}</div>
+        <div class="cfs-card-header-text"><h3>${__(
+			"Monthly cash movement"
+		)}</h3><div class="cfs-hint">${__(
+		"Money in vs money out per month, for the filters above"
+	)}</div></div>
+        <button class="cfs-export-btn" id="cfs-flow-toggle" type="button">${icon(
+			"grid",
+			13
+		)} <span>${__("Table")}</span></button>
+      </div>
+      <div class="cfs-card-body" id="cf-flow"></div>
+    </div>
+
+    <div class="cfs-card bank">
+      <div class="cfs-card-header">
+        <div class="cfs-card-header-icon">${icon("bank", 15)}</div>
+        <div class="cfs-card-header-text"><h3>${__("Bank Summary")}</h3><div class="cfs-hint">${__(
+		"Money moved through each bank account · click a bank to see its transactions"
+	)}</div></div>
+        <button class="cfs-export-btn" data-section="bank">${icon("download", 13)} ${__(
+		"Export CSV"
 	)}</button>
       </div>
+      <div class="cfs-card-body" id="cf-bank-summary"></div>
     </div>
-  </div>
 
-  <div class="cfs-card overall">
-    <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">${icon("dollar", 15)}</div>
-      <div class="cfs-card-header-text"><h3>Overall Summary</h3></div>
-    </div>
-    <div class="cfs-card-body"><div class="cfs-stat-row" id="cf-overall"></div></div>
-  </div>
-
-  <div class="cfs-card bank">
-    <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">${icon("bank", 15)}</div>
-      <div class="cfs-card-header-text"><h3>Bank Summary</h3><div class="cfs-hint">How much cashflow moved through each bank</div></div>
-      <button class="cfs-export-btn" data-section="bank">${icon("download", 13)} ${__(
+    <div class="cfs-card monthly">
+      <div class="cfs-card-header">
+        <div class="cfs-card-header-icon">${icon("calendar", 15)}</div>
+        <div class="cfs-card-header-text"><h3>${__(
+			"Monthly Summary"
+		)}</h3><div class="cfs-hint">${__(
+		"Net cashflow by month, grouped by New MIS → Sub Category → Transaction Category"
+	)}</div></div>
+        <button class="cfs-export-btn" data-section="monthly">${icon("download", 13)} ${__(
 		"Export CSV"
 	)}</button>
+      </div>
+      <div class="cfs-card-body" id="cf-monthly-summary"></div>
     </div>
-    <div class="cfs-card-body" id="cf-bank-summary"></div>
-  </div>
-
-  <div class="cfs-card monthly">
-    <div class="cfs-card-header">
-      <div class="cfs-card-header-icon">${icon("calendar", 15)}</div>
-      <div class="cfs-card-header-text"><h3>Monthly Summary</h3><div class="cfs-hint">Net cashflow by month, grouped by New MIS → Sub Category → Transaction Category</div></div>
-      <button class="cfs-export-btn" data-section="monthly">${icon("download", 13)} ${__(
-		"Export CSV"
-	)}</button>
-    </div>
-    <div class="cfs-card-body" id="cf-monthly-summary"></div>
   </div>
 </div>
 `);
@@ -474,6 +579,7 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
 			})
 			.get();
 		refreshMultiselectButton(key);
+		updateDirty();
 	});
 	$(wrapper).on("click", ".cfs-ms-selectall", function () {
 		const key = $(this).data("key");
@@ -485,13 +591,139 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
 			})
 			.get();
 		refreshMultiselectButton(key);
+		updateDirty();
 	});
 	$(wrapper).on("click", ".cfs-ms-clear", function () {
 		const key = $(this).data("key");
 		$(wrapper).find(`.cfs-ms-cb[data-key="${key}"]`).prop("checked", false);
 		multiselectState[key] = [];
 		refreshMultiselectButton(key);
+		updateDirty();
 	});
+
+	/* ── Draft vs applied filters ──
+   Changing a control fetches nothing; Apply sends everything at once.
+   `filters` is the APPLIED state (what every block on the page shows);
+   multiselectState + draftDates are the DRAFT the controls hold. */
+	const draftDates = {};
+	function draftFilters() {
+		const out = {};
+		MULTISELECT_FIELDS.forEach((f) => {
+			if ((multiselectState[f.key] || []).length)
+				out[f.key] = multiselectState[f.key].slice();
+		});
+		DATE_FIELDS.forEach(([k]) => {
+			if (draftDates[k]) out[k] = draftDates[k];
+		});
+		return out;
+	}
+	function appliedFilters() {
+		const out = {};
+		Object.entries(filters).forEach(([k, v]) => {
+			if (Array.isArray(v) ? v.length : v) out[k] = v;
+		});
+		return out;
+	}
+	const sameValue = (a, b) =>
+		JSON.stringify(
+			[]
+				.concat(a || [])
+				.map(String)
+				.sort()
+		) ===
+		JSON.stringify(
+			[]
+				.concat(b || [])
+				.map(String)
+				.sort()
+		);
+	function updateDirty() {
+		const d = draftFilters(),
+			a = appliedFilters();
+		const keys = new Set([...Object.keys(d), ...Object.keys(a)]);
+		const n = [...keys].filter((k) => !sameValue(d[k], a[k])).length;
+		$(wrapper)
+			.find(".cfs-wrap")
+			.toggleClass("is-dirty", n > 0);
+		$(wrapper)
+			.find("#cf-apply-label")
+			.text(
+				n
+					? __("Apply ({0} {1})", [n, n === 1 ? __("change") : __("changes")])
+					: __("Apply")
+			);
+	}
+
+	const FILTER_LABELS = Object.fromEntries([
+		...MULTISELECT_FIELDS.map((f) => [f.key, __(f.label)]),
+		["from_date", __("From")],
+		["to_date", __("To")],
+	]);
+	const fmtDate = (v) => (v ? frappe.datetime.str_to_user(v) : "");
+	function filterValueText(key, v) {
+		if (key === "from_date" || key === "to_date") return fmtDate(v);
+		return v.length === 1 ? String(v[0]) : __("{0} selected", [v.length]);
+	}
+
+	// Chips for the applied filters, each removable; plus the header scope line.
+	function renderChips() {
+		const a = appliedFilters();
+		const esc = (v) => frappe.utils.escape_html(String(v));
+		const chips = Object.keys(a).map((k) => {
+			const full = Array.isArray(a[k]) ? a[k].join(", ") : fmtDate(a[k]);
+			return `<span class="cfs-chip" title="${esc(full)}">${esc(
+				FILTER_LABELS[k] || k
+			)}: <b>${esc(filterValueText(k, a[k]))}</b>
+			<button type="button" class="cfs-chip-x" data-key="${esc(k)}" aria-label="${esc(
+				__("Remove filter {0}", [FILTER_LABELS[k] || k])
+			)}">${icon("x", 12)}</button></span>`;
+		});
+		if (chips.length > 1)
+			chips.push(
+				`<button type="button" class="cfs-chip-clear" id="cfs-chips-clear">${__(
+					"Clear all"
+				)}</button>`
+			);
+		$(wrapper).find("#cfs-chips").html(chips.join(""));
+
+		const parts = [];
+		parts.push(a.bank ? `<b>${esc(filterValueText("bank", a.bank))}</b>` : __("All banks"));
+		if (a.years) parts.push(`<b>${esc(a.years.join(", "))}</b>`);
+		if (a.from_date || a.to_date)
+			parts.push(
+				`<b>${esc(fmtDate(a.from_date) || "…")} → ${esc(
+					fmtDate(a.to_date) || __("today")
+				)}</b>`
+			);
+		if (!a.years && !a.from_date && !a.to_date) parts.push(__("All dates"));
+		const others = ["asset_nature", "category", "new_mis", "type"].filter((k) => a[k]);
+		if (others.length) parts.push(__("{0} more filter(s)", [others.length]));
+		parts.push(__("confirmed duplicates excluded"));
+		$(wrapper).find("#cfs-scope").html(parts.join(" · "));
+	}
+
+	function setMultiselect(key, values) {
+		multiselectState[key] = values.slice();
+		$(wrapper)
+			.find(`.cfs-ms-cb[data-key="${key}"]`)
+			.each(function () {
+				$(this).prop("checked", values.map(String).includes($(this).val()));
+			});
+		refreshMultiselectButton(key);
+	}
+
+	$(wrapper).on("click", ".cfs-chip-x", function () {
+		const key = $(this).attr("data-key");
+		delete filters[key];
+		if (dateControls[key]) {
+			draftDates[key] = "";
+			dateControls[key].set_value("");
+		} else setMultiselect(key, []);
+		applyAndLoad();
+	});
+	$(wrapper).on("click", "#cfs-chips-clear", () =>
+		$(wrapper).find("#cf-clear-filters").trigger("click")
+	);
 
 	/* ── From/To Date: plain native date pickers, appended after the
    multiselects since a date range isn't a discrete list of choices. ── */
@@ -511,34 +743,43 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
 		// format (yyyy-mm-dd) Frappe's own date control tracks separately.
 		// Reading the raw DOM value sent the display string straight into that
 		// comparison, which silently matched nothing.
+		// Draft only - nothing is fetched until Apply.
 		ctrl.$wrapper.find("input").on("change", function () {
-			filters[fieldname] = ctrl.get_value();
+			draftDates[fieldname] = ctrl.get_value();
+			updateDirty();
+		});
+		ctrl.$wrapper.find("input").on("keydown", (e) => {
+			if (e.key === "Enter") {
+				draftDates[fieldname] = ctrl.get_value();
+				applyAndLoad();
+			}
 		});
 	});
 
-	$(wrapper)
-		.find("#cf-apply-filters")
-		.on("click", () => {
-			MULTISELECT_FIELDS.forEach((f) => {
-				filters[f.key] = multiselectState[f.key];
-			});
-			loadSummary();
-		});
+	// Copy the draft into the applied state, then fetch once.
+	function applyAndLoad() {
+		Object.keys(filters).forEach((k) => delete filters[k]);
+		Object.assign(filters, draftFilters());
+		renderChips();
+		updateDirty();
+		loadSummary();
+	}
+
+	$(wrapper).find("#cf-apply-filters").on("click", applyAndLoad);
 
 	$(wrapper)
 		.find("#cf-clear-filters")
 		.on("click", () => {
-			Object.keys(filters).forEach((k) => delete filters[k]);
 			Object.values(dateControls).forEach((ctrl) => ctrl.set_value(""));
-			MULTISELECT_FIELDS.forEach((f) => {
-				multiselectState[f.key] = [];
-				$(wrapper).find(`.cfs-ms-cb[data-key="${f.key}"]`).prop("checked", false);
-				refreshMultiselectButton(f.key);
+			DATE_FIELDS.forEach(([k]) => {
+				draftDates[k] = "";
 			});
-			loadSummary();
+			MULTISELECT_FIELDS.forEach((f) => setMultiselect(f.key, []));
+			applyAndLoad();
 		});
 
-	loadSummary();
+	renderChips();
+	// First load runs at the end of on_page_load, once every helper below is defined.
 
 	function fmt(v) {
 		v = v || 0;
@@ -551,8 +792,12 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
 	const exportData = { bank: null, asset: null, mis: null, monthly: null };
 
 	function csvCell(v) {
-		const s = v == null ? "" : String(v);
-		return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+		let s = v == null ? "" : String(v);
+		// Block spreadsheet formula injection: text (bank names, category labels
+		// come from imported data) starting with = + - @ tab or CR is prefixed
+		// with '. Real numbers - including negative debits - stay numeric.
+		if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+		return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 	}
 
 	function toCSV(headerRow, bodyRows) {
@@ -581,17 +826,86 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
 		downloadCSV(data.filename, toCSV(data.header, data.rows));
 	});
 
+	// Refreshing keeps the old figures visible (dimmed) instead of freezing the
+	// whole screen; only the newest response is drawn if Apply is clicked twice.
+	let loadSeq = 0;
 	function loadSummary() {
-		frappe.dom.freeze(__("Loading..."));
+		const seq = ++loadSeq;
+		const $wrap = $(wrapper).find(".cfs-wrap").addClass("is-loading");
 		frappe.call({
 			method: "endowments.endowments.cashflow_utils.api.cashflow_summary",
 			args: { filters: JSON.stringify(filters) },
 			callback: (r) => {
-				frappe.dom.unfreeze();
+				if (seq !== loadSeq) return;
+				$wrap.removeClass("is-loading");
 				renderSummary(r.message);
+				$(wrapper)
+					.find("#cfs-updated")
+					.text(__("Updated {0}", [frappe.datetime.now_time().slice(0, 5)]));
 			},
-			error: () => frappe.dom.unfreeze(),
+			error: () => {
+				if (seq !== loadSeq) return;
+				$wrap.removeClass("is-loading");
+				// Never show stale or zero figures as if they were current.
+				const err = `<div class="cfs-state error">${__(
+					"Could not load the Cashflow figures."
+				)}<br>
+				<button type="button" class="cfs-btn cfs-btn-outline cfs-retry">${icon("refresh", 14)} ${__(
+					"Retry"
+				)}</button></div>`;
+				$(wrapper)
+					.find("#cf-overall")
+					.html(`<div style="grid-column:1/-1" class="cfs-card">${err}</div>`);
+				$(wrapper).find("#cf-flow, #cf-bank-summary, #cf-monthly-summary").html("");
+				$(wrapper).find("#cfs-updated").text("");
+			},
 		});
+	}
+	$(wrapper).on("click", ".cfs-retry", () => loadSummary());
+
+	/* ── Money formatting (same as Cashflow Overview) ── */
+	// Compact Indian style for cards: ₹ 33.12 Cr / ₹ 4.50 L / ₹ 12,345
+	function money(v, { sign = false } = {}) {
+		const n = Number(v) || 0,
+			a = Math.abs(n);
+		let s;
+		if (a >= 1e7)
+			s =
+				(a / 1e7).toLocaleString("en-IN", {
+					maximumFractionDigits: 2,
+					minimumFractionDigits: 2,
+				}) + " Cr";
+		else if (a >= 1e5)
+			s =
+				(a / 1e5).toLocaleString("en-IN", {
+					maximumFractionDigits: 2,
+					minimumFractionDigits: 2,
+				}) + " L";
+		else s = a.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+		return (n < 0 ? "−" : sign && n > 0 ? "+" : "") + "₹ " + s;
+	}
+	// Exact amount, for tooltips and tables.
+	const fullMoney = (v) => {
+		const n = Number(v) || 0;
+		return (
+			(n < 0 ? "−" : "") +
+			"₹ " +
+			Math.abs(n).toLocaleString("en-IN", {
+				minimumFractionDigits: 2,
+				maximumFractionDigits: 2,
+			})
+		);
+	};
+	function axisLabel(v) {
+		if (!v) return "0";
+		if (v >= 1e7) return `${(+(v / 1e7).toFixed(1)).toLocaleString("en-IN")} Cr`;
+		if (v >= 1e5) return `${(+(v / 1e5).toFixed(1)).toLocaleString("en-IN")} L`;
+		return v.toLocaleString("en-IN");
+	}
+	function niceStep(raw) {
+		const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+		const f = raw / p;
+		return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
 	}
 
 	/* ── DataTables loader (same CDN pattern as Fund Document Upload) ── */
@@ -875,32 +1189,226 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
 
 	function renderSummary(data) {
 		const o = data.overall;
-		$(wrapper).find("#cf-overall").html(`
-		<div class="cfs-stat red"><div class="cfs-stat-lbl">${__(
-			"Total Debit"
-		)}</div><div class="cfs-stat-val">${fmt(o.total_debit)}</div></div>
-		<div class="cfs-stat green"><div class="cfs-stat-lbl">${__(
-			"Total Credit"
-		)}</div><div class="cfs-stat-val">${fmt(o.total_credit)}</div></div>
-		<div class="cfs-stat blue"><div class="cfs-stat-lbl">${__(
-			"Net Cashflow"
-		)}</div><div class="cfs-stat-val">${fmt(o.net_cashflow)}</div></div>
-		<div class="cfs-stat grey"><div class="cfs-stat-lbl">${__(
-			"Transactions"
-		)}</div><div class="cfs-stat-val">${o.transaction_count}</div></div>
-	`);
+		const esc = (v) => frappe.utils.escape_html(String(v));
+		// Debit is stored negative, credit positive (see api.cashflow_summary).
+		const moneyIn = o.total_credit || 0,
+			moneyOut = Math.abs(o.total_debit || 0),
+			net = o.net_cashflow || 0;
+		const card = (cls, ico, label, value, title, foot, valCls = "") => `
+		<div class="cfs-kpi ${cls}">
+			<div class="cfs-kpi-top"><span class="cfs-kpi-ico">${icon(
+				ico,
+				18
+			)}</span><span class="cfs-kpi-lbl">${label}</span></div>
+			<div class="cfs-kpi-val ${valCls}" title="${esc(title)}">${value}</div>
+			<div class="cfs-kpi-foot">${foot}</div>
+		</div>`;
+		const netArrow = net > 0 ? "▲ " : net < 0 ? "▼ " : "";
+		$(wrapper)
+			.find("#cf-overall")
+			.html(
+				o.transaction_count
+					? [
+							card(
+								"is-net",
+								"wallet",
+								__("Net cashflow"),
+								netArrow + money(net, { sign: true }),
+								fullMoney(net),
+								net >= 0
+									? __("More money in than out")
+									: __("More money out than in"),
+								net > 0 ? "pos" : net < 0 ? "neg" : ""
+							),
+							card(
+								"is-in",
+								"down",
+								__("Money in (credit)"),
+								money(moneyIn),
+								fullMoney(moneyIn),
+								__("Credits received")
+							),
+							card(
+								"is-out",
+								"up",
+								__("Money out (debit)"),
+								money(moneyOut),
+								fullMoney(moneyOut),
+								__("Debits paid")
+							),
+							card(
+								"is-count",
+								"list",
+								__("Transactions"),
+								(o.transaction_count || 0).toLocaleString("en-IN"),
+								String(o.transaction_count || 0),
+								__("Confirmed duplicates excluded")
+							),
+					  ].join("")
+					: `<div class="cfs-card" style="grid-column:1/-1"><div class="cfs-state">${__(
+							"No Cashflow rows match these filters. Try a wider date range or fewer filters."
+					  )}</div></div>`
+			);
 
+		renderFlow(data.monthly_flow || []);
 		renderBankSummary(data.bank_summary);
 		renderMonthlyPivot(data.monthly_summary);
 	}
 
-	function drillHint() {
-		return `<div class="cfs-drill-hint">${icon("pointer", 14)} ${__(
-			"Click a row to see the underlying Cashflow transactions here - it will not leave this page"
-		)}</div>`;
+	/* ── Monthly cash movement: grouped bars, money in vs money out ── */
+	let flowRows = [];
+	let flowAsTable = false;
+	function renderFlow(rows) {
+		flowRows = rows.map((r) => ({
+			label: monthHeader(r.period),
+			credit: Number(r.credit) || 0,
+			debit: Math.abs(Number(r.debit) || 0),
+			cnt: r.cnt || 0,
+		}));
+		drawFlow();
+	}
+	$(wrapper).on("click", "#cfs-flow-toggle", () => {
+		flowAsTable = !flowAsTable;
+		$(wrapper)
+			.find("#cfs-flow-toggle span")
+			.text(flowAsTable ? __("Chart") : __("Table"));
+		drawFlow();
+	});
+	function drawFlow() {
+		const $c = $(wrapper).find("#cf-flow");
+		const esc = (v) => frappe.utils.escape_html(String(v));
+		const rows = flowRows;
+		if (!rows.length || rows.every((r) => !r.credit && !r.debit)) {
+			$c.html(`<div class="cfs-state">${__("No money moved in this period.")}</div>`);
+			return;
+		}
+		// One-line text summary - also the chart's text alternative.
+		const best = rows.reduce(
+			(m, r) => (r.credit - r.debit > m.credit - m.debit ? r : m),
+			rows[0]
+		);
+		const worst = rows.reduce(
+			(m, r) => (r.credit - r.debit < m.credit - m.debit ? r : m),
+			rows[0]
+		);
+		const summary =
+			rows.length > 1
+				? __("{0} months. Best month: {1} ({2} net). Weakest: {3} ({4} net).", [
+						rows.length,
+						esc(best.label),
+						money(best.credit - best.debit, { sign: true }),
+						esc(worst.label),
+						money(worst.credit - worst.debit, { sign: true }),
+				  ])
+				: __("{0}: {1} in, {2} out.", [
+						esc(rows[0].label),
+						money(rows[0].credit),
+						money(rows[0].debit),
+				  ]);
+
+		if (flowAsTable) {
+			$c.html(`<div class="cfs-tbl-scroll"><table class="cfs-tbl" style="width:100%"><thead><tr>
+			<th>${__("Month")}</th><th class="cfs-r">${__("Money in")}</th><th class="cfs-r">${__(
+				"Money out"
+			)}</th><th class="cfs-r">${__("Net")}</th><th class="cfs-r">${__(
+				"Transactions"
+			)}</th></tr></thead><tbody>${rows
+				.map((r) => {
+					const n = r.credit - r.debit;
+					return `<tr><td>${esc(r.label)}</td><td class="cfs-r">${fullMoney(
+						r.credit
+					)}</td><td class="cfs-r">${fullMoney(r.debit)}</td>
+				<td class="cfs-r ${n < 0 ? "cfs-net-neg" : "cfs-net-pos"}">${fullMoney(
+						n
+					)}</td><td class="cfs-r">${r.cnt.toLocaleString("en-IN")}</td></tr>`;
+				})
+				.join("")}</tbody></table></div><p class="cfs-flow-summary">${summary}</p>`);
+			return;
+		}
+		const W = 900,
+			H = 260,
+			L = 64,
+			R = 12,
+			T = 12,
+			B = 30;
+		const pw = W - L - R,
+			ph = H - T - B;
+		const max = Math.max(...rows.map((r) => Math.max(r.credit, r.debit)), 1);
+		const step = niceStep(max / 4);
+		const top = Math.ceil(max / step) * step;
+		const y = (v) => T + ph - (v / top) * ph;
+		const gw = pw / rows.length;
+		const bw = Math.max(2, Math.min(26, gw * 0.3));
+		// Thin out month labels when there are many months (never rotate them).
+		const every = Math.max(1, Math.ceil(rows.length / 12));
+		const bar = (x, v, cls) => {
+			if (v <= 0) return "";
+			const h = Math.max(2, (v / top) * ph),
+				yy = T + ph - h,
+				r = Math.min(4, bw / 2, h);
+			return `<path class="${cls}" d="M${x},${T + ph} V${yy + r} Q${x},${yy} ${
+				x + r
+			},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${T + ph} Z"/>`;
+		};
+		let grid = "";
+		for (let v = 0; v <= top + 1e-6; v += step) {
+			grid +=
+				`<line class="cfs-flow-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>` +
+				`<text class="cfs-flow-axis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(
+					axisLabel(v)
+				)}</text>`;
+		}
+		let bars = "",
+			hits = "",
+			labels = "";
+		rows.forEach((r, i) => {
+			const cx = L + gw * i + gw / 2;
+			bars +=
+				bar(cx - bw - 1, r.credit, "cfs-flow-in") + bar(cx + 1, r.debit, "cfs-flow-out");
+			if (i % every === 0)
+				labels += `<text class="cfs-flow-axis" x="${cx}" y="${
+					H - 8
+				}" text-anchor="middle">${esc(r.label)}</text>`;
+			hits += `<rect class="cfs-flow-hit" data-i="${i}" x="${
+				L + gw * i
+			}" y="${T}" width="${gw}" height="${ph}"/>`;
+		});
+		$c.html(`
+		<div class="cfs-flow-legend"><span><i class="cfs-sw-in"></i>${__(
+			"Money in (credit)"
+		)}</span><span><i class="cfs-sw-out"></i>${__("Money out (debit)")}</span></div>
+		<div class="cfs-flow-plot">
+			<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(
+			__("Monthly money in and out")
+		)}. ${esc(summary.replace(/<[^>]+>/g, ""))}">${grid}${bars}${labels}${hits}</svg>
+			<div class="cfs-flow-tip" hidden></div>
+		</div>
+		<p class="cfs-flow-summary">${summary}</p>`);
+		const $tip = $c.find(".cfs-flow-tip");
+		$c.find(".cfs-flow-hit")
+			.on("mouseenter mousemove", (e) => {
+				const r = rows[$(e.currentTarget).data("i")];
+				const box = $c.find(".cfs-flow-plot")[0].getBoundingClientRect();
+				$c.find(".cfs-flow-hit").removeClass("on");
+				$(e.currentTarget).addClass("on");
+				$tip.html(
+					`<b>${esc(r.label)}</b>
+			<div><i class="cfs-sw-in"></i>${__("Money in")}<span>${fullMoney(r.credit)}</span></div>
+			<div><i class="cfs-sw-out"></i>${__("Money out")}<span>${fullMoney(r.debit)}</span></div>
+			<div class="net">${__("Net")}<span>${fullMoney(r.credit - r.debit)}</span></div>`
+				).prop("hidden", false);
+				const x = e.clientX - box.left,
+					w = $tip.outerWidth();
+				$tip.css({ left: Math.min(Math.max(x - w / 2, 0), box.width - w), top: 6 });
+			})
+			.on("mouseleave", () => {
+				$tip.prop("hidden", true);
+				$c.find(".cfs-flow-hit").removeClass("on");
+			});
 	}
 
 	function renderBankSummary(rows) {
+		const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
 		exportData.bank = {
 			filename: "cashflow-bank-summary.csv",
 			header: ["Bank", "Debit", "Credit", "Net", "Transactions"],
@@ -912,36 +1420,72 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
 				r.cnt || 0,
 			]),
 		};
+		if (!rows.length) {
+			$(wrapper)
+				.find("#cf-bank-summary")
+				.html(`<div class="cfs-state">${__("No bank activity for these filters.")}</div>`);
+			return;
+		}
+		// Share = this bank's money moved (in + out) out of all banks'.
+		const volume = (r) => Math.abs(r.debit || 0) + Math.abs(r.credit || 0);
+		const totalVol = rows.reduce((s, r) => s + volume(r), 0) || 1;
+		const tot = rows.reduce(
+			(t, r) => ({
+				debit: t.debit + (r.debit || 0),
+				credit: t.credit + (r.credit || 0),
+				cnt: t.cnt + (r.cnt || 0),
+			}),
+			{ debit: 0, credit: 0, cnt: 0 }
+		);
 		const body = rows
 			.map((r) => {
 				const net = (r.debit || 0) + (r.credit || 0);
-				return `<tr class="cfs-drill-row" data-bank="${frappe.utils.escape_html(
-					r.bank || ""
-				)}">
-			<td>${r.bank}</td><td>${fmt(r.debit)}</td><td>${fmt(r.credit)}</td><td>${fmt(net)}</td><td>${
-					r.cnt
-				}</td>
+				const share = (volume(r) / totalVol) * 100;
+				return `<tr class="cfs-drill-row" data-bank="${esc(
+					r.bank
+				)}" tabindex="0" title="${esc(__("Show transactions for {0}", [r.bank || ""]))}">
+			<td>${esc(r.bank)}</td>
+			<td class="cfs-r">${fmt(Math.abs(r.debit || 0))}</td>
+			<td class="cfs-r">${fmt(r.credit)}</td>
+			<td class="cfs-r ${net < 0 ? "cfs-net-neg" : "cfs-net-pos"}" data-order="${net}">${
+					net < 0 ? "−" : ""
+				}${fmt(Math.abs(net))}</td>
+			<td class="cfs-r">${(r.cnt || 0).toLocaleString("en-IN")}</td>
+			<td data-order="${share}"><div class="cfs-share"><div class="cfs-share-bar"><span style="width:${share.toFixed(
+					1
+				)}%"></span></div><span class="cfs-share-pct">${share.toFixed(
+					0
+				)}%</span></div></td>
 		</tr>`;
 			})
 			.join("");
-		$(wrapper)
-			.find("#cf-bank-summary")
-			.html(
-				drillHint() +
-					`
+		const totNet = tot.debit + tot.credit;
+		$(wrapper).find("#cf-bank-summary").html(`
 		<div class="cfs-tbl-scroll">
-			<table class="cfs-tbl" id="cf-bank-summary-tbl" style="width:100%;min-width:560px">
-				<thead><tr><th>Bank</th><th>Debit</th><th>Credit</th><th>Net</th><th>Transactions</th></tr></thead>
+			<table class="cfs-tbl" id="cf-bank-summary-tbl" style="width:100%;min-width:720px">
+				<thead><tr><th>${__("Bank")}</th><th class="cfs-r">${__(
+			"Money out (₹)"
+		)}</th><th class="cfs-r">${__("Money in (₹)")}</th><th class="cfs-r">${__("Net (₹)")}</th>
+					<th class="cfs-r">${__("Transactions")}</th><th>${__("Share of money moved")}</th></tr></thead>
 				<tbody>${body}</tbody>
+				<tfoot><tr class="cfs-total-row"><td>${__("Total ({0} banks)", [rows.length])}</td><td>${fmt(
+			Math.abs(tot.debit)
+		)}</td><td>${fmt(tot.credit)}</td>
+					<td>${totNet < 0 ? "−" : ""}${fmt(Math.abs(totNet))}</td><td>${tot.cnt.toLocaleString(
+			"en-IN"
+		)}</td><td></td></tr></tfoot>
 			</table>
-		</div>`
-			);
-		applyDataTable("cf-bank-summary-tbl", { order: [[4, "desc"]] });
+		</div>`);
+		// Default sort answers "where did most money move?" - largest share first.
+		applyDataTable("cf-bank-summary-tbl", { order: [[5, "desc"]] });
 		$(wrapper)
 			.find("#cf-bank-summary-tbl tbody")
-			.off("click")
-			.on("click", "tr", function () {
-				drillDown({ bank: $(this).data("bank") });
+			.off("click keydown")
+			.on("click", "tr[data-bank]", function () {
+				drillDown({ bank: $(this).attr("data-bank") });
+			})
+			.on("keydown", "tr[data-bank]", function (e) {
+				if (e.key === "Enter") drillDown({ bank: $(this).attr("data-bank") });
 			});
 	}
 
@@ -1238,4 +1782,6 @@ frappe.pages["cashflow-summary"].on_page_load = function (wrapper) {
 				drillDown(df);
 			});
 	}
+
+	loadSummary();
 };

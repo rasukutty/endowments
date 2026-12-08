@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 1,
- "modified": "2026-01-21 09:51:47.449840",
+ "modified": "2026-12-06 16:45:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "endowment-dashboard",
@@ -18,6 +18,6 @@
  "script": null,
  "standard": "Yes",
  "style": null,
- "system_page": 1,
- "title": "endowment-dashboard"
+ "system_page": 0,
+ "title": "Endowment Dashboard"
 }

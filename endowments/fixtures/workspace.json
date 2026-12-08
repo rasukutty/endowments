@@ -16,7 +16,7 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-06-04 20:10:29.852131",
+  "modified": "2026-12-06 16:20:00.000000",
   "module": "endowments",
   "name": "Document Dashboard",
   "number_cards": [],
@@ -1194,11 +1194,11 @@
     "label": "Upload Fund Documents",
     "link_count": 0,
     "link_to": "fund-document-upload",
-    "link_type": null,
+    "link_type": "Page",
     "onboard": 1,
     "only_for": null,
     "report_ref_doctype": null,
-    "type": "Page"
+    "type": "Link"
    },
    {
     "dependencies": "",
@@ -1209,11 +1209,11 @@
     "label": "Document Dashboard",
     "link_count": 0,
     "link_to": "fund-document-dashboard",
-    "link_type": null,
+    "link_type": "Page",
     "onboard": 1,
     "only_for": null,
     "report_ref_doctype": null,
-    "type": "Page"
+    "type": "Link"
    },
    {
     "dependencies": "",
@@ -1321,7 +1321,7 @@
     "type": "DocType"
    }
   ],
-  "modified": "2026-11-26 12:45:00.000000",
+  "modified": "2026-12-06 16:20:00.000000",
   "module": "endowments",
   "name": "Fund Documents",
   "number_cards": [],
@@ -1409,7 +1409,7 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-06-09 14:21:12.356740",
+  "modified": "2026-12-06 16:20:00.000000",
   "module": "endowments",
   "name": "Fund Masters",
   "number_cards": [],
@@ -1553,7 +1553,7 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-06-16 11:43:51.619299",
+  "modified": "2026-12-06 16:20:00.000000",
   "module": "endowments",
   "name": "Pipelines",
   "number_cards": [],
@@ -1611,7 +1611,7 @@
   "label": "Investments",
   "link_to": null,
   "link_type": "DocType",
-  "modified": "2026-11-26 13:00:00.000000",
+  "modified": "2026-12-06 16:20:00.000000",
   "module": "endowments",
   "name": "Investments",
   "number_cards": [],

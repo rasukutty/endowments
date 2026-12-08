@@ -10,16 +10,19 @@ app_license = "mit"
 
 # required_apps = []
 
-# Each item in the list will be shown as an app in the apps page
-# add_to_apps_screen = [
-# 	{
-# 		"name": "endowments",
-# 		"logo": "/assets/endowments/logo.png",
-# 		"title": "endowments",
-# 		"route": "/endowments",
-# 		"has_permission": "endowments.api.permission.has_app_permission"
-# 	}
-# ]
+# Each item in the list will be shown as an app in the apps page.
+# This is the tile on the Desk home (Desktop Settings > Desktop Page = "Apps").
+add_to_apps_screen = [
+	{
+		"name": "endowments",
+		"logo": "/assets/endowments/images/endowment-logo.svg",
+		"title": "Endowment",
+		"route": "/desk/endowment-home",
+		"has_permission": "endowments.utils.apps_screen.has_app_permission",
+		# Lower shows first; Framework is pinned last (1000).
+		"sequence_id": 1,
+	}
+]
 
 # Includes in <head>
 # ------------------

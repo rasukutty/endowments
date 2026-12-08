@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 1,
- "modified": "2026-11-12 00:00:00.000000",
+ "modified": "2026-12-06 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "endowments",
  "name": "bank-statement-upload",
@@ -14,6 +14,6 @@
  "script": null,
  "standard": "Yes",
  "style": null,
- "system_page": 1,
+ "system_page": 0,
  "title": "Bank Statement Upload"
 }
