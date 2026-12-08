@@ -64,7 +64,9 @@ class Frappe:
 		self.s.headers["Authorization"] = f"token {key}:{secret}"
 
 	def _call(self, verb, method, **kw):
-		r = self.s.request(verb, f"{self.url}/api/method/endowments.utils.bloomberg_prices.{method}", timeout=300, **kw)
+		r = self.s.request(
+			verb, f"{self.url}/api/method/endowments.utils.bloomberg_prices.{method}", timeout=300, **kw
+		)
 		if not r.ok:
 			raise RuntimeError(f"Frappe {method} failed: HTTP {r.status_code} {r.text[:500]}")
 		return r.json()["message"]
@@ -121,11 +123,13 @@ def fetch_history(tickers, start, end):
 						if not point.hasElement(FIELD):
 							continue
 						d = point.getElementAsDatetime("date")
-						rows.append({
-							"date": dt.date(d.year, d.month, d.day).isoformat(),
-							"fund_name": ticker,
-							"price": point.getElementAsFloat(FIELD),
-						})
+						rows.append(
+							{
+								"date": dt.date(d.year, d.month, d.day).isoformat(),
+								"fund_name": ticker,
+								"price": point.getElementAsFloat(FIELD),
+							}
+						)
 				if event.eventType() == blpapi.Event.RESPONSE:
 					break
 	finally:
@@ -137,7 +141,9 @@ def fetch_history(tickers, start, end):
 
 
 def main():
-	p = argparse.ArgumentParser(description="Sync daily PX_LAST from Bloomberg into Frappe 'mutual fund prices'")
+	p = argparse.ArgumentParser(
+		description="Sync daily PX_LAST from Bloomberg into Frappe 'mutual fund prices'"
+	)
 	p.add_argument("--days", type=int, default=7, help="look-back window in days (default 7)")
 	p.add_argument("--start", type=dt.date.fromisoformat, help="start date YYYY-MM-DD (overrides --days)")
 	p.add_argument("--end", type=dt.date.fromisoformat, default=dt.date.today(), help="end date YYYY-MM-DD")

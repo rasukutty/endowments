@@ -18,24 +18,51 @@ import frappe
 from endowments.endowments.cashflow_utils.transaction_sync import transaction_type_for
 
 _COPY_FIELDS = [
-	"entity", "type", "new_mis", "sub_cat", "fund_name", "isin", "conc", "transaction_date",
-	"quantity", "unit_cost", "value_at_cost", "total_cost", "transaction_type", "transaction_category",
-	"cashflow_reference", "isin_ticker", "ticker", "security_tax_rate", "entity_rate", "income_tax_rate",
-	"gain_tax_rate", "entity_max_tax_rate", "fund_benchmark",
+	"entity",
+	"type",
+	"new_mis",
+	"sub_cat",
+	"fund_name",
+	"isin",
+	"conc",
+	"transaction_date",
+	"quantity",
+	"unit_cost",
+	"value_at_cost",
+	"total_cost",
+	"transaction_type",
+	"transaction_category",
+	"cashflow_reference",
+	"isin_ticker",
+	"ticker",
+	"security_tax_rate",
+	"entity_rate",
+	"income_tax_rate",
+	"gain_tax_rate",
+	"entity_max_tax_rate",
+	"fund_benchmark",
 ]
 
 
 def execute():
-	if not frappe.db.table_exists("Transaction") or not frappe.db.has_column("Transactions", "cashflow_reference"):
+	if not frappe.db.table_exists("Transaction") or not frappe.db.has_column(
+		"Transactions", "cashflow_reference"
+	):
 		return
 	if not frappe.db.has_column("Transaction", "cashflow_reference"):
 		return
 
-	already = set(frappe.get_all(
-		"Transactions", filters={"cashflow_reference": ["is", "set"]}, pluck="cashflow_reference"))
+	already = set(
+		frappe.get_all(
+			"Transactions", filters={"cashflow_reference": ["is", "set"]}, pluck="cashflow_reference"
+		)
+	)
 	rows = frappe.get_all(
-		"Transaction", filters={"cashflow_reference": ["is", "set"]},
-		fields=_COPY_FIELDS, order_by="creation asc")
+		"Transaction",
+		filters={"cashflow_reference": ["is", "set"]},
+		fields=_COPY_FIELDS,
+		order_by="creation asc",
+	)
 
 	copied = 0
 	for row in rows:
@@ -47,7 +74,8 @@ def execute():
 		# System data move during migrate: the target is a System Manager-only
 		# master, and link targets (Cashflow / ISIN Ticker) may since be gone.
 		frappe.get_doc({"doctype": "Transactions", **values}).insert(
-			ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
+			ignore_permissions=True, ignore_links=True, ignore_mandatory=True
+		)
 		already.add(row.cashflow_reference)
 		copied += 1
 

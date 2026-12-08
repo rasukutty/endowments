@@ -9,6 +9,7 @@ endpoint; every function without it (the ones starting with `_`) is a private
 helper only ever called from inside this file, never directly from the
 browser.
 """
+
 import datetime
 import json
 
@@ -18,12 +19,12 @@ from frappe.utils import get_datetime, getdate, now_datetime
 
 from endowments.endowments.cashflow_utils import core
 
-
 # ---------------------------------------------------------------------------
 # Bulk actions used by the Cashflow list view (Needs Review / Duplicate Review)
 # These are the functions called when you tick a batch of rows on the Needs
 # Review or Duplicate Review page and click Approve/Reject/Confirm/Delete.
 # ---------------------------------------------------------------------------
+
 
 def _check_write():
 	"""Shared permission guard - throws if the logged-in user's role doesn't
@@ -44,11 +45,15 @@ def _touch_review(names, review_status):
 	names = json.loads(names) if isinstance(names, str) else names
 	now = now_datetime()
 	for name in names:
-		frappe.db.set_value("Cashflow", name, {
-			"review_status": review_status,
-			"reviewed_by": frappe.session.user,
-			"reviewed_on": now,
-		})
+		frappe.db.set_value(
+			"Cashflow",
+			name,
+			{
+				"review_status": review_status,
+				"reviewed_by": frappe.session.user,
+				"reviewed_on": now,
+			},
+		)
 
 
 @frappe.whitelist()
@@ -120,6 +125,7 @@ def bulk_delete(names):
 # currently selected.
 # ---------------------------------------------------------------------------
 
+
 @frappe.whitelist()
 def needs_review_counts():
 	"""Powers the 4 stat tiles at the top of the Needs Review page."""
@@ -146,13 +152,31 @@ def needs_review_list(filters=None, start=0, page_length=20):
 
 	total = frappe.db.count("Cashflow", conditions)
 	rows = frappe.get_all(
-		"Cashflow", filters=conditions,
-		fields=["name", "bank", "date", "particulars", "debit_amt", "credit_amt", "total",
-				"asset_nature", "category", "isin", "new_mis", "type", "sub_cat",
-				"transaction_category", "review_status", "review_reason",
-				"duplicate_status", "classification_status"],
+		"Cashflow",
+		filters=conditions,
+		fields=[
+			"name",
+			"bank",
+			"date",
+			"particulars",
+			"debit_amt",
+			"credit_amt",
+			"total",
+			"asset_nature",
+			"category",
+			"isin",
+			"new_mis",
+			"type",
+			"sub_cat",
+			"transaction_category",
+			"review_status",
+			"review_reason",
+			"duplicate_status",
+			"classification_status",
+		],
 		order_by="date desc",
-		start=int(start), page_length=int(page_length),
+		start=int(start),
+		page_length=int(page_length),
 	)
 	return {"total": total, "rows": rows}
 
@@ -162,8 +186,14 @@ def needs_review_list(filters=None, start=0, page_length=20):
 # Bank/Date/Debit/Credit/review_status/duplicate_status etc, so this stays a
 # narrow "fix the classification" tool rather than a general field editor.
 _EDITABLE_FIELDS = (
-	"particulars", "asset_nature", "category", "isin", "new_mis",
-	"type", "sub_cat", "transaction_category",
+	"particulars",
+	"asset_nature",
+	"category",
+	"isin",
+	"new_mis",
+	"type",
+	"sub_cat",
+	"transaction_category",
 )
 
 
@@ -234,6 +264,7 @@ def bulk_update_cashflow_fields(names, values):
 # instead of review_status.
 # ---------------------------------------------------------------------------
 
+
 @frappe.whitelist()
 def duplicate_review_counts():
 	return {
@@ -253,19 +284,38 @@ def duplicate_review_list(filters=None, start=0, page_length=20):
 	rows that belong to the same suspected-duplicate cluster sit next to each
 	other in the table."""
 	filters = json.loads(filters) if isinstance(filters, str) else (filters or {})
-	conditions = {"duplicate_status": filters.get("duplicate_status") or ["in", ["Potential Duplicate", "Confirmed Duplicate"]]}
+	conditions = {
+		"duplicate_status": filters.get("duplicate_status")
+		or ["in", ["Potential Duplicate", "Confirmed Duplicate"]]
+	}
 	for field in ("bank", "new_mis", "type"):
 		if filters.get(field):
 			conditions[field] = filters[field]
 
 	total = frappe.db.count("Cashflow", conditions)
 	rows = frappe.get_all(
-		"Cashflow", filters=conditions,
-		fields=["name", "bank", "date", "particulars", "debit_amt", "credit_amt", "total",
-				"asset_nature", "category", "new_mis", "type", "review_status",
-				"duplicate_status", "duplicate_group", "reference_no"],
+		"Cashflow",
+		filters=conditions,
+		fields=[
+			"name",
+			"bank",
+			"date",
+			"particulars",
+			"debit_amt",
+			"credit_amt",
+			"total",
+			"asset_nature",
+			"category",
+			"new_mis",
+			"type",
+			"review_status",
+			"duplicate_status",
+			"duplicate_group",
+			"reference_no",
+		],
 		order_by="duplicate_group asc, date desc",
-		start=int(start), page_length=int(page_length),
+		start=int(start),
+		page_length=int(page_length),
 	)
 	return {"total": total, "rows": rows}
 
@@ -279,8 +329,18 @@ def get_duplicate_group_members(duplicate_group, exclude=None):
 	if exclude:
 		filters["name"] = ["!=", exclude]
 	return frappe.get_all(
-		"Cashflow", filters=filters,
-		fields=["name", "bank", "date", "particulars", "debit_amt", "credit_amt", "total", "duplicate_status"],
+		"Cashflow",
+		filters=filters,
+		fields=[
+			"name",
+			"bank",
+			"date",
+			"particulars",
+			"debit_amt",
+			"credit_amt",
+			"total",
+			"duplicate_status",
+		],
 	)
 
 
@@ -365,7 +425,16 @@ def get_available_years():
 # column name from the raw `fieldname` argument a browser sends without
 # checking it against this allowlist first (that's the only thing standing
 # between this endpoint and an arbitrary-column SQL injection).
-_FILTER_VALUE_FIELDS = {"bank", "asset_nature", "category", "new_mis", "type", "sub_cat", "transaction_category", "entity"}
+_FILTER_VALUE_FIELDS = {
+	"bank",
+	"asset_nature",
+	"category",
+	"new_mis",
+	"type",
+	"sub_cat",
+	"transaction_category",
+	"entity",
+}
 
 
 @frappe.whitelist()
@@ -431,14 +500,16 @@ def cashflow_summary(filters: str | dict | None = None):
 	overall = frappe.db.sql(
 		f"select sum(debit_amt) as debit, sum(credit_amt) as credit, count(name) as cnt "
 		f"from `tabCashflow` where {where}",
-		params, as_dict=True,
+		params,
+		as_dict=True,
 	)[0]
 
 	# Bank Summary: one row per bank.
 	bank_summary = frappe.db.sql(
 		f"select bank, sum(debit_amt) as debit, sum(credit_amt) as credit, count(name) as cnt "
 		f"from `tabCashflow` where {where} group by bank order by bank",
-		params, as_dict=True,
+		params,
+		as_dict=True,
 	)
 
 	# Asset Summary: Asset Nature -> Category, as a flat two-column grouping
@@ -448,7 +519,8 @@ def cashflow_summary(filters: str | dict | None = None):
 	asset_summary = frappe.db.sql(
 		f"select asset_nature, category, sum(total) as total, count(name) as cnt "
 		f"from `tabCashflow` where {where} group by asset_nature, category order by asset_nature, category",
-		params, as_dict=True,
+		params,
+		as_dict=True,
 	)
 
 	# MIS Summary: New MIS -> Sub Category, same flat-grouping approach as
@@ -459,7 +531,8 @@ def cashflow_summary(filters: str | dict | None = None):
 	mis_summary = frappe.db.sql(
 		f"select new_mis, sub_cat, sum(total) as total, count(name) as cnt "
 		f"from `tabCashflow` where {where} group by new_mis, sub_cat order by new_mis, sub_cat",
-		params, as_dict=True,
+		params,
+		as_dict=True,
 	)
 
 	# Three-level grouping (New MIS -> Sub Category -> Transaction Category)
@@ -470,7 +543,8 @@ def cashflow_summary(filters: str | dict | None = None):
 		f"select period, new_mis, sub_cat, transaction_category, sum(total) as total "
 		f"from `tabCashflow` where {where} "
 		f"group by period, new_mis, sub_cat, transaction_category order by period",
-		params, as_dict=True,
+		params,
+		as_dict=True,
 	)
 
 	# Money in / money out per month, for the page's "Monthly cash movement"
@@ -480,7 +554,8 @@ def cashflow_summary(filters: str | dict | None = None):
 		f"select period, sum(credit_amt) as credit, sum(debit_amt) as debit, count(name) as cnt "
 		f"from `tabCashflow` where {where} and period is not null "
 		f"group by period order by period",
-		params, as_dict=True,
+		params,
+		as_dict=True,
 	)
 
 	return {

@@ -61,9 +61,7 @@ class Cashflow(Document):
 		"""Total/Amount/Amount-with-sign are never typed in by a human or
 		trusted from an import file - they are always recalculated from
 		Debit/Credit here, so they can never silently drift out of sync."""
-		self.total, self.amount, self.amount_with_sign = core.derive_amounts(
-			self.debit_amt, self.credit_amt
-		)
+		self.total, self.amount, self.amount_with_sign = core.derive_amounts(self.debit_amt, self.credit_amt)
 
 	def set_reference_no(self):
 		"""Pull the bank's UTR / transaction reference number out of the
@@ -84,14 +82,20 @@ class Cashflow(Document):
 		)
 
 	def set_classification_status(self):
-		""""Classified" just means at least one of the 6 classification
+		""" "Classified" just means at least one of the 6 classification
 		columns (Asset Nature, Category, New MIS, Type, Sub-Cat, Transaction
 		Category) was filled in - it says nothing about whether that
 		classification is correct, only that something was assigned."""
-		classified = any([
-			self.asset_nature, self.category, self.new_mis,
-			self.type, self.sub_cat, self.transaction_category,
-		])
+		classified = any(
+			[
+				self.asset_nature,
+				self.category,
+				self.new_mis,
+				self.type,
+				self.sub_cat,
+				self.transaction_category,
+			]
+		)
 		self.classification_status = "Classified" if classified else "Unclassified"
 
 	def run_needs_review_check(self):

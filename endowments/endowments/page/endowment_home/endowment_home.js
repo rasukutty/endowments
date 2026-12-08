@@ -4,35 +4,40 @@
 // Figures: mis_dashboard_data.get_mis_summary (the Endowment Dashboard's own
 // source, same default period). Colours: portal theme (cashflow_portal.js).
 
-frappe.pages['endowment-home'].on_page_load = function (wrapper) {
-	const page = frappe.ui.make_app_page({ parent: wrapper, title: __('Home'), single_column: true });
+frappe.pages["endowment-home"].on_page_load = function (wrapper) {
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: __("Home"),
+		single_column: true,
+	});
 	wrapper.eh = new EndowmentHome(wrapper, page);
-	page.set_secondary_action(__('Refresh'), () => wrapper.eh.load(true), 'refresh');
+	page.set_secondary_action(__("Refresh"), () => wrapper.eh.load(true), "refresh");
 };
 
-frappe.pages['endowment-home'].on_page_show = function (wrapper) {
+frappe.pages["endowment-home"].on_page_show = function (wrapper) {
 	if (wrapper.eh && wrapper.eh.loaded) wrapper.eh.load();
 };
 
 // Same default period as the Endowment Dashboard (its From date default).
-const EH_START = '2025-03-31';
+const EH_START = "2025-03-31";
 
 class EndowmentHome {
 	constructor(wrapper, page) {
 		this.wrapper = wrapper;
 		this.page = page;
 		this.styles();
-		$(wrapper).find('.layout-main-section').addClass('eh-host');
+		$(wrapper).find(".layout-main-section").addClass("eh-host");
 		this.$root = $('<div class="eh-wrap"></div>').appendTo(page.main);
 		this.render();
-		this.$root.on('click', '[data-go]', (e) => {
+		this.$root.on("click", "[data-go]", (e) => {
 			e.preventDefault();
-			const go = $(e.currentTarget).data('go');
+			const go = $(e.currentTarget).data("go");
 			const [kind, target] = [go.slice(0, 2), go.slice(3)];
-			if (kind === 'pg') frappe.set_route(target);
-			else if (kind === 'rp') frappe.set_route('query-report', target);
-			else if (kind === 'dt') (window.cfOpenListClean || ((d) => frappe.set_route('List', d)))(target);
-			else if (kind === 'nw') frappe.new_doc(target);
+			if (kind === "pg") frappe.set_route(target);
+			else if (kind === "rp") frappe.set_route("query-report", target);
+			else if (kind === "dt")
+				(window.cfOpenListClean || ((d) => frappe.set_route("List", d)))(target);
+			else if (kind === "nw") frappe.new_doc(target);
 		});
 		this.load();
 	}
@@ -40,7 +45,8 @@ class EndowmentHome {
 	static ICONS = {
 		check: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/>',
 		copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-		refresh: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
+		refresh:
+			'<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
 		grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
 		db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>',
 		bank: '<path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M8 14v3"/><path d="M12 14v3"/><path d="M16 14v3"/>',
@@ -61,9 +67,13 @@ class EndowmentHome {
 		pct: '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
 	};
 	icon(name, size = 18) {
-		return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EndowmentHome.ICONS[name] || ''}</svg>`;
+		return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${
+			EndowmentHome.ICONS[name] || ""
+		}</svg>`;
 	}
-	esc(v) { return frappe.utils.escape_html(v == null ? '' : String(v)); }
+	esc(v) {
+		return frappe.utils.escape_html(v == null ? "" : String(v));
+	}
 
 	// Same sections, cards and order as live's "Endowment" workspace block.
 	// A card whose page / doctype isn't installed or allowed is hidden.
@@ -71,43 +81,145 @@ class EndowmentHome {
 		const can_page = (p) => !!(frappe.boot.page_info && frappe.boot.page_info[p]);
 		const ok = (c) => {
 			const t = c.go.slice(3);
-			if (c.go.startsWith('pg:')) return can_page(t);
-			if (c.go.startsWith('dt:') || c.go.startsWith('nw:')) return frappe.model.can_read(t);
+			if (c.go.startsWith("pg:")) return can_page(t);
+			if (c.go.startsWith("dt:") || c.go.startsWith("nw:")) return frappe.model.can_read(t);
 			return true;
 		};
 		const S = [
-			{ title: __('Dashboards'), hint: __('Analyse the portfolio'), style: 'tiles', cols: 2, items: [
-				{ label: __('Endowment Dashboard'), desc: __('MIS summary - AUM, returns and alpha vs benchmark'), go: 'pg:endowment-dashboard', icon: 'chart' },
-				{ label: __('Fund Analysis'), desc: __('Single-fund performance - value, XIRR, returns vs Sensex, cash flows, ledger'), go: 'pg:fund-analysis', icon: 'search' },
-				{ label: __('Engagement Dashboard'), desc: __('Fund pipeline, meetings and follow-ups'), go: 'pg:pipeline-dashboard', icon: 'chat' },
-				{ label: __('Document Management'), desc: __('Browse and search fund documents'), go: 'pg:fund-document-dashboard', icon: 'folder' },
-				{ label: __('Cashflow Summary'), desc: __('Inflows and outflows across banks and categories'), go: 'pg:cashflow-summary', icon: 'chart' },
-			] },
-			{ title: __('Data input'), hint: __('Record and reconcile'), style: 'tiles', items: [
-				{ label: __('Document Upload'), desc: __('Upload new fund documents'), go: 'pg:fund-document-upload', icon: 'upload' },
-				{ label: __('Engagements'), desc: __('Log meetings, updates and follow-ups'), go: 'nw:Pipeline', icon: 'users' },
-				{ label: __('Bank Statement Upload'), desc: __('Upload bank statements - parsed, matched by ISIN, and inserted into Cashflow'), go: 'pg:bank-statement-upload', icon: 'upload' },
-				{ label: __('Cashflow Needs Review'), desc: __('Review and classify unmatched or flagged cashflows'), go: 'pg:cashflow-needs-review', icon: 'check' },
-				{ label: __('Cashflow Duplicate Review'), desc: __('Resolve possible duplicate bank transactions'), go: 'pg:cashflow-duplicate-review', icon: 'copy' },
-				{ label: __('Sync to Transactions'), desc: __('Push mapped Cashflow rows into the Transaction master'), go: 'pg:sync-to-transactions', icon: 'refresh' },
-				{ label: __('Pivot Report'), desc: __('Reconcile value with sign by date and transaction type'), go: 'pg:pivot-report', icon: 'grid' },
-			] },
-			{ title: __('Data & masters'), hint: __('Maintain and import source data'), style: 'list', items: [
-				{ label: __('AIF Fund Level Summary'), go: 'dt:AIF fund level summary', icon: 'db' },
-				{ label: __('AIF Equity Public Market'), go: 'dt:AIF equity public market', icon: 'db' },
-				{ label: __('MF Fund Level Summary'), go: 'dt:MF Fund Level Summary', icon: 'db' },
-				{ label: __('Mutual Fund Prices'), go: 'dt:mutual fund prices', icon: 'db' },
-				{ label: __('AIF Value'), go: 'dt:AIF value', icon: 'db' },
-				{ label: __('Other Investment Value'), go: 'dt:other investment value', icon: 'db' },
-				{ label: __('Cashflow'), go: 'dt:Cashflow', icon: 'cash' },
-				{ label: __('Transactions'), go: 'dt:Transactions', icon: 'db' },
-				{ label: __('Cashflow Bank'), go: 'dt:Cashflow Bank', icon: 'bank' },
-				{ label: __('Classification Rule'), go: 'dt:Cashflow Classification Rule', icon: 'rule' },
-				{ label: __('Fund Name'), go: 'dt:fund name', icon: 'db' },
-				{ label: __('New MIS Map'), go: 'pg:new-mis-map', icon: 'grid' },
-			] },
+			{
+				title: __("Dashboards"),
+				hint: __("Analyse the portfolio"),
+				style: "tiles",
+				cols: 2,
+				items: [
+					{
+						label: __("Endowment Dashboard"),
+						desc: __("MIS summary - AUM, returns and alpha vs benchmark"),
+						go: "pg:endowment-dashboard",
+						icon: "chart",
+					},
+					{
+						label: __("Fund Analysis"),
+						desc: __(
+							"Single-fund performance - value, XIRR, returns vs Sensex, cash flows, ledger"
+						),
+						go: "pg:fund-analysis",
+						icon: "search",
+					},
+					{
+						label: __("Engagement Dashboard"),
+						desc: __("Fund pipeline, meetings and follow-ups"),
+						go: "pg:pipeline-dashboard",
+						icon: "chat",
+					},
+					{
+						label: __("Document Management"),
+						desc: __("Browse and search fund documents"),
+						go: "pg:fund-document-dashboard",
+						icon: "folder",
+					},
+					{
+						label: __("Cashflow Summary"),
+						desc: __("Inflows and outflows across banks and categories"),
+						go: "pg:cashflow-summary",
+						icon: "chart",
+					},
+				],
+			},
+			{
+				title: __("Data input"),
+				hint: __("Record and reconcile"),
+				style: "tiles",
+				items: [
+					{
+						label: __("Document Upload"),
+						desc: __("Upload new fund documents"),
+						go: "pg:fund-document-upload",
+						icon: "upload",
+					},
+					{
+						label: __("Engagements"),
+						desc: __("Log meetings, updates and follow-ups"),
+						go: "nw:Pipeline",
+						icon: "users",
+					},
+					{
+						label: __("Bank Statement Upload"),
+						desc: __(
+							"Upload bank statements - parsed, matched by ISIN, and inserted into Cashflow"
+						),
+						go: "pg:bank-statement-upload",
+						icon: "upload",
+					},
+					{
+						label: __("Cashflow Needs Review"),
+						desc: __("Review and classify unmatched or flagged cashflows"),
+						go: "pg:cashflow-needs-review",
+						icon: "check",
+					},
+					{
+						label: __("Cashflow Duplicate Review"),
+						desc: __("Resolve possible duplicate bank transactions"),
+						go: "pg:cashflow-duplicate-review",
+						icon: "copy",
+					},
+					{
+						label: __("Sync to Transactions"),
+						desc: __("Push mapped Cashflow rows into the Transaction master"),
+						go: "pg:sync-to-transactions",
+						icon: "refresh",
+					},
+					{
+						label: __("Pivot Report"),
+						desc: __("Reconcile value with sign by date and transaction type"),
+						go: "pg:pivot-report",
+						icon: "grid",
+					},
+				],
+			},
+			{
+				title: __("Data & masters"),
+				hint: __("Maintain and import source data"),
+				style: "list",
+				items: [
+					{
+						label: __("AIF Fund Level Summary"),
+						go: "dt:AIF fund level summary",
+						icon: "db",
+					},
+					{
+						label: __("AIF Equity Public Market"),
+						go: "dt:AIF equity public market",
+						icon: "db",
+					},
+					{
+						label: __("MF Fund Level Summary"),
+						go: "dt:MF Fund Level Summary",
+						icon: "db",
+					},
+					{ label: __("Mutual Fund Prices"), go: "dt:mutual fund prices", icon: "db" },
+					{ label: __("AIF Value"), go: "dt:AIF value", icon: "db" },
+					{
+						label: __("Other Investment Value"),
+						go: "dt:other investment value",
+						icon: "db",
+					},
+					{ label: __("Cashflow"), go: "dt:Cashflow", icon: "cash" },
+					{ label: __("Transactions"), go: "dt:Transactions", icon: "db" },
+					{ label: __("Cashflow Bank"), go: "dt:Cashflow Bank", icon: "bank" },
+					{
+						label: __("Classification Rule"),
+						go: "dt:Cashflow Classification Rule",
+						icon: "rule",
+					},
+					{ label: __("Fund Name"), go: "dt:fund name", icon: "db" },
+					{ label: __("New MIS Map"), go: "pg:new-mis-map", icon: "grid" },
+				],
+			},
 		];
-		S.forEach((sec) => { sec.items = sec.items.filter(ok); });
+		S.forEach((sec) => {
+			sec.items = sec.items.filter(ok);
+		});
 		return S.filter((sec) => sec.items.length);
 	}
 
@@ -115,53 +227,125 @@ class EndowmentHome {
 		const tile = (i) => `
 			<button class="eh-card" data-go="${this.esc(i.go)}" type="button">
 				<span class="eh-card-ico">${this.icon(i.icon)}</span>
-				<span class="eh-card-text"><span class="eh-card-label">${this.esc(i.label)}</span><span class="eh-card-desc">${this.esc(i.desc)}</span></span>
+				<span class="eh-card-text"><span class="eh-card-label">${this.esc(
+					i.label
+				)}</span><span class="eh-card-desc">${this.esc(i.desc)}</span></span>
 			</button>`;
 		const row = (i) => `
 			<button class="eh-row" data-go="${this.esc(i.go)}" type="button">
-				<span class="eh-row-ico">${this.icon(i.icon, 16)}</span><span class="eh-row-label">${this.esc(i.label)}</span>
+				<span class="eh-row-ico">${this.icon(i.icon, 16)}</span><span class="eh-row-label">${this.esc(
+			i.label
+		)}</span>
 				<span class="eh-row-go">›</span>
 			</button>`;
-		const sections = this.sections().map((sec) => `
-			<div class="eh-section-head"><h2>${this.esc(sec.title)}</h2><span>${this.esc(sec.hint)}</span></div>
-			<section class="${sec.style === 'list' ? 'eh-list' : 'eh-grid'}${sec.cols === 2 ? ' eh-grid-2' : ''}">${sec.items.map(sec.style === 'list' ? row : tile).join('')}</section>`).join('');
+		const sections = this.sections()
+			.map(
+				(sec) => `
+			<div class="eh-section-head"><h2>${this.esc(sec.title)}</h2><span>${this.esc(
+					sec.hint
+				)}</span></div>
+			<section class="${sec.style === "list" ? "eh-list" : "eh-grid"}${
+					sec.cols === 2 ? " eh-grid-2" : ""
+				}">${sec.items.map(sec.style === "list" ? row : tile).join("")}</section>`
+			)
+			.join("");
 		this.$root.html(`
-			<div class="eh-section-head"><h2>${__('Portfolio overview')}</h2><span class="eh-period" id="eh-period"></span></div>
-			<section class="eh-kpis" id="eh-kpis">${[1, 2, 3].map(() => '<div class="eh-kpi eh-skel"></div>').join('')}</section>
+			<div class="eh-section-head"><h2>${__(
+				"Portfolio overview"
+			)}</h2><span class="eh-period" id="eh-period"></span></div>
+			<section class="eh-kpis" id="eh-kpis">${[1, 2, 3]
+				.map(() => '<div class="eh-kpi eh-skel"></div>')
+				.join("")}</section>
 			${sections}
 		`);
 	}
 
 	load(force) {
 		const end = frappe.datetime.get_today();
-		this.$root.find('#eh-period').text(`${frappe.datetime.str_to_user(EH_START)} → ${frappe.datetime.str_to_user(end)}`);
-		frappe.xcall('endowments.endowments.report.transaction_report.mis_dashboard_data.get_mis_summary',
-			{ start_date: EH_START, end_date: end, bypass_cache: force ? 1 : 0 })
-			.then((r) => { this.loaded = true; this.render_kpis((r && r.headline) || {}); })
-			.catch(() => this.$root.find('#eh-kpis').html(`<div class="eh-empty">${__('Could not load the portfolio figures.')} <a data-retry>${__('Retry')}</a></div>`)
-				.find('[data-retry]').on('click', () => this.load(true)));
+		this.$root
+			.find("#eh-period")
+			.text(
+				`${frappe.datetime.str_to_user(EH_START)} → ${frappe.datetime.str_to_user(end)}`
+			);
+		frappe
+			.xcall(
+				"endowments.endowments.report.transaction_report.mis_dashboard_data.get_mis_summary",
+				{ start_date: EH_START, end_date: end, bypass_cache: force ? 1 : 0 }
+			)
+			.then((r) => {
+				this.loaded = true;
+				this.render_kpis((r && r.headline) || {});
+			})
+			.catch(() =>
+				this.$root
+					.find("#eh-kpis")
+					.html(
+						`<div class="eh-empty">${__(
+							"Could not load the portfolio figures."
+						)} <a data-retry>${__("Retry")}</a></div>`
+					)
+					.find("[data-retry]")
+					.on("click", () => this.load(true))
+			);
 	}
 
 	render_kpis(hd) {
-		const num = (v, d = 2) => (v == null || isNaN(v) ? '—' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }));
+		const num = (v, d = 2) =>
+			v == null || isNaN(v)
+				? "—"
+				: Number(v).toLocaleString("en-IN", {
+						minimumFractionDigits: d,
+						maximumFractionDigits: d,
+				  });
 		const alpha = Number(hd.alpha_bps) || 0;
 		const kpi = (ico, label, value, unit, foot) => `
-			<div class="eh-kpi" data-go="pg:endowment-dashboard" role="button" tabindex="0" title="${__('Open the Endowment Dashboard')}">
-				<div class="eh-kpi-top"><span class="eh-kpi-ico">${this.icon(ico)}</span><span class="eh-kpi-lbl">${label}</span></div>
+			<div class="eh-kpi" data-go="pg:endowment-dashboard" role="button" tabindex="0" title="${__(
+				"Open the Endowment Dashboard"
+			)}">
+				<div class="eh-kpi-top"><span class="eh-kpi-ico">${this.icon(
+					ico
+				)}</span><span class="eh-kpi-lbl">${label}</span></div>
 				<div class="eh-kpi-val">${value}<small>${unit}</small></div>
 				<div class="eh-kpi-foot">${foot}</div>
 			</div>`;
-		this.$root.find('#eh-kpis').html([
-			kpi('wallet', __('Total AUM'), `₹ ${num(hd.total_aum_cr)}`, ' Cr', __('Closing value as of {0}', [frappe.datetime.str_to_user(frappe.datetime.get_today())])),
-			kpi('scale', __('Average investment'), `₹ ${num(hd.total_avg_aum_cr)}`, ' Cr', __('Time-weighted average capital for the period')),
-			kpi('pct', __('Annualized return'), num(hd.annualized_pct), '%',
-				`${__('vs benchmark')} ${num(hd.benchmark_pct)}% · <b class="${alpha >= 0 ? 'pos' : 'neg'}">${alpha >= 0 ? '+' : ''}${num(alpha, 0)} bps</b>`),
-		].join(''));
+		this.$root
+			.find("#eh-kpis")
+			.html(
+				[
+					kpi(
+						"wallet",
+						__("Total AUM"),
+						`₹ ${num(hd.total_aum_cr)}`,
+						" Cr",
+						__("Closing value as of {0}", [
+							frappe.datetime.str_to_user(frappe.datetime.get_today()),
+						])
+					),
+					kpi(
+						"scale",
+						__("Average investment"),
+						`₹ ${num(hd.total_avg_aum_cr)}`,
+						" Cr",
+						__("Time-weighted average capital for the period")
+					),
+					kpi(
+						"pct",
+						__("Annualized return"),
+						num(hd.annualized_pct),
+						"%",
+						`${__("vs benchmark")} ${num(hd.benchmark_pct)}% · <b class="${
+							alpha >= 0 ? "pos" : "neg"
+						}">${alpha >= 0 ? "+" : ""}${num(alpha, 0)} bps</b>`
+					),
+				].join("")
+			);
 	}
 
 	styles() {
-		if (document.getElementById('eh-styles')) return;
-		$('<style id="eh-styles">').text(`
+		if (document.getElementById("eh-styles")) return;
+		$('<style id="eh-styles">')
+			.text(
+				`
   .eh-host { background: transparent !important; box-shadow: none !important; border: 0 !important; }
   .eh-wrap { padding: 24px 28px 64px; max-width: 1440px; margin: 0 auto; color: var(--ink-700, #3D4859); }
   .eh-wrap button { font: inherit; }
@@ -204,6 +388,8 @@ class EndowmentHome {
     animation: eh-shimmer 1.2s infinite linear; border: 0 !important; }
   @keyframes eh-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   @media (max-width: 900px) { .eh-kpis, .eh-grid.eh-grid-2 { grid-template-columns: 1fr; } .eh-grid.eh-grid-2 { max-width: none; } .eh-wrap { padding: 16px 16px 48px; } }
-`).appendTo('head');
+`
+			)
+			.appendTo("head");
 	}
 }

@@ -3,26 +3,34 @@
 // Opened from the Endowment Dashboard drilldown by clicking a fund name, or
 // directly, with the same six filters as the dashboard.
 
-frappe.pages['fund-analysis'].on_page_load = function (wrapper) {
-    const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Fund Analysis', single_column: true });
-    wrapper.fa = build(page, wrapper);
+frappe.pages["fund-analysis"].on_page_load = function (wrapper) {
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: "Fund Analysis",
+		single_column: true,
+	});
+	wrapper.fa = build(page, wrapper);
 };
 
-frappe.pages['fund-analysis'].on_page_show = function (wrapper) {
-    // Re-entering the page (e.g. another drilldown click) applies new options.
-    if (wrapper.fa) wrapper.fa.applyRouteOptions();
+frappe.pages["fund-analysis"].on_page_show = function (wrapper) {
+	// Re-entering the page (e.g. another drilldown click) applies new options.
+	if (wrapper.fa) wrapper.fa.applyRouteOptions();
 };
 
 function build(page, wrapper) {
-    const API = 'endowments.endowments.report.transaction_report.';
-    const FA = API + 'fund_analysis_data.';
+	const API = "endowments.endowments.report.transaction_report.";
+	const FA = API + "fund_analysis_data.";
 
-    // ================= STYLES =================
-    if (!document.getElementById('fa-fonts')) {
-        $('<link id="fa-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">').appendTo('head');
-    }
-    $('#fa-style').remove();
-    $('<style id="fa-style">').text(`
+	// ================= STYLES =================
+	if (!document.getElementById("fa-fonts")) {
+		$(
+			'<link id="fa-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">'
+		).appendTo("head");
+	}
+	$("#fa-style").remove();
+	$('<style id="fa-style">')
+		.text(
+			`
       .fa { --bg0:#f5f6f8; --bg1:#fff; --bg2:#fafbfc; --bg3:#f0f2f5; --fg0:#0f172a; --fg1:#334155; --fg2:#64748b; --fg3:#94a3b8;
             --line:#e5e7eb; --line2:#d1d5db; --brand:#2563eb; --brand2:#1d4ed8; --brandSoft:#eff6ff;
             --pos:#15803d; --posSoft:#f0fdf4; --neg:#b91c1c; --negSoft:#fef2f2; --warn:#b45309;
@@ -109,37 +117,59 @@ function build(page, wrapper) {
 
       @media (max-width:1400px) { .fa-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
       @media (max-width:1100px) { .fa-wrap { grid-template-columns:1fr; } .fa-scr { position:static; max-height:420px; } .fa-grid2 { grid-template-columns:1fr; } }
-    `).appendTo('head');
+    `
+		)
+		.appendTo("head");
 
-    // ================= FILTERS (same as the Endowment Dashboard) =================
-    const start_date = page.add_field({ label: 'Start Date', fieldtype: 'Date', default: '2025-03-31' });
-    const end_date = page.add_field({ label: 'End Date', fieldtype: 'Date', default: frappe.datetime.get_today() });
-    const F = {};
-    function distinct(fieldname) {
-        return function (txt) {
-            const cur = {};
-            if (F.category) cur.new_mis1 = F.category.get_value();
-            if (F.entity) cur.entity = F.entity.get_value();
-            if (F.type) cur.type = F.type.get_value();
-            if (F.new_mis) cur.new_mis = F.new_mis.get_value();
-            if (F.sub_cat) cur.sub_cat = F.sub_cat.get_value();
-            if (F.fund_name) cur.fund_name = F.fund_name.get_value();
-            return frappe.call({
-                method: API + 'transaction_report.get_distinct_transaction_values',
-                args: { fieldname, txt, page_length: 20, filters: JSON.stringify(cur) },
-            }).then((r) => r.message || []);
-        };
-    }
-    [['category', 'Asset groups', 'new_mis1'], ['new_mis', 'Asset class', 'new_mis'],
-     ['sub_cat', 'Sub asset class', 'sub_cat'], ['type', 'Fund Type', 'type'],
-     ['entity', 'Entity', 'entity'], ['fund_name', 'Fund Name', 'fund_name']].forEach(([fn, label, src]) => {
-        F[fn] = page.add_field({ fieldname: fn, label, fieldtype: 'MultiSelectList', get_data: distinct(src) });
-    });
-    const apply = page.add_field({ fieldtype: 'Button', label: 'Apply' });
-    apply.$input.addClass('btn-primary').on('click', () => loadUniverse(selected));
+	// ================= FILTERS (same as the Endowment Dashboard) =================
+	const start_date = page.add_field({
+		label: "Start Date",
+		fieldtype: "Date",
+		default: "2025-03-31",
+	});
+	const end_date = page.add_field({
+		label: "End Date",
+		fieldtype: "Date",
+		default: frappe.datetime.get_today(),
+	});
+	const F = {};
+	function distinct(fieldname) {
+		return function (txt) {
+			const cur = {};
+			if (F.category) cur.new_mis1 = F.category.get_value();
+			if (F.entity) cur.entity = F.entity.get_value();
+			if (F.type) cur.type = F.type.get_value();
+			if (F.new_mis) cur.new_mis = F.new_mis.get_value();
+			if (F.sub_cat) cur.sub_cat = F.sub_cat.get_value();
+			if (F.fund_name) cur.fund_name = F.fund_name.get_value();
+			return frappe
+				.call({
+					method: API + "transaction_report.get_distinct_transaction_values",
+					args: { fieldname, txt, page_length: 20, filters: JSON.stringify(cur) },
+				})
+				.then((r) => r.message || []);
+		};
+	}
+	[
+		["category", "Asset groups", "new_mis1"],
+		["new_mis", "Asset class", "new_mis"],
+		["sub_cat", "Sub asset class", "sub_cat"],
+		["type", "Fund Type", "type"],
+		["entity", "Entity", "entity"],
+		["fund_name", "Fund Name", "fund_name"],
+	].forEach(([fn, label, src]) => {
+		F[fn] = page.add_field({
+			fieldname: fn,
+			label,
+			fieldtype: "MultiSelectList",
+			get_data: distinct(src),
+		});
+	});
+	const apply = page.add_field({ fieldtype: "Button", label: "Apply" });
+	apply.$input.addClass("btn-primary").on("click", () => loadUniverse(selected));
 
-    // ================= LAYOUT =================
-    const $root = $(`
+	// ================= LAYOUT =================
+	const $root = $(`
       <div class="fa">
         <div class="fa-wrap">
           <div class="fa-card fa-scr">
@@ -161,178 +191,309 @@ function build(page, wrapper) {
         </div>
       </div>`).appendTo(page.body);
 
-    // ================= HELPERS =================
-    let showCr = true;
-    let universe = { funds: [], total_value: 0 };
-    let selected = null;
-    let detail = null;
-    let ledgerType = 'All';
-    let inited = false;
-    const charts = [];
+	// ================= HELPERS =================
+	let showCr = true;
+	let universe = { funds: [], total_value: 0 };
+	let selected = null;
+	let detail = null;
+	let ledgerType = "All";
+	let inited = false;
+	const charts = [];
 
-    const esc = (s) => frappe.utils.escape_html(String(s == null ? '' : s));
-    const num = (v) => Number(v) || 0;
-    const money = (v) => {
-        const n = num(v);
-        return showCr
-            ? `₹ ${(n / 1e7).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}<small>Cr</small>`
-            : `₹ ${Math.round(n).toLocaleString('en-IN')}`;
-    };
-    const moneyTxt = (v) => {
-        const n = num(v);
-        return showCr ? `₹ ${(n / 1e7).toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr`
-                      : `₹ ${Math.round(n).toLocaleString('en-IN')}`;
-    };
-    const pct = (v) => (v === null || v === undefined || v === '') ? '—' : `${num(v).toFixed(2)}<small>%</small>`;
-    const sgn = (v) => num(v) > 0 ? 'pos' : (num(v) < 0 ? 'neg' : '');
-    const dmy = (iso) => { if (!iso) return '—'; const p = String(iso).slice(0, 10).split('-'); return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : iso; };
-    const period = (days) => {
-        if (days == null) return '—';
-        const y = Math.floor(days / 365), m = Math.floor((days % 365) / 30.4);
-        return y ? `${y}y ${m}m` : `${m}m`;
-    };
+	const esc = (s) => frappe.utils.escape_html(String(s == null ? "" : s));
+	const num = (v) => Number(v) || 0;
+	const money = (v) => {
+		const n = num(v);
+		return showCr
+			? `₹ ${(n / 1e7).toLocaleString("en-IN", {
+					minimumFractionDigits: 2,
+					maximumFractionDigits: 2,
+			  })}<small>Cr</small>`
+			: `₹ ${Math.round(n).toLocaleString("en-IN")}`;
+	};
+	const moneyTxt = (v) => {
+		const n = num(v);
+		return showCr
+			? `₹ ${(n / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 2 })} Cr`
+			: `₹ ${Math.round(n).toLocaleString("en-IN")}`;
+	};
+	const pct = (v) =>
+		v === null || v === undefined || v === "" ? "—" : `${num(v).toFixed(2)}<small>%</small>`;
+	const sgn = (v) => (num(v) > 0 ? "pos" : num(v) < 0 ? "neg" : "");
+	const dmy = (iso) => {
+		if (!iso) return "—";
+		const p = String(iso).slice(0, 10).split("-");
+		return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : iso;
+	};
+	const period = (days) => {
+		if (days == null) return "—";
+		const y = Math.floor(days / 365),
+			m = Math.floor((days % 365) / 30.4);
+		return y ? `${y}y ${m}m` : `${m}m`;
+	};
 
-    function filterArgs() {
-        const a = { start_date: start_date.get_value(), end_date: end_date.get_value() };
-        Object.keys(F).forEach((k) => { a[k] = JSON.stringify(F[k].get_value() || []); });
-        return a;
-    }
+	function filterArgs() {
+		const a = { start_date: start_date.get_value(), end_date: end_date.get_value() };
+		Object.keys(F).forEach((k) => {
+			a[k] = JSON.stringify(F[k].get_value() || []);
+		});
+		return a;
+	}
 
-    // ================= ROUTE OPTIONS (from drilldown / URL) =================
-    function asList(v) {
-        if (Array.isArray(v)) return v;
-        if (v == null || v === '') return [];
-        try { const p = JSON.parse(v); return Array.isArray(p) ? p : [String(p)]; } catch (e) { return [String(v)]; }
-    }
-    function applyRouteOptions() {
-        const o = frappe.route_options || {};
-        frappe.route_options = null;
-        const has = Object.keys(o).length > 0;
-        if (o.start_date) start_date.set_value(o.start_date);
-        if (o.end_date) end_date.set_value(o.end_date);
-        Object.keys(F).forEach((k) => { if (o[k] !== undefined) F[k].set_value(asList(o[k])); });
-        if (o.fund) selected = String(o.fund);
-        // First visit loads once; later visits reload only when the drilldown
-        // (or URL) passes new options. on_page_show also fires on first render,
-        // so this guard prevents a double fetch.
-        if (has || !inited) {
-            inited = true;
-            // Let set_value settle before reading filters back.
-            setTimeout(() => loadUniverse(selected), 50);
-        }
-    }
+	// ================= ROUTE OPTIONS (from drilldown / URL) =================
+	function asList(v) {
+		if (Array.isArray(v)) return v;
+		if (v == null || v === "") return [];
+		try {
+			const p = JSON.parse(v);
+			return Array.isArray(p) ? p : [String(p)];
+		} catch (e) {
+			return [String(v)];
+		}
+	}
+	function applyRouteOptions() {
+		const o = frappe.route_options || {};
+		frappe.route_options = null;
+		const has = Object.keys(o).length > 0;
+		if (o.start_date) start_date.set_value(o.start_date);
+		if (o.end_date) end_date.set_value(o.end_date);
+		Object.keys(F).forEach((k) => {
+			if (o[k] !== undefined) F[k].set_value(asList(o[k]));
+		});
+		if (o.fund) selected = String(o.fund);
+		// First visit loads once; later visits reload only when the drilldown
+		// (or URL) passes new options. on_page_show also fires on first render,
+		// so this guard prevents a double fetch.
+		if (has || !inited) {
+			inited = true;
+			// Let set_value settle before reading filters back.
+			setTimeout(() => loadUniverse(selected), 50);
+		}
+	}
 
-    // ================= SCREENER =================
-    function loadUniverse(focus) {
-        $('#fa-list').html('<div class="fa-loading">Loading funds…</div>');
-        frappe.call({
-            method: FA + 'get_fund_universe', args: filterArgs(),
-            callback: (r) => {
-                universe = r.message || { funds: [], total_value: 0 };
-                renderUniverse();
-                const pick = focus && universe.funds.find((f) => f.fund_name === focus)
-                    ? focus : (universe.funds[0] && universe.funds[0].fund_name);
-                if (pick) selectFund(pick); else renderNoFund();
-            },
-            error: () => $('#fa-list').html('<div class="fa-empty">Could not load funds.</div>'),
-        });
-    }
+	// ================= SCREENER =================
+	function loadUniverse(focus) {
+		$("#fa-list").html('<div class="fa-loading">Loading funds…</div>');
+		frappe.call({
+			method: FA + "get_fund_universe",
+			args: filterArgs(),
+			callback: (r) => {
+				universe = r.message || { funds: [], total_value: 0 };
+				renderUniverse();
+				const pick =
+					focus && universe.funds.find((f) => f.fund_name === focus)
+						? focus
+						: universe.funds[0] && universe.funds[0].fund_name;
+				if (pick) selectFund(pick);
+				else renderNoFund();
+			},
+			error: () => $("#fa-list").html('<div class="fa-empty">Could not load funds.</div>'),
+		});
+	}
 
-    function renderUniverse() {
-        $('#fa-tot').html(`Portfolio in scope · ${universe.fund_count || 0} funds<br><b>${moneyTxt(universe.total_value)}</b>`);
-        const q = ($('#fa-search').val() || '').toLowerCase();
-        const sort = $('#fa-sort').val();
-        let list = universe.funds.filter((f) => !q || f.fund_name.toLowerCase().includes(q) ||
-            (f.asset_class || '').toLowerCase().includes(q) || (f.isins || []).join(' ').toLowerCase().includes(q));
-        const by = { value: (f) => -f.closing_value, xirr: (f) => -f.xirr_percent, ret: (f) => -f.pre_tax_return_pct, name: (f) => f.fund_name.toLowerCase() };
-        list = list.slice().sort((a, b) => (by[sort](a) > by[sort](b) ? 1 : by[sort](a) < by[sort](b) ? -1 : 0));
-        if (!list.length) { $('#fa-list').html('<div class="fa-empty">No funds match.</div>'); return; }
-        const maxW = Math.max(...universe.funds.map((f) => f.weight_pct), 1);
-        $('#fa-list').html(list.map((f) => `
-            <div class="fa-item ${f.fund_name === selected ? 'active' : ''}" data-fund="${esc(f.fund_name)}">
+	function renderUniverse() {
+		$("#fa-tot").html(
+			`Portfolio in scope · ${universe.fund_count || 0} funds<br><b>${moneyTxt(
+				universe.total_value
+			)}</b>`
+		);
+		const q = ($("#fa-search").val() || "").toLowerCase();
+		const sort = $("#fa-sort").val();
+		let list = universe.funds.filter(
+			(f) =>
+				!q ||
+				f.fund_name.toLowerCase().includes(q) ||
+				(f.asset_class || "").toLowerCase().includes(q) ||
+				(f.isins || []).join(" ").toLowerCase().includes(q)
+		);
+		const by = {
+			value: (f) => -f.closing_value,
+			xirr: (f) => -f.xirr_percent,
+			ret: (f) => -f.pre_tax_return_pct,
+			name: (f) => f.fund_name.toLowerCase(),
+		};
+		list = list
+			.slice()
+			.sort((a, b) => (by[sort](a) > by[sort](b) ? 1 : by[sort](a) < by[sort](b) ? -1 : 0));
+		if (!list.length) {
+			$("#fa-list").html('<div class="fa-empty">No funds match.</div>');
+			return;
+		}
+		const maxW = Math.max(...universe.funds.map((f) => f.weight_pct), 1);
+		$("#fa-list").html(
+			list
+				.map(
+					(f) => `
+            <div class="fa-item ${f.fund_name === selected ? "active" : ""}" data-fund="${esc(
+						f.fund_name
+					)}">
               <div class="fa-item-t" title="${esc(f.fund_name)}">${esc(f.fund_name)}</div>
               <div class="fa-item-m">
-                <span>${esc(f.asset_class || '')}${f.entities && f.entities.length ? ' · ' + esc(f.entities.join(', ')) : ''}</span>
+                <span>${esc(f.asset_class || "")}${
+						f.entities && f.entities.length ? " · " + esc(f.entities.join(", ")) : ""
+					}</span>
                 <span class="mono">${moneyTxt(f.closing_value)}</span>
               </div>
               <div class="fa-item-m">
-                <span class="mono ${sgn(f.xirr_percent)}">XIRR ${num(f.xirr_percent).toFixed(2)}%</span>
+                <span class="mono ${sgn(f.xirr_percent)}">XIRR ${num(f.xirr_percent).toFixed(
+						2
+					)}%</span>
                 <span class="mono">${num(f.weight_pct).toFixed(2)}% wt</span>
               </div>
-              <div class="fa-wbar"><i style="width:${Math.max(1, f.weight_pct / maxW * 100)}%"></i></div>
-            </div>`).join(''));
-    }
+              <div class="fa-wbar"><i style="width:${Math.max(
+					1,
+					(f.weight_pct / maxW) * 100
+				)}%"></i></div>
+            </div>`
+				)
+				.join("")
+		);
+	}
 
-    // ================= DETAIL =================
-    function renderNoFund() {
-        $('#fa-detail').html('<div class="fa-card fa-placeholder"><b>No funds in scope</b>Adjust the filters or dates and Apply.</div>');
-    }
+	// ================= DETAIL =================
+	function renderNoFund() {
+		$("#fa-detail").html(
+			'<div class="fa-card fa-placeholder"><b>No funds in scope</b>Adjust the filters or dates and Apply.</div>'
+		);
+	}
 
-    function selectFund(fund) {
-        selected = fund;
-        $('#fa-list .fa-item').removeClass('active').filter(function () { return $(this).attr('data-fund') === fund; }).addClass('active');
-        $('#fa-detail').css('opacity', .55);
-        frappe.call({
-            method: FA + 'get_fund_analysis', args: Object.assign({ fund }, filterArgs()),
-            callback: (r) => { detail = r.message; ledgerType = 'All'; renderDetail(); $('#fa-detail').css('opacity', 1); },
-            error: () => $('#fa-detail').css('opacity', 1),
-        });
-    }
+	function selectFund(fund) {
+		selected = fund;
+		$("#fa-list .fa-item")
+			.removeClass("active")
+			.filter(function () {
+				return $(this).attr("data-fund") === fund;
+			})
+			.addClass("active");
+		$("#fa-detail").css("opacity", 0.55);
+		frappe.call({
+			method: FA + "get_fund_analysis",
+			args: Object.assign({ fund }, filterArgs()),
+			callback: (r) => {
+				detail = r.message;
+				ledgerType = "All";
+				renderDetail();
+				$("#fa-detail").css("opacity", 1);
+			},
+			error: () => $("#fa-detail").css("opacity", 1),
+		});
+	}
 
-    function kpi(label, value, sub, cls, hero) {
-        return `<div class="fa-card fa-kpi ${hero ? 'hero' : ''}"><div class="l">${esc(label)}</div>
-                <div class="v ${cls || ''}">${value}</div><div class="s">${sub || ''}</div></div>`;
-    }
+	function kpi(label, value, sub, cls, hero) {
+		return `<div class="fa-card fa-kpi ${hero ? "hero" : ""}"><div class="l">${esc(
+			label
+		)}</div>
+                <div class="v ${cls || ""}">${value}</div><div class="s">${sub || ""}</div></div>`;
+	}
 
-    function renderDetail() {
-        const d = detail; if (!d) return;
-        const k = d.kpi, h = d.header;
-        const alpha = k.alpha_bps;
-        $('#fa-detail').html(`
+	function renderDetail() {
+		const d = detail;
+		if (!d) return;
+		const k = d.kpi,
+			h = d.header;
+		const alpha = k.alpha_bps;
+		$("#fa-detail").html(`
           <div class="fa-card fa-head">
             <div style="min-width:0;flex:1">
               <h2 class="fa-title">${esc(d.fund)}</h2>
               <div class="fa-chips">
-                ${h.asset_group ? `<span class="fa-chip b">${esc(h.asset_group)}</span>` : ''}
-                ${h.asset_class ? `<span class="fa-chip b">${esc(h.asset_class)}</span>` : ''}
-                ${h.sub_asset_class ? `<span class="fa-chip">${esc(h.sub_asset_class)}</span>` : ''}
-                ${(h.entities || []).map((e) => `<span class="fa-chip">${esc(e)}</span>`).join('')}
-                ${(h.isins || []).map((i) => `<span class="fa-chip m">${esc(i)}</span>`).join('')}
+                ${h.asset_group ? `<span class="fa-chip b">${esc(h.asset_group)}</span>` : ""}
+                ${h.asset_class ? `<span class="fa-chip b">${esc(h.asset_class)}</span>` : ""}
+                ${
+					h.sub_asset_class
+						? `<span class="fa-chip">${esc(h.sub_asset_class)}</span>`
+						: ""
+				}
+                ${(h.entities || []).map((e) => `<span class="fa-chip">${esc(e)}</span>`).join("")}
+                ${(h.isins || []).map((i) => `<span class="fa-chip m">${esc(i)}</span>`).join("")}
                 <span class="fa-chip">Since ${esc(dmy(h.first_txn_date))}</span>
                 <span class="fa-chip">Held ${esc(period(h.holding_days))}</span>
                 <span class="fa-chip">${h.txn_count} transactions</span>
               </div>
             </div>
             <div class="fa-head-r">
-              <label class="fa-tog"><input type="checkbox" id="fa-cr" ${showCr ? 'checked' : ''}> Show in Crores</label>
+              <label class="fa-tog"><input type="checkbox" id="fa-cr" ${
+					showCr ? "checked" : ""
+				}> Show in Crores</label>
               <button class="fa-btn" id="fa-back">← Endowment Dashboard</button>
             </div>
           </div>
 
           <div class="fa-kpis">
-            ${kpi('Current Value', money(k.closing_value), `${dmy(d.end_date)}`, '', true)}
-            ${kpi('Avg Investment', money(k.avg_investment), 'Time-weighted capital', '', true)}
-            ${kpi('Cost of Holding', money(k.total_investment), k.value_to_cost ? `Value ÷ Cost <b class="mono">${k.value_to_cost.toFixed(2)}x</b>` : '')}
-            ${kpi('Portfolio Weight', pct(k.weight_pct), k.rank ? `Rank #${k.rank} of ${k.rank_of}` : '')}
-            ${kpi('Units / Quantity', `<span class="mono">${num(k.quantity_with_sign).toLocaleString('en-IN', { maximumFractionDigits: 4 })}</span>`, (h.entities || []).length > 1 ? 'All entities' : '')}
-            ${kpi('Tax Liability', money(k.tax_liability), 'Deferred / payable')}
+            ${kpi("Current Value", money(k.closing_value), `${dmy(d.end_date)}`, "", true)}
+            ${kpi("Avg Investment", money(k.avg_investment), "Time-weighted capital", "", true)}
+            ${kpi(
+				"Cost of Holding",
+				money(k.total_investment),
+				k.value_to_cost
+					? `Value ÷ Cost <b class="mono">${k.value_to_cost.toFixed(2)}x</b>`
+					: ""
+			)}
+            ${kpi(
+				"Portfolio Weight",
+				pct(k.weight_pct),
+				k.rank ? `Rank #${k.rank} of ${k.rank_of}` : ""
+			)}
+            ${kpi(
+				"Units / Quantity",
+				`<span class="mono">${num(k.quantity_with_sign).toLocaleString("en-IN", {
+					maximumFractionDigits: 4,
+				})}</span>`,
+				(h.entities || []).length > 1 ? "All entities" : ""
+			)}
+            ${kpi("Tax Liability", money(k.tax_liability), "Deferred / payable")}
 
-            ${kpi('XIRR', pct(k.xirr_percent), (h.entities || []).length > 1 ? 'Weighted across entities' : 'Annualised', sgn(k.xirr_percent))}
-            ${kpi('Pre-Tax Return', pct(k.pre_tax_return_pct), `<span class="${sgn(k.pre_tax_return)}">${moneyTxt(k.pre_tax_return)}</span> gain`, sgn(k.pre_tax_return_pct))}
-            ${kpi('Post-Tax Return', pct(k.post_tax_return_pct), `<span class="${sgn(k.post_tax_return)}">${moneyTxt(k.post_tax_return)}</span> after tax`, sgn(k.post_tax_return_pct))}
-            ${kpi('Sensex Return', pct(k.sensex_return_pct), 'Same cash flows into Sensex')}
-            ${kpi('Alpha vs Sensex', alpha === null || alpha === undefined ? '—' : `${alpha > 0 ? '+' : ''}${alpha}<small>bps</small>`, 'Pre-tax minus Sensex', sgn(alpha))}
-            ${kpi('Outperformance', money(k.sensex_outperformance), 'vs Sensex, in ₹', sgn(k.sensex_outperformance))}
+            ${kpi(
+				"XIRR",
+				pct(k.xirr_percent),
+				(h.entities || []).length > 1 ? "Weighted across entities" : "Annualised",
+				sgn(k.xirr_percent)
+			)}
+            ${kpi(
+				"Pre-Tax Return",
+				pct(k.pre_tax_return_pct),
+				`<span class="${sgn(k.pre_tax_return)}">${moneyTxt(k.pre_tax_return)}</span> gain`,
+				sgn(k.pre_tax_return_pct)
+			)}
+            ${kpi(
+				"Post-Tax Return",
+				pct(k.post_tax_return_pct),
+				`<span class="${sgn(k.post_tax_return)}">${moneyTxt(
+					k.post_tax_return
+				)}</span> after tax`,
+				sgn(k.post_tax_return_pct)
+			)}
+            ${kpi("Sensex Return", pct(k.sensex_return_pct), "Same cash flows into Sensex")}
+            ${kpi(
+				"Alpha vs Sensex",
+				alpha === null || alpha === undefined
+					? "—"
+					: `${alpha > 0 ? "+" : ""}${alpha}<small>bps</small>`,
+				"Pre-tax minus Sensex",
+				sgn(alpha)
+			)}
+            ${kpi(
+				"Outperformance",
+				money(k.sensex_outperformance),
+				"vs Sensex, in ₹",
+				sgn(k.sensex_outperformance)
+			)}
           </div>
 
           <div class="fa-grid2">
             <div class="fa-card fa-panel">
-              <div class="fa-h">${esc(d.valuation && d.valuation.kind ? d.valuation.kind + ' history' : 'Valuation history')}
-                <span class="r">${esc((d.valuation && d.valuation.source) || '')}</span></div>
+              <div class="fa-h">${esc(
+					d.valuation && d.valuation.kind
+						? d.valuation.kind + " history"
+						: "Valuation history"
+				)}
+                <span class="r">${esc((d.valuation && d.valuation.source) || "")}</span></div>
               <div id="fa-c-val" class="fa-chart"></div>
             </div>
             <div class="fa-card fa-panel">
-              <div class="fa-h">Return comparison <span class="r">${esc(dmy(d.start_date))} → ${esc(dmy(d.end_date))}</span></div>
+              <div class="fa-h">Return comparison <span class="r">${esc(
+					dmy(d.start_date)
+				)} → ${esc(dmy(d.end_date))}</span></div>
               <div class="fa-bars" id="fa-ret"></div>
             </div>
           </div>
@@ -348,21 +509,41 @@ function build(page, wrapper) {
             </div>
           </div>
 
-          ${(d.entities || []).length ? `
+          ${
+				(d.entities || []).length
+					? `
           <div class="fa-card fa-panel">
-            <div class="fa-h">By entity <span class="r">${d.entities.length} position(s)</span></div>
+            <div class="fa-h">By entity <span class="r">${
+				d.entities.length
+			} position(s)</span></div>
             <div class="fa-scroll" style="max-height:none"><table class="fa-t"><thead><tr>
               <th>Entity</th><th>ISIN</th><th class="n">Value</th><th class="n">Avg Investment</th>
               <th class="n">XIRR</th><th class="n">Pre-Tax</th><th class="n">Post-Tax</th><th class="n">Share</th></tr></thead>
-              <tbody>${d.entities.map((e) => `<tr>
+              <tbody>${d.entities
+					.map(
+						(e) => `<tr>
                 <td><b>${esc(e.entity)}</b></td><td class="mono">${esc(e.isin)}</td>
-                <td class="n mono">${moneyTxt(e.closing_value)}</td><td class="n mono">${moneyTxt(e.avg_investment)}</td>
+                <td class="n mono">${moneyTxt(e.closing_value)}</td><td class="n mono">${moneyTxt(
+							e.avg_investment
+						)}</td>
                 <td class="n mono ${sgn(e.xirr_percent)}">${num(e.xirr_percent).toFixed(2)}%</td>
-                <td class="n mono ${sgn(e.pre_tax_return_pct)}">${num(e.pre_tax_return_pct).toFixed(2)}%</td>
-                <td class="n mono ${sgn(e.post_tax_return_pct)}">${num(e.post_tax_return_pct).toFixed(2)}%</td>
-                <td class="n mono">${k.closing_value ? (e.closing_value / k.closing_value * 100).toFixed(1) : '0.0'}%</td></tr>`).join('')}
+                <td class="n mono ${sgn(e.pre_tax_return_pct)}">${num(
+							e.pre_tax_return_pct
+						).toFixed(2)}%</td>
+                <td class="n mono ${sgn(e.post_tax_return_pct)}">${num(
+							e.post_tax_return_pct
+						).toFixed(2)}%</td>
+                <td class="n mono">${
+					k.closing_value
+						? ((e.closing_value / k.closing_value) * 100).toFixed(1)
+						: "0.0"
+				}%</td></tr>`
+					)
+					.join("")}
               </tbody></table></div>
-          </div>` : ''}
+          </div>`
+					: ""
+			}
 
           <div class="fa-card fa-panel">
             <div class="fa-h">Transaction ledger <span class="r" id="fa-led-count"></span></div>
@@ -373,112 +554,216 @@ function build(page, wrapper) {
             <div class="fa-scroll" id="fa-ledger"></div>
           </div>
         `);
-        renderReturns(); renderPL(); renderLedger(); renderCharts();
-        bindDetail();
-    }
+		renderReturns();
+		renderPL();
+		renderLedger();
+		renderCharts();
+		bindDetail();
+	}
 
-    function barRow(label, value, maxAbs, fmt, color) {
-        const v = num(value), w = maxAbs ? Math.abs(v) / maxAbs * 50 : 0;
-        const left = v >= 0 ? 50 : 50 - w;
-        return `<div><div class="fa-bar-l"><span>${esc(label)}</span><span class="mono ${sgn(v)}">${fmt(v)}</span></div>
-                <div class="fa-bar-t"><i style="left:${left}%;width:${w}%;background:${color || (v >= 0 ? 'var(--pos)' : 'var(--neg)')}"></i><span class="zero" style="left:50%"></span></div></div>`;
-    }
+	function barRow(label, value, maxAbs, fmt, color) {
+		const v = num(value),
+			w = maxAbs ? (Math.abs(v) / maxAbs) * 50 : 0;
+		const left = v >= 0 ? 50 : 50 - w;
+		return `<div><div class="fa-bar-l"><span>${esc(label)}</span><span class="mono ${sgn(
+			v
+		)}">${fmt(v)}</span></div>
+                <div class="fa-bar-t"><i style="left:${left}%;width:${w}%;background:${
+			color || (v >= 0 ? "var(--pos)" : "var(--neg)")
+		}"></i><span class="zero" style="left:50%"></span></div></div>`;
+	}
 
-    function renderReturns() {
-        const k = detail.kpi;
-        const items = [['XIRR', k.xirr_percent, 'var(--brand)'], ['Pre-tax return', k.pre_tax_return_pct],
-                       ['Post-tax return', k.post_tax_return_pct], ['Sensex (same flows)', k.sensex_return_pct, 'var(--fg3)']];
-        const max = Math.max(...items.map((i) => Math.abs(num(i[1]))), 1);
-        $('#fa-ret').html(items.map((i) => barRow(i[0], i[1], max, (v) => `${v.toFixed(2)}%`, i[2])).join(''));
-    }
+	function renderReturns() {
+		const k = detail.kpi;
+		const items = [
+			["XIRR", k.xirr_percent, "var(--brand)"],
+			["Pre-tax return", k.pre_tax_return_pct],
+			["Post-tax return", k.post_tax_return_pct],
+			["Sensex (same flows)", k.sensex_return_pct, "var(--fg3)"],
+		];
+		const max = Math.max(...items.map((i) => Math.abs(num(i[1]))), 1);
+		$("#fa-ret").html(
+			items.map((i) => barRow(i[0], i[1], max, (v) => `${v.toFixed(2)}%`, i[2])).join("")
+		);
+	}
 
-    function renderPL() {
-        const k = detail.kpi;
-        const items = [['Unrealised', k.unrealised_profit], ['Realised', k.realised_profit],
-                       ['Income (interest / dividend)', k.realised_income], ['Notional', k.notional_profit],
-                       ['Tax liability', -num(k.tax_liability)]];
-        const max = Math.max(...items.map((i) => Math.abs(num(i[1]))), 1);
-        $('#fa-pl').html(items.map((i) => barRow(i[0], i[1], max, (v) => moneyTxt(v))).join(''));
-    }
+	function renderPL() {
+		const k = detail.kpi;
+		const items = [
+			["Unrealised", k.unrealised_profit],
+			["Realised", k.realised_profit],
+			["Income (interest / dividend)", k.realised_income],
+			["Notional", k.notional_profit],
+			["Tax liability", -num(k.tax_liability)],
+		];
+		const max = Math.max(...items.map((i) => Math.abs(num(i[1]))), 1);
+		$("#fa-pl").html(items.map((i) => barRow(i[0], i[1], max, (v) => moneyTxt(v))).join(""));
+	}
 
-    function renderLedger() {
-        const all = detail.ledger || [];
-        const types = ['All', ...Array.from(new Set(all.map((t) => t.type).filter(Boolean)))];
-        $('#fa-types').html(types.map((t) => `<span class="fa-type ${t === ledgerType ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</span>`).join(''));
-        const rows = ledgerType === 'All' ? all : all.filter((t) => t.type === ledgerType);
-        $('#fa-led-count').text(`${rows.length} rows`);
-        if (!rows.length) { $('#fa-ledger').html('<div class="fa-empty">No transactions.</div>'); return; }
-        $('#fa-ledger').html(`<table class="fa-t"><thead><tr><th>Date</th><th>Entity</th><th>Type</th>
+	function renderLedger() {
+		const all = detail.ledger || [];
+		const types = ["All", ...Array.from(new Set(all.map((t) => t.type).filter(Boolean)))];
+		$("#fa-types").html(
+			types
+				.map(
+					(t) =>
+						`<span class="fa-type ${t === ledgerType ? "on" : ""}" data-t="${esc(
+							t
+						)}">${esc(t)}</span>`
+				)
+				.join("")
+		);
+		const rows = ledgerType === "All" ? all : all.filter((t) => t.type === ledgerType);
+		$("#fa-led-count").text(`${rows.length} rows`);
+		if (!rows.length) {
+			$("#fa-ledger").html('<div class="fa-empty">No transactions.</div>');
+			return;
+		}
+		$("#fa-ledger")
+			.html(`<table class="fa-t"><thead><tr><th>Date</th><th>Entity</th><th>Type</th>
             <th class="n">Quantity</th><th class="n">Signed Value</th></tr></thead><tbody>
-            ${rows.slice().reverse().map((t) => `<tr><td class="mono">${esc(dmy(t.date))}</td><td>${esc(t.entity)}</td>
-              <td>${esc(t.type)}</td><td class="n mono">${t.quantity ? num(t.quantity).toLocaleString('en-IN', { maximumFractionDigits: 4 }) : ''}</td>
-              <td class="n mono ${sgn(t.value)}">${moneyTxt(t.value)}</td></tr>`).join('')}</tbody></table>`);
-    }
+            ${rows
+				.slice()
+				.reverse()
+				.map(
+					(t) => `<tr><td class="mono">${esc(dmy(t.date))}</td><td>${esc(t.entity)}</td>
+              <td>${esc(t.type)}</td><td class="n mono">${
+						t.quantity
+							? num(t.quantity).toLocaleString("en-IN", { maximumFractionDigits: 4 })
+							: ""
+					}</td>
+              <td class="n mono ${sgn(t.value)}">${moneyTxt(t.value)}</td></tr>`
+				)
+				.join("")}</tbody></table>`);
+	}
 
-    function renderCharts() {
-        charts.length = 0;
-        const val = (detail.valuation && detail.valuation.points) || [];
-        if (val.length >= 2 && frappe.Chart) {
-            try {
-                charts.push(new frappe.Chart('#fa-c-val', {
-                    type: 'line', height: 240, colors: ['#2563eb'],
-                    data: { labels: val.map((p) => dmy(p.date)), datasets: [{ name: detail.valuation.kind, values: val.map((p) => p.value) }] },
-                    lineOptions: { hideDots: val.length > 40 ? 1 : 0, regionFill: 1, spline: 1 },
-                    axisOptions: { xIsSeries: 1, xAxisMode: 'tick' },
-                    tooltipOptions: { formatTooltipY: (v) => num(v).toLocaleString('en-IN', { maximumFractionDigits: 4 }) },
-                }));
-            } catch (e) { $('#fa-c-val').html('<div class="fa-nochart">Chart unavailable</div>'); }
-        } else {
-            $('#fa-c-val').html('<div class="fa-nochart">No price / valuation history in this period</div>');
-        }
+	function renderCharts() {
+		charts.length = 0;
+		const val = (detail.valuation && detail.valuation.points) || [];
+		if (val.length >= 2 && frappe.Chart) {
+			try {
+				charts.push(
+					new frappe.Chart("#fa-c-val", {
+						type: "line",
+						height: 240,
+						colors: ["#2563eb"],
+						data: {
+							labels: val.map((p) => dmy(p.date)),
+							datasets: [
+								{ name: detail.valuation.kind, values: val.map((p) => p.value) },
+							],
+						},
+						lineOptions: {
+							hideDots: val.length > 40 ? 1 : 0,
+							regionFill: 1,
+							spline: 1,
+						},
+						axisOptions: { xIsSeries: 1, xAxisMode: "tick" },
+						tooltipOptions: {
+							formatTooltipY: (v) =>
+								num(v).toLocaleString("en-IN", { maximumFractionDigits: 4 }),
+						},
+					})
+				);
+			} catch (e) {
+				$("#fa-c-val").html('<div class="fa-nochart">Chart unavailable</div>');
+			}
+		} else {
+			$("#fa-c-val").html(
+				'<div class="fa-nochart">No price / valuation history in this period</div>'
+			);
+		}
 
-        const cf = detail.cash_flows || [];
-        if (cf.length && frappe.Chart) {
-            const s = showCr ? 1e7 : 1;
-            try {
-                charts.push(new frappe.Chart('#fa-c-cf', {
-                    type: 'axis-mixed', height: 240, colors: ['#b91c1c', '#15803d', '#2563eb'],
-                    data: {
-                        labels: cf.map((m) => m.month),
-                        datasets: [
-                            { name: 'Outflow', chartType: 'bar', values: cf.map((m) => +(m.outflow / s).toFixed(2)) },
-                            { name: 'Inflow', chartType: 'bar', values: cf.map((m) => +(m.inflow / s).toFixed(2)) },
-                            { name: 'Cumulative net', chartType: 'line', values: cf.map((m) => +(m.cumulative / s).toFixed(2)) },
-                        ],
-                    },
-                    barOptions: { stacked: 1, spaceRatio: 0.4 },
-                    axisOptions: { xIsSeries: 1, xAxisMode: 'tick' },
-                    tooltipOptions: { formatTooltipY: (v) => showCr ? `₹ ${num(v).toFixed(2)} Cr` : `₹ ${Math.round(num(v)).toLocaleString('en-IN')}` },
-                }));
-            } catch (e) { $('#fa-c-cf').html('<div class="fa-nochart">Chart unavailable</div>'); }
-        } else {
-            $('#fa-c-cf').html('<div class="fa-nochart">No cash flows in this period</div>');
-        }
-    }
+		const cf = detail.cash_flows || [];
+		if (cf.length && frappe.Chart) {
+			const s = showCr ? 1e7 : 1;
+			try {
+				charts.push(
+					new frappe.Chart("#fa-c-cf", {
+						type: "axis-mixed",
+						height: 240,
+						colors: ["#b91c1c", "#15803d", "#2563eb"],
+						data: {
+							labels: cf.map((m) => m.month),
+							datasets: [
+								{
+									name: "Outflow",
+									chartType: "bar",
+									values: cf.map((m) => +(m.outflow / s).toFixed(2)),
+								},
+								{
+									name: "Inflow",
+									chartType: "bar",
+									values: cf.map((m) => +(m.inflow / s).toFixed(2)),
+								},
+								{
+									name: "Cumulative net",
+									chartType: "line",
+									values: cf.map((m) => +(m.cumulative / s).toFixed(2)),
+								},
+							],
+						},
+						barOptions: { stacked: 1, spaceRatio: 0.4 },
+						axisOptions: { xIsSeries: 1, xAxisMode: "tick" },
+						tooltipOptions: {
+							formatTooltipY: (v) =>
+								showCr
+									? `₹ ${num(v).toFixed(2)} Cr`
+									: `₹ ${Math.round(num(v)).toLocaleString("en-IN")}`,
+						},
+					})
+				);
+			} catch (e) {
+				$("#fa-c-cf").html('<div class="fa-nochart">Chart unavailable</div>');
+			}
+		} else {
+			$("#fa-c-cf").html('<div class="fa-nochart">No cash flows in this period</div>');
+		}
+	}
 
-    function exportCSV() {
-        const rows = (detail.ledger || []).filter((t) => ledgerType === 'All' || t.type === ledgerType);
-        const q = (s) => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
-        const csv = [['Date', 'Entity', 'ISIN', 'Type', 'Quantity', 'Signed Value'].map(q).join(',')]
-            .concat(rows.map((t) => [t.date, t.entity, t.isin, t.type, t.quantity, t.value].map(q).join(','))).join('\n');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-        a.download = `${detail.fund.replace(/[^\w\- ]+/g, '').trim() || 'fund'}_ledger.csv`;
-        document.body.appendChild(a); a.click(); a.remove();
-    }
+	function exportCSV() {
+		const rows = (detail.ledger || []).filter(
+			(t) => ledgerType === "All" || t.type === ledgerType
+		);
+		const q = (s) => `"${String(s == null ? "" : s).replace(/"/g, '""')}"`;
+		const csv = [
+			["Date", "Entity", "ISIN", "Type", "Quantity", "Signed Value"].map(q).join(","),
+		]
+			.concat(
+				rows.map((t) =>
+					[t.date, t.entity, t.isin, t.type, t.quantity, t.value].map(q).join(",")
+				)
+			)
+			.join("\n");
+		const a = document.createElement("a");
+		a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+		a.download = `${detail.fund.replace(/[^\w\- ]+/g, "").trim() || "fund"}_ledger.csv`;
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+	}
 
-    function bindDetail() {
-        $('#fa-cr').on('change', function () { showCr = this.checked; renderUniverse(); renderDetail(); });
-        $('#fa-back').on('click', () => frappe.set_route('endowment-dashboard'));
-        $('#fa-csv').on('click', exportCSV);
-        $('#fa-types').on('click', '.fa-type', function () { ledgerType = $(this).attr('data-t'); renderLedger(); });
-    }
+	function bindDetail() {
+		$("#fa-cr").on("change", function () {
+			showCr = this.checked;
+			renderUniverse();
+			renderDetail();
+		});
+		$("#fa-back").on("click", () => frappe.set_route("endowment-dashboard"));
+		$("#fa-csv").on("click", exportCSV);
+		$("#fa-types").on("click", ".fa-type", function () {
+			ledgerType = $(this).attr("data-t");
+			renderLedger();
+		});
+	}
 
-    // ================= EVENTS =================
-    $root.on('click', '.fa-item', function () { selectFund($(this).attr('data-fund')); });
-    $root.on('input', '#fa-search', renderUniverse);
-    $root.on('change', '#fa-sort', renderUniverse);
+	// ================= EVENTS =================
+	$root.on("click", ".fa-item", function () {
+		selectFund($(this).attr("data-fund"));
+	});
+	$root.on("input", "#fa-search", renderUniverse);
+	$root.on("change", "#fa-sort", renderUniverse);
 
-    applyRouteOptions();
-    return { applyRouteOptions };
+	applyRouteOptions();
+	return { applyRouteOptions };
 }

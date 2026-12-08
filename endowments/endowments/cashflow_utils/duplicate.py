@@ -18,9 +18,10 @@ Level 3 - Potential Duplicate: same Bank + same/adjacent Date + same amount
           Always a soft "Potential Duplicate" flag for human review - never
           auto-confirmed.
 """
+
 import frappe
 
-from endowments.endowments.cashflow_utils.core import text_similarity, SIMILARITY_THRESHOLD
+from endowments.endowments.cashflow_utils.core import SIMILARITY_THRESHOLD, text_similarity
 
 
 def find_level1_match(doc):
@@ -107,8 +108,7 @@ def find_level3_candidates(doc, window_days=0, limit=20):
 		limit_page_length=limit,
 	)
 	return [
-		c.name for c in candidates
-		if text_similarity(doc.particulars, c.particulars) >= SIMILARITY_THRESHOLD
+		c.name for c in candidates if text_similarity(doc.particulars, c.particulars) >= SIMILARITY_THRESHOLD
 	]
 
 
@@ -123,18 +123,21 @@ def get_or_create_duplicate_group(match_level, original_name):
 	existing_group = frappe.db.get_value("Cashflow", original_name, "duplicate_group")
 	if existing_group:
 		frappe.db.set_value(
-			"Cashflow Duplicate Group", existing_group,
+			"Cashflow Duplicate Group",
+			existing_group,
 			"transaction_count",
 			(frappe.db.get_value("Cashflow Duplicate Group", existing_group, "transaction_count") or 1) + 1,
 		)
 		return existing_group
 
-	group = frappe.get_doc({
-		"doctype": "Cashflow Duplicate Group",
-		"match_level": match_level,
-		"status": "Pending",
-		"transaction_count": 2,
-	}).insert(ignore_permissions=True)
+	group = frappe.get_doc(
+		{
+			"doctype": "Cashflow Duplicate Group",
+			"match_level": match_level,
+			"status": "Pending",
+			"transaction_count": 2,
+		}
+	).insert(ignore_permissions=True)
 	frappe.db.set_value("Cashflow", original_name, "duplicate_group", group.name)
 	return group.name
 
@@ -164,10 +167,15 @@ def run_duplicate_detection(doc):
 		doc.duplicate_group = get_or_create_duplicate_group("Potential Duplicate", level3[0])
 		if doc.review_status in (None, "", "Not Required"):
 			doc.review_status = "Pending"
-		doc.review_reason = "; ".join(filter(None, [
-			doc.review_reason,
-			"Potential duplicate - same bank/date/amount with similar wording; needs manual confirmation",
-		]))
+		doc.review_reason = "; ".join(
+			filter(
+				None,
+				[
+					doc.review_reason,
+					"Potential duplicate - same bank/date/amount with similar wording; needs manual confirmation",
+				],
+			)
+		)
 		return
 
 	# None of the three levels found anything suspicious - but don't

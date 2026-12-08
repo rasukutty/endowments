@@ -1,6 +1,7 @@
 """Step 2 of the report: turn the stored Document Extractions into the figures
 snapshot. Pure Python - no AI here, so every total and ratio is reproducible.
 """
+
 import json
 import re
 
@@ -13,13 +14,30 @@ from endowments.endowments.investment_report_utils.extraction import (
 )
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-POSITION_KEYS = ["commitment", "drawn_down", "undrawn_commitment", "distributions", "nav", "units", "nav_per_unit"]
-PERFORMANCE_KEYS = ["irr_pct", "tvpi", "dpi", "moic", "period_return_pct", "benchmark_name", "benchmark_return_pct"]
+POSITION_KEYS = [
+	"commitment",
+	"drawn_down",
+	"undrawn_commitment",
+	"distributions",
+	"nav",
+	"units",
+	"nav_per_unit",
+]
+PERFORMANCE_KEYS = [
+	"irr_pct",
+	"tvpi",
+	"dpi",
+	"moic",
+	"period_return_pct",
+	"benchmark_name",
+	"benchmark_return_pct",
+]
 
 
 # ---------------------------------------------------------------------------
 # Document selection
 # ---------------------------------------------------------------------------
+
 
 def get_period_documents(financial_year, quarter=None, fund_status=None, funds=None):
 	"""Fund Documents in the period, joined with their extraction status."""
@@ -55,6 +73,7 @@ def get_period_documents(financial_year, quarter=None, fund_status=None, funds=N
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def period_range(financial_year, quarter=None):
 	"""Indian financial year: FY2526 = 1 Apr 2025 - 31 Mar 2026.
 	Q1 Apr-Jun, Q2 Jul-Sep, Q3 Oct-Dec, Q4 Jan-Mar. Returns (start, end) as
@@ -78,7 +97,7 @@ def _num(v):
 	"""Model output -> float or None (handles '1,23,456', '12.5%', '1.3x')."""
 	if v is None or isinstance(v, bool):
 		return None
-	if isinstance(v, (int, float)):
+	if isinstance(v, int | float):
 		return float(v)
 	s = str(v).replace(",", "").replace("%", "").replace("x", "").replace("₹", "").strip()
 	try:
@@ -161,8 +180,11 @@ def assess_fund(row):
 	else:
 		status = "good"
 	reasons = critical + watch
-	return {"status": status, "label": SCORE_LABELS[status],
-		"reasons": reasons or ["Performing as expected on the available figures"]}
+	return {
+		"status": status,
+		"label": SCORE_LABELS[status],
+		"reasons": reasons or ["Performing as expected on the available figures"],
+	}
 
 
 def monthly_activity(transactions):
@@ -180,11 +202,14 @@ def monthly_activity(transactions):
 	return [months[k] for k in sorted(months)]
 
 
-TX_OUT = ("Capital Call", "Purchase")            # money we paid into the fund
-TX_IN = ("Distribution", "Redemption")           # money the fund paid back to us
+TX_OUT = ("Capital Call", "Purchase")  # money we paid into the fund
+TX_IN = ("Distribution", "Redemption")  # money the fund paid back to us
 TX_COST = ("Fee", "Expense", "Tax")
 # Statement lines that are valuations / book entries, not cash movements.
-NON_CASH = re.compile(r"notional|unreali[sz]ed|revaluation|appreciation|depreciation|mark[- ]to[- ]market|opening balance|closing balance", re.I)
+NON_CASH = re.compile(
+	r"notional|unreali[sz]ed|revaluation|appreciation|depreciation|mark[- ]to[- ]market|opening balance|closing balance",
+	re.I,
+)
 
 
 def tx_type(t):
@@ -205,7 +230,18 @@ BOOK_TYPES = {  # Transaction.transaction_type -> report type
 	"TDS": "Tax",
 	"Expenses": "Expense",
 }
-_ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10"}
+_ROMAN = {
+	"i": "1",
+	"ii": "2",
+	"iii": "3",
+	"iv": "4",
+	"v": "5",
+	"vi": "6",
+	"vii": "7",
+	"viii": "8",
+	"ix": "9",
+	"x": "10",
+}
 
 
 def fund_key(name):
@@ -226,8 +262,18 @@ def books_transactions(fund_names, p_start, p_end):
 	for r in frappe.get_list(
 		"Transaction",
 		filters=filters,
-		fields=["name", "fund_name", "transaction_date", "transaction_type", "total_cost", "value_at_cost",
-			"quantity", "unit_cost", "cashflow_reference", "sub_cat"],
+		fields=[
+			"name",
+			"fund_name",
+			"transaction_date",
+			"transaction_type",
+			"total_cost",
+			"value_at_cost",
+			"quantity",
+			"unit_cost",
+			"cashflow_reference",
+			"sub_cat",
+		],
 		order_by="transaction_date asc",
 		limit_page_length=0,
 	):
@@ -240,16 +286,18 @@ def books_transactions(fund_names, p_start, p_end):
 			desc += f" · {r.quantity:,.2f} units"
 		if r.cashflow_reference:
 			desc += f" · {r.cashflow_reference}"
-		out.append({
-			"fund_name": fund,
-			"date": str(r.transaction_date) if r.transaction_date else None,
-			"type": BOOK_TYPES.get(r.transaction_type, "Other"),
-			"amount": abs(amount),
-			"description": desc,
-			"currency": "INR",
-			"source": r.name,
-			"source_kind": "Books",
-		})
+		out.append(
+			{
+				"fund_name": fund,
+				"date": str(r.transaction_date) if r.transaction_date else None,
+				"type": BOOK_TYPES.get(r.transaction_type, "Other"),
+				"amount": abs(amount),
+				"description": desc,
+				"currency": "INR",
+				"source": r.name,
+				"source_kind": "Books",
+			}
+		)
 	return out, True
 
 
@@ -271,14 +319,22 @@ def reconcile(fund_names, book_tx, stmt_tx):
 			status, label = "good", "Matches"
 		else:
 			status, label = "critical", "Differs"
-		rows.append({
-			"fund_name": f, "status": status, "label": label,
-			"books_count": b["count"] if b else 0, "books_net": b["net"] if b else None,
-			"books_calls": b["calls"] if b else None, "books_received": (b["distributions"] + b["redemptions"]) if b else None,
-			"statement_count": st["count"] if st else 0, "statement_net": st["net"] if st else None,
-			"statement_calls": st["calls"] if st else None, "statement_received": (st["distributions"] + st["redemptions"]) if st else None,
-			"difference": diff if b and st else None,
-		})
+		rows.append(
+			{
+				"fund_name": f,
+				"status": status,
+				"label": label,
+				"books_count": b["count"] if b else 0,
+				"books_net": b["net"] if b else None,
+				"books_calls": b["calls"] if b else None,
+				"books_received": (b["distributions"] + b["redemptions"]) if b else None,
+				"statement_count": st["count"] if st else 0,
+				"statement_net": st["net"] if st else None,
+				"statement_calls": st["calls"] if st else None,
+				"statement_received": (st["distributions"] + st["redemptions"]) if st else None,
+				"difference": diff if b and st else None,
+			}
+		)
 	return rows
 
 
@@ -287,11 +343,21 @@ def fund_cashflows(transactions):
 	net = money back to us - money paid out (positive = net inflow)."""
 	rows = {}
 	for t in transactions:
-		r = rows.setdefault((t["fund_name"], t.get("currency") or "INR"), {
-			"fund_name": t["fund_name"], "currency": t.get("currency") or "INR",
-			"calls": 0.0, "distributions": 0.0, "redemptions": 0.0, "fees": 0.0, "other": 0.0,
-			"count": 0, "first_date": None, "last_date": None,
-		})
+		r = rows.setdefault(
+			(t["fund_name"], t.get("currency") or "INR"),
+			{
+				"fund_name": t["fund_name"],
+				"currency": t.get("currency") or "INR",
+				"calls": 0.0,
+				"distributions": 0.0,
+				"redemptions": 0.0,
+				"fees": 0.0,
+				"other": 0.0,
+				"count": 0,
+				"first_date": None,
+				"last_date": None,
+			},
+		)
 		a = abs(t["amount"])
 		if t["type"] in TX_OUT:
 			r["calls"] += a
@@ -312,13 +378,19 @@ def fund_cashflows(transactions):
 	for r in rows.values():
 		r["net"] = r["distributions"] + r["redemptions"] - r["calls"] - r["fees"]
 		out.append(r)
-	return sorted(out, key=lambda r: (r["currency"] != "INR", -(r["calls"] + r["distributions"] + r["redemptions"])))
+	return sorted(
+		out, key=lambda r: (r["currency"] != "INR", -(r["calls"] + r["distributions"] + r["redemptions"]))
+	)
 
 
 def cashflow_totals(rows):
 	totals = {}
 	for r in rows:
-		t = totals.setdefault(r["currency"], {k: 0.0 for k in ("calls", "distributions", "redemptions", "fees", "other", "net")} | {"count": 0})
+		t = totals.setdefault(
+			r["currency"],
+			{k: 0.0 for k in ("calls", "distributions", "redemptions", "fees", "other", "net")}
+			| {"count": 0},
+		)
 		for k in ("calls", "distributions", "redemptions", "fees", "other", "net", "count"):
 			t[k] += r[k]
 	return totals
@@ -327,6 +399,7 @@ def cashflow_totals(rows):
 # ---------------------------------------------------------------------------
 # Snapshot
 # ---------------------------------------------------------------------------
+
 
 def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 	docs = get_period_documents(financial_year, quarter, fund_status, funds)
@@ -357,8 +430,12 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 			"sub_head": next((d.sub_head for d in fdocs if d.sub_head), ""),
 			"documents": [
 				{
-					"name": d.name, "category": d.category, "quarter": d.quarter, "file": d.file,
-					"filename": d.original_filename, "status": d.extraction_status or "Pending",
+					"name": d.name,
+					"category": d.category,
+					"quarter": d.quarter,
+					"file": d.file,
+					"filename": d.original_filename,
+					"status": d.extraction_status or "Pending",
 					"verified": bool(d.verified_by),
 				}
 				for d in fdocs
@@ -369,7 +446,9 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 			"currency": None,
 			"performance": {k: None for k in PERFORMANCE_KEYS},
 			"performance_source": None,
-			"highlights": [], "risks": [], "summaries": [],
+			"highlights": [],
+			"risks": [],
+			"summaries": [],
 			"portfolio": {"new_investments": [], "exits": [], "write_downs": [], "top_holdings": []},
 			"fund_terms": {},
 			"warnings": [],
@@ -378,7 +457,14 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 		# Position: the single latest document that reports the investor's account
 		# (statements first). Values are never mixed across documents/dates.
 		pos_docs = sorted(
-			[d for d in latest_first if any(_num((d._data.get("position") or {}).get(k)) is not None for k in ("nav", "commitment", "drawn_down"))],
+			[
+				d
+				for d in latest_first
+				if any(
+					_num((d._data.get("position") or {}).get(k)) is not None
+					for k in ("nav", "commitment", "drawn_down")
+				)
+			],
 			key=lambda d: (d.category in POSITION_CATEGORIES, _sort_key(d, d._data)),
 			reverse=True,
 		)
@@ -405,7 +491,9 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 			row["highlights"] += d._data.get("highlights") or []
 			row["risks"] += d._data.get("risks") or []
 			if d._data.get("summary"):
-				row["summaries"].append({"document": d.name, "category": d.category, "text": d._data["summary"]})
+				row["summaries"].append(
+					{"document": d.name, "category": d.category, "text": d._data["summary"]}
+				)
 			port = d._data.get("portfolio") or {}
 			for k in ("new_investments", "exits", "write_downs"):
 				row["portfolio"][k] += port.get(k) or []
@@ -415,13 +503,17 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 				if v not in (None, "") and k not in row["fund_terms"]:
 					row["fund_terms"][k] = v
 			if d._data.get("confidence") == "Low":
-				row["warnings"].append(f"{d.category} {d.name}: model reported low confidence - please verify.")
+				row["warnings"].append(
+					f"{d.category} {d.name}: model reported low confidence - please verify."
+				)
 
 		# Transactions: from statements (CAS / SOA) to avoid double counting the
 		# same call reported again in a newsletter or portfolio update. If the
 		# fund has no statement with transactions, fall back to any document
 		# that lists them (e.g. an AFS / account statement filed elsewhere).
-		tx_docs = [d for d in latest_first if d.category in POSITION_CATEGORIES and d._data.get("transactions")]
+		tx_docs = [
+			d for d in latest_first if d.category in POSITION_CATEGORIES and d._data.get("transactions")
+		]
 		if not tx_docs:
 			tx_docs = [d for d in latest_first if d._data.get("transactions")]
 		for d in tx_docs:
@@ -433,16 +525,18 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 				tdate = str(t.get("date") or "")[:10]
 				if p_start and tdate and not (p_start <= tdate <= p_end):
 					continue
-				transactions.append({
-					"fund_name": fund_name,
-					"date": t.get("date"),
-					"type": tx_type(t),
-					"amount": amount,
-					"description": t.get("description") or "",
-					"currency": (d._data.get("currency") or "INR").upper(),
-					"source": d.name,
-					"source_category": d.category,
-				})
+				transactions.append(
+					{
+						"fund_name": fund_name,
+						"date": t.get("date"),
+						"type": tx_type(t),
+						"amount": amount,
+						"description": t.get("description") or "",
+						"currency": (d._data.get("currency") or "INR").upper(),
+						"source": d.name,
+						"source_category": d.category,
+					}
+				)
 
 		row["highlights"] = _dedupe(row["highlights"], 8)
 		row["risks"] = _dedupe(row["risks"], 8)
@@ -456,12 +550,22 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 		elif None not in (p["undrawn_commitment"], p["commitment"], p["drawn_down"]) and p["commitment"]:
 			gap = abs(p["commitment"] - p["drawn_down"] - p["undrawn_commitment"])
 			if gap > 0.01 * p["commitment"]:
-				row["warnings"].append("Commitment - Drawn does not equal Undrawn in the statement; please check.")
+				row["warnings"].append(
+					"Commitment - Drawn does not equal Undrawn in the statement; please check."
+				)
 		row["metrics"] = {
-			"drawn_pct": round(p["drawn_down"] / p["commitment"] * 100, 1) if p["commitment"] and p["drawn_down"] is not None else None,
-			"tvpi": _ratio((p["nav"] or 0) + (p["distributions"] or 0), p["drawn_down"]) if p["nav"] is not None else None,
-			"dpi": _ratio(p["distributions"] or 0, p["drawn_down"]) if p["distributions"] is not None else None,
-			"gain": ((p["nav"] or 0) + (p["distributions"] or 0) - p["drawn_down"]) if p["nav"] is not None and p["drawn_down"] is not None else None,
+			"drawn_pct": round(p["drawn_down"] / p["commitment"] * 100, 1)
+			if p["commitment"] and p["drawn_down"] is not None
+			else None,
+			"tvpi": _ratio((p["nav"] or 0) + (p["distributions"] or 0), p["drawn_down"])
+			if p["nav"] is not None
+			else None,
+			"dpi": _ratio(p["distributions"] or 0, p["drawn_down"])
+			if p["distributions"] is not None
+			else None,
+			"gain": ((p["nav"] or 0) + (p["distributions"] or 0) - p["drawn_down"])
+			if p["nav"] is not None and p["drawn_down"] is not None
+			else None,
 		}
 
 		unverified = [d.name for d in with_data if not d.verified_by]
@@ -484,10 +588,17 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 		p = r["position"]
 		if p["nav"] is None and p["commitment"] is None:
 			continue
-		t = totals.setdefault(r["currency"] or "INR", {
-			"commitment": 0.0, "drawn_down": 0.0, "undrawn_commitment": 0.0,
-			"distributions": 0.0, "nav": 0.0, "fund_count": 0,
-		})
+		t = totals.setdefault(
+			r["currency"] or "INR",
+			{
+				"commitment": 0.0,
+				"drawn_down": 0.0,
+				"undrawn_commitment": 0.0,
+				"distributions": 0.0,
+				"nav": 0.0,
+				"fund_count": 0,
+			},
+		)
 		t["fund_count"] += 1
 		for k in ("commitment", "drawn_down", "undrawn_commitment", "distributions", "nav"):
 			t[k] += p[k] or 0
@@ -528,16 +639,25 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 	unique_tx.sort(key=lambda t: (t["date"] or "", t["fund_name"]))
 	reconciliation = reconcile(report_funds, book_tx, stmt_tx) if books_allowed else []
 	if not books_allowed:
-		warnings.append("Transactions from our books (Transaction) were skipped - you do not have permission to read them.")
+		warnings.append(
+			"Transactions from our books (Transaction) were skipped - you do not have permission to read them."
+		)
 	for rec in reconciliation:
 		if rec["status"] == "warning":
-			warnings.append(f"{rec['fund_name']}: no entries in our books (Transaction) for this period, but the fund statement shows {rec['statement_count']} - books may be behind; statement figures used.")
+			warnings.append(
+				f"{rec['fund_name']}: no entries in our books (Transaction) for this period, but the fund statement shows {rec['statement_count']} - books may be behind; statement figures used."
+			)
 		elif rec["status"] == "critical":
-			warnings.append(f"{rec['fund_name']}: net cash flow in our books differs from the fund statement - please reconcile.")
+			warnings.append(
+				f"{rec['fund_name']}: net cash flow in our books differs from the fund statement - please reconcile."
+			)
 	cashflows = fund_cashflows(unique_tx)
 	tx_summary = {}
 	for t in unique_tx:
-		s = tx_summary.setdefault(f"{t['type']}|{t['currency']}", {"type": t["type"], "currency": t["currency"], "count": 0, "amount": 0.0})
+		s = tx_summary.setdefault(
+			f"{t['type']}|{t['currency']}",
+			{"type": t["type"], "currency": t["currency"], "count": 0, "amount": 0.0},
+		)
 		s["count"] += 1
 		s["amount"] += abs(t["amount"])
 
@@ -547,7 +667,9 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 
 	status_counts = {}
 	for d in docs:
-		status_counts[d.extraction_status or "Pending"] = status_counts.get(d.extraction_status or "Pending", 0) + 1
+		status_counts[d.extraction_status or "Pending"] = (
+			status_counts.get(d.extraction_status or "Pending", 0) + 1
+		)
 
 	return {
 		"period": {
@@ -569,7 +691,8 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 		"cashflow_totals": cashflow_totals(cashflows),
 		"reconciliation": reconciliation,
 		"transaction_sources": {
-			"books": len(book_tx), "statements": len(unique_tx) - len(book_tx),
+			"books": len(book_tx),
+			"statements": len(unique_tx) - len(book_tx),
 			"books_allowed": books_allowed,
 		},
 		"monthly_activity": monthly_activity(unique_tx),
@@ -587,6 +710,7 @@ def build_snapshot(financial_year, quarter=None, fund_status=None, funds=None):
 def compact_for_prompt(snapshot):
 	"""Smaller view of the snapshot for the narrative model: INR amounts in crore,
 	no file paths, transactions summarised. Keeps the prompt cheap and readable."""
+
 	def money(v, cur):
 		if v is None:
 			return None
@@ -595,62 +719,96 @@ def compact_for_prompt(snapshot):
 	funds = []
 	for r in snapshot["funds"]:
 		cur = r["currency"]
-		funds.append({
-			"fund": r["fund_name"],
-			"asset_head": r["asset_head"],
-			"as_of": r["as_of_date"],
-			"commitment": money(r["position"]["commitment"], cur),
-			"drawn": money(r["position"]["drawn_down"], cur),
-			"undrawn": money(r["position"]["undrawn_commitment"], cur),
-			"distributions": money(r["position"]["distributions"], cur),
-			"nav": money(r["position"]["nav"], cur),
-			"drawn_pct": r["metrics"]["drawn_pct"],
-			"tvpi_calculated": r["metrics"]["tvpi"],
-			"dpi_calculated": r["metrics"]["dpi"],
-			"reported_performance": {k: v for k, v in r["performance"].items() if v is not None},
-			"highlights": r["highlights"],
-			"risks": r["risks"],
-			"portfolio_changes": r["portfolio"],
-			"document_summaries": [s["text"] for s in r["summaries"][:3]],
-			"data_warnings": r["warnings"],
-			"scorecard": {"status": r["score"]["label"], "reasons": r["score"]["reasons"]},
-			"excess_return_vs_benchmark_pts": r["metrics"].get("excess_return"),
-		})
+		funds.append(
+			{
+				"fund": r["fund_name"],
+				"asset_head": r["asset_head"],
+				"as_of": r["as_of_date"],
+				"commitment": money(r["position"]["commitment"], cur),
+				"drawn": money(r["position"]["drawn_down"], cur),
+				"undrawn": money(r["position"]["undrawn_commitment"], cur),
+				"distributions": money(r["position"]["distributions"], cur),
+				"nav": money(r["position"]["nav"], cur),
+				"drawn_pct": r["metrics"]["drawn_pct"],
+				"tvpi_calculated": r["metrics"]["tvpi"],
+				"dpi_calculated": r["metrics"]["dpi"],
+				"reported_performance": {k: v for k, v in r["performance"].items() if v is not None},
+				"highlights": r["highlights"],
+				"risks": r["risks"],
+				"portfolio_changes": r["portfolio"],
+				"document_summaries": [s["text"] for s in r["summaries"][:3]],
+				"data_warnings": r["warnings"],
+				"scorecard": {"status": r["score"]["label"], "reasons": r["score"]["reasons"]},
+				"excess_return_vs_benchmark_pts": r["metrics"].get("excess_return"),
+			}
+		)
 	return {
 		"period": snapshot["period"],
 		"totals": {
-			cur: {k: (to_crore(v) if cur == "INR" and k in ("commitment", "drawn_down", "undrawn_commitment", "distributions", "nav", "gain") else v)
-				for k, v in t.items()}
+			cur: {
+				k: (
+					to_crore(v)
+					if cur == "INR"
+					and k
+					in ("commitment", "drawn_down", "undrawn_commitment", "distributions", "nav", "gain")
+					else v
+				)
+				for k, v in t.items()
+			}
 			for cur, t in snapshot["totals"].items()
 		},
 		"amount_unit_note": "INR amounts are in crore (Rs Cr).",
-		"allocation": [{"asset_head": a["asset_head"], "pct_of_nav": a["pct"]} for a in snapshot["allocation"]],
+		"allocation": [
+			{"asset_head": a["asset_head"], "pct_of_nav": a["pct"]} for a in snapshot["allocation"]
+		],
 		"funds": funds,
 		"transaction_summary": [
 			{**s, "amount": to_crore(s["amount"]) if s["currency"] == "INR" else s["amount"]}
 			for s in snapshot["transaction_summary"]
 		],
 		"cash_flows_by_fund": [
-			{"fund": c["fund_name"], "currency": c["currency"], "entries": c["count"],
-			 **{k: (to_crore(c[k]) if c["currency"] == "INR" else round(c[k], 2))
-				for k in ("calls", "distributions", "redemptions", "fees", "net")}}
+			{
+				"fund": c["fund_name"],
+				"currency": c["currency"],
+				"entries": c["count"],
+				**{
+					k: (to_crore(c[k]) if c["currency"] == "INR" else round(c[k], 2))
+					for k in ("calls", "distributions", "redemptions", "fees", "net")
+				},
+			}
 			for c in snapshot.get("fund_cashflows") or []
 		],
 		"books_vs_statements": [
-			{"fund": r["fund_name"], "status": r["label"], "books_entries": r["books_count"], "statement_entries": r["statement_count"],
-			 "books_net_crore": to_crore(r["books_net"]), "statement_net_crore": to_crore(r["statement_net"]),
-			 "difference_crore": to_crore(r["difference"])}
+			{
+				"fund": r["fund_name"],
+				"status": r["label"],
+				"books_entries": r["books_count"],
+				"statement_entries": r["statement_count"],
+				"books_net_crore": to_crore(r["books_net"]),
+				"statement_net_crore": to_crore(r["statement_net"]),
+				"difference_crore": to_crore(r["difference"]),
+			}
 			for r in snapshot.get("reconciliation") or []
 		],
 		"cash_flow_note": "Transactions come from our books (Transaction register) where available, otherwise from fund statements. calls = capital called/purchases paid by us; net = distributions + redemptions - calls - fees (positive = net cash back to us).",
 		"largest_transactions": [
-			{"fund": t["fund_name"], "date": t["date"], "type": t["type"],
-			 "amount": to_crore(t["amount"]) if t["currency"] == "INR" else t["amount"], "currency": t["currency"]}
+			{
+				"fund": t["fund_name"],
+				"date": t["date"],
+				"type": t["type"],
+				"amount": to_crore(t["amount"]) if t["currency"] == "INR" else t["amount"],
+				"currency": t["currency"],
+			}
 			for t in sorted(snapshot["transactions"], key=lambda t: -abs(t["amount"]))[:15]
 		],
 		"pipeline": [
-			{"fund": p["fund_name"], "terms": p["fund_terms"], "highlights": p["highlights"],
-			 "risks": p["risks"], "summaries": [s["text"] for s in p["summaries"][:2]]}
+			{
+				"fund": p["fund_name"],
+				"terms": p["fund_terms"],
+				"highlights": p["highlights"],
+				"risks": p["risks"],
+				"summaries": [s["text"] for s in p["summaries"][:2]],
+			}
 			for p in snapshot["pipeline"]
 		],
 		"coverage": snapshot["coverage"],
@@ -675,5 +833,7 @@ def enrich_snapshot(snapshot):
 		snapshot["fund_cashflows"] = fund_cashflows(snapshot.get("transactions") or [])
 		snapshot["cashflow_totals"] = cashflow_totals(snapshot["fund_cashflows"])
 	if "score_counts" not in snapshot:
-		snapshot["score_counts"] = {k: sum(1 for r in snapshot.get("funds") or [] if r["score"]["status"] == k) for k in SCORE_LABELS}
+		snapshot["score_counts"] = {
+			k: sum(1 for r in snapshot.get("funds") or [] if r["score"]["status"] == k) for k in SCORE_LABELS
+		}
 	return snapshot

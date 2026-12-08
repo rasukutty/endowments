@@ -1,16 +1,18 @@
-frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
+frappe.pages["endowment-dashboard"].on_page_load = function (wrapper) {
+	// ================= FONTS =================
+	if (!document.getElementById("endow-fonts")) {
+		const link = document.createElement("link");
+		link.id = "endow-fonts";
+		link.rel = "stylesheet";
+		link.href =
+			"https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap";
+		document.head.appendChild(link);
+	}
 
-    // ================= FONTS =================
-    if (!document.getElementById('endow-fonts')) {
-        const link = document.createElement('link');
-        link.id = 'endow-fonts';
-        link.rel = 'stylesheet';
-        link.href = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap';
-        document.head.appendChild(link);
-    }
-
-    // ================= STYLES =================
-    $('<style id="endow-style">').text(`
+	// ================= STYLES =================
+	$('<style id="endow-style">')
+		.text(
+			`
 
         /* ================= TOKENS ================= */
         :root {
@@ -1819,81 +1821,85 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             .mis-wrap .donut-canvas-wrap { width: 180px; height: 180px; margin: 0 auto; }
         }
 
-    `).appendTo('head');
+    `
+		)
+		.appendTo("head");
 
+	// ============================================================
+	//  PAGE
+	// ============================================================
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: "Endowment Dashboard",
+		single_column: true,
+	});
 
-    // ============================================================
-    //  PAGE
-    // ============================================================
-    const page = frappe.ui.make_app_page({
-        parent: wrapper,
-        title: 'Endowment Dashboard',
-        single_column: true
-    });
+	// ================= FILTERS =================
 
+	// Helper: returns true if the given date is the last day of its month.
+	function isMonthEnd(date) {
+		const d = new Date(date);
+		d.setHours(0, 0, 0, 0);
+		const next = new Date(d);
+		next.setDate(d.getDate() + 1);
+		return next.getDate() === 1;
+	}
 
-    // ================= FILTERS =================
+	// Helper: snap any date back to the last day of its current month
+	function snapToMonthEnd(date) {
+		const d = new Date(date);
+		return new Date(d.getFullYear(), d.getMonth() + 1, 0);
+	}
 
-    // Helper: returns true if the given date is the last day of its month.
-    function isMonthEnd(date) {
-        const d = new Date(date);
-        d.setHours(0, 0, 0, 0);
-        const next = new Date(d);
-        next.setDate(d.getDate() + 1);
-        return next.getDate() === 1;
-    }
+	// Format a Date object as YYYY-MM-DD
+	function ymd(date) {
+		const d = new Date(date);
+		const y = d.getFullYear();
+		const m = String(d.getMonth() + 1).padStart(2, "0");
+		const day = String(d.getDate()).padStart(2, "0");
+		return `${y}-${m}-${day}`;
+	}
 
-    // Helper: snap any date back to the last day of its current month
-    function snapToMonthEnd(date) {
-        const d = new Date(date);
-        return new Date(d.getFullYear(), d.getMonth() + 1, 0);
-    }
+	// Restrict a Frappe Date field to month-end dates only.
+	// Frappe uses air-datepicker, which is created lazily on first focus.
+	//
+	// Strategy:
+	//   1. Visually grey-out non-month-end day cells (CSS class on cells)
+	//   2. Re-apply the class ONLY when the user navigates months/years
+	//      (delegated click on nav arrows + nav title)
+	//   3. Intercept actual selection by hooking the picker's onSelect
+	//      and snapping any non-month-end pick to the month's last day.
+	//
+	// We intentionally do NOT use a MutationObserver — it caused the page
+	// to hang on Edge because air-datepicker mutates the DOM heavily during
+	// animations and the observer fired hundreds of times per second.
+	// opts.allowToday: also accept TODAY as a valid value (used for End Date,
+	// which defaults to "as on today"), and never let the value go past today.
+	function restrictToMonthEnds(field, opts) {
+		const $input = field.$input;
+		if (!$input || !$input.length) return;
 
-    // Format a Date object as YYYY-MM-DD
-    function ymd(date) {
-        const d = new Date(date);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
-    }
+		const allowToday = !!(opts && opts.allowToday);
+		const todayStr = () => frappe.datetime.get_today(); // 'YYYY-MM-DD'
+		const parseYmd = (s) => {
+			const p = String(s).split("-");
+			return new Date(+p[0], +p[1] - 1, +p[2]);
+		};
+		const isAllowed = (d) => isMonthEnd(d) || (allowToday && ymd(d) === todayStr());
+		// Month-end snapping moves a date FORWARD to the end of its month; for
+		// End Date that could land in the future (e.g. 24 Sep -> 30 Sep), so cap
+		// it at today.
+		const targetFor = (d) => {
+			let t = isAllowed(d) ? new Date(d) : snapToMonthEnd(d);
+			if (allowToday && ymd(t) > todayStr()) t = parseYmd(todayStr());
+			return t;
+		};
 
-    // Restrict a Frappe Date field to month-end dates only.
-    // Frappe uses air-datepicker, which is created lazily on first focus.
-    //
-    // Strategy:
-    //   1. Visually grey-out non-month-end day cells (CSS class on cells)
-    //   2. Re-apply the class ONLY when the user navigates months/years
-    //      (delegated click on nav arrows + nav title)
-    //   3. Intercept actual selection by hooking the picker's onSelect
-    //      and snapping any non-month-end pick to the month's last day.
-    //
-    // We intentionally do NOT use a MutationObserver — it caused the page
-    // to hang on Edge because air-datepicker mutates the DOM heavily during
-    // animations and the observer fired hundreds of times per second.
-    // opts.allowToday: also accept TODAY as a valid value (used for End Date,
-    // which defaults to "as on today"), and never let the value go past today.
-    function restrictToMonthEnds(field, opts) {
-
-        const $input = field.$input;
-        if (!$input || !$input.length) return;
-
-        const allowToday = !!(opts && opts.allowToday);
-        const todayStr = () => frappe.datetime.get_today();          // 'YYYY-MM-DD'
-        const parseYmd = (s) => { const p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
-        const isAllowed = (d) => isMonthEnd(d) || (allowToday && ymd(d) === todayStr());
-        // Month-end snapping moves a date FORWARD to the end of its month; for
-        // End Date that could land in the future (e.g. 24 Sep -> 30 Sep), so cap
-        // it at today.
-        const targetFor = (d) => {
-            let t = isAllowed(d) ? new Date(d) : snapToMonthEnd(d);
-            if (allowToday && ymd(t) > todayStr()) t = parseYmd(todayStr());
-            return t;
-        };
-
-        // Inject CSS once
-        if (!document.getElementById('endow-datepicker-style')) {
-            $('<style id="endow-datepicker-style">').text(`
+		// Inject CSS once
+		if (!document.getElementById("endow-datepicker-style")) {
+			$('<style id="endow-datepicker-style">')
+				.text(
+					`
                 .datepicker--cell.month-end-faded {
                     color: #cbd5e1 !important;
                     opacity: 0.4 !important;
@@ -1902,234 +1908,245 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                     background: transparent !important;
                     color: #cbd5e1 !important;
                 }
-            `).appendTo('head');
-        }
+            `
+				)
+				.appendTo("head");
+		}
 
-        // Apply a "faded" class to non-month-end day cells. Purely visual —
-        // the actual click prevention is handled by the onSelect hook below.
-        const fadeNonMonthEndCells = () => {
-            const cells = document.querySelectorAll('.datepicker--cell.-day-');
-            for (let i = 0; i < cells.length; i++) {
-                const cell = cells[i];
-                const yr = parseInt(cell.getAttribute('data-year'), 10);
-                const mo = parseInt(cell.getAttribute('data-month'), 10);
-                const dy = parseInt(cell.getAttribute('data-date'), 10);
-                if (isNaN(yr) || isNaN(mo) || isNaN(dy)) continue;
-                const cellDate = new Date(yr, mo, dy);
-                const isEnd = isAllowed(cellDate);
-                if (!isEnd && !cell.classList.contains('month-end-faded')) {
-                    cell.classList.add('month-end-faded');
-                } else if (isEnd && cell.classList.contains('month-end-faded')) {
-                    cell.classList.remove('month-end-faded');
-                }
-            }
-        };
+		// Apply a "faded" class to non-month-end day cells. Purely visual —
+		// the actual click prevention is handled by the onSelect hook below.
+		const fadeNonMonthEndCells = () => {
+			const cells = document.querySelectorAll(".datepicker--cell.-day-");
+			for (let i = 0; i < cells.length; i++) {
+				const cell = cells[i];
+				const yr = parseInt(cell.getAttribute("data-year"), 10);
+				const mo = parseInt(cell.getAttribute("data-month"), 10);
+				const dy = parseInt(cell.getAttribute("data-date"), 10);
+				if (isNaN(yr) || isNaN(mo) || isNaN(dy)) continue;
+				const cellDate = new Date(yr, mo, dy);
+				const isEnd = isAllowed(cellDate);
+				if (!isEnd && !cell.classList.contains("month-end-faded")) {
+					cell.classList.add("month-end-faded");
+				} else if (isEnd && cell.classList.contains("month-end-faded")) {
+					cell.classList.remove("month-end-faded");
+				}
+			}
+		};
 
-        // Snap any value that isn't allowed (month-end, or today when enabled)
-        const snapValueIfNeeded = () => {
-            const cur = field.get_value();
-            if (!cur) return;
-            const d = new Date(cur);
-            if (isNaN(d)) return;
-            const target = ymd(targetFor(d));
-            if (target !== ymd(d)) {
-                field.set_value(target);
-            }
-        };
+		// Snap any value that isn't allowed (month-end, or today when enabled)
+		const snapValueIfNeeded = () => {
+			const cur = field.get_value();
+			if (!cur) return;
+			const d = new Date(cur);
+			if (isNaN(d)) return;
+			const target = ymd(targetFor(d));
+			if (target !== ymd(d)) {
+				field.set_value(target);
+			}
+		};
 
-        // Find the open calendar belonging to this input
-        const findOpenCalendar = () => {
-            const candidates = document.querySelectorAll(
-                '.datepicker, .datepickers-container .datepicker'
-            );
-            for (const c of candidates) {
-                if (c.offsetParent !== null) return c;
-            }
-            return null;
-        };
+		// Find the open calendar belonging to this input
+		const findOpenCalendar = () => {
+			const candidates = document.querySelectorAll(
+				".datepicker, .datepickers-container .datepicker"
+			);
+			for (const c of candidates) {
+				if (c.offsetParent !== null) return c;
+			}
+			return null;
+		};
 
-        // Hook the air-datepicker instance's onSelect so we can intercept
-        // any actual selection and snap to month-end.
-        const tryHookPicker = () => {
-            const dp = $input.data('datepicker');
-            if (!dp || !dp.opts) return false;
-            if (dp._monthEndHooked) return true;
+		// Hook the air-datepicker instance's onSelect so we can intercept
+		// any actual selection and snap to month-end.
+		const tryHookPicker = () => {
+			const dp = $input.data("datepicker");
+			if (!dp || !dp.opts) return false;
+			if (dp._monthEndHooked) return true;
 
-            const userOnSelect = dp.opts.onSelect;
-            dp.opts.onSelect = function (formattedDate, date, instance) {
-                if (date) {
-                    const snapped = targetFor(date);
-                    if (ymd(snapped) !== ymd(date)) {
-                        // User clicked a day that isn't allowed — snap it
-                        field.set_value(ymd(snapped));
-                        // Also tell the picker to reflect the snapped date
-                        try {
-                            if (typeof instance.selectDate === 'function') {
-                                instance.selectDate(snapped);
-                            }
-                        } catch (e) { /* noop */ }
-                    }
-                }
-                if (typeof userOnSelect === 'function') {
-                    return userOnSelect.apply(this, arguments);
-                }
-            };
-            dp._monthEndHooked = true;
-            return true;
-        };
+			const userOnSelect = dp.opts.onSelect;
+			dp.opts.onSelect = function (formattedDate, date, instance) {
+				if (date) {
+					const snapped = targetFor(date);
+					if (ymd(snapped) !== ymd(date)) {
+						// User clicked a day that isn't allowed — snap it
+						field.set_value(ymd(snapped));
+						// Also tell the picker to reflect the snapped date
+						try {
+							if (typeof instance.selectDate === "function") {
+								instance.selectDate(snapped);
+							}
+						} catch (e) {
+							/* noop */
+						}
+					}
+				}
+				if (typeof userOnSelect === "function") {
+					return userOnSelect.apply(this, arguments);
+				}
+			};
+			dp._monthEndHooked = true;
+			return true;
+		};
 
-        // Snap default value first
-        snapValueIfNeeded();
+		// Snap default value first
+		snapValueIfNeeded();
 
-        let calendarBound = false;
+		let calendarBound = false;
 
-        // When the user focuses the input, the picker is built/shown.
-        // We do three light-weight things:
-        //   - hook onSelect (once)
-        //   - fade non-month-end cells now and after a couple of frames
-        //   - bind delegated click handlers on nav arrows / title
-        $input.on('focus click', () => {
+		// When the user focuses the input, the picker is built/shown.
+		// We do three light-weight things:
+		//   - hook onSelect (once)
+		//   - fade non-month-end cells now and after a couple of frames
+		//   - bind delegated click handlers on nav arrows / title
+		$input.on("focus click", () => {
+			// Hook the picker — retry briefly until it exists
+			if (!tryHookPicker()) {
+				let tries = 0;
+				const t = setInterval(() => {
+					if (tryHookPicker() || ++tries > 30) clearInterval(t);
+				}, 60);
+			}
 
-            // Hook the picker — retry briefly until it exists
-            if (!tryHookPicker()) {
-                let tries = 0;
-                const t = setInterval(() => {
-                    if (tryHookPicker() || ++tries > 30) clearInterval(t);
-                }, 60);
-            }
+			// Fade cells now and shortly after (covers initial render and
+			// air-datepicker's open-animation re-render)
+			fadeNonMonthEndCells();
+			setTimeout(fadeNonMonthEndCells, 60);
+			setTimeout(fadeNonMonthEndCells, 200);
 
-            // Fade cells now and shortly after (covers initial render and
-            // air-datepicker's open-animation re-render)
-            fadeNonMonthEndCells();
-            setTimeout(fadeNonMonthEndCells, 60);
-            setTimeout(fadeNonMonthEndCells, 200);
+			// Bind nav-click handler ONCE per calendar instance.
+			// This re-fades cells after the user clicks ‹ / › / month / year.
+			// We do NOT use MutationObserver — that hung the page.
+			if (!calendarBound) {
+				const cal = findOpenCalendar();
+				if (cal && !cal._monthEndNavBound) {
+					cal._monthEndNavBound = true;
+					cal.addEventListener(
+						"click",
+						(e) => {
+							const target = e.target.closest(
+								".datepicker--nav-action, .datepicker--nav-title"
+							);
+							if (target) {
+								// air-datepicker re-renders synchronously, but
+								// some transitions take a frame — re-apply twice.
+								setTimeout(fadeNonMonthEndCells, 0);
+								setTimeout(fadeNonMonthEndCells, 50);
+								setTimeout(fadeNonMonthEndCells, 150);
+							}
+						},
+						true
+					);
+					calendarBound = true;
+				}
+			}
+		});
 
-            // Bind nav-click handler ONCE per calendar instance.
-            // This re-fades cells after the user clicks ‹ / › / month / year.
-            // We do NOT use MutationObserver — that hung the page.
-            if (!calendarBound) {
-                const cal = findOpenCalendar();
-                if (cal && !cal._monthEndNavBound) {
-                    cal._monthEndNavBound = true;
-                    cal.addEventListener('click', (e) => {
-                        const target = e.target.closest(
-                            '.datepicker--nav-action, .datepicker--nav-title'
-                        );
-                        if (target) {
-                            // air-datepicker re-renders synchronously, but
-                            // some transitions take a frame — re-apply twice.
-                            setTimeout(fadeNonMonthEndCells, 0);
-                            setTimeout(fadeNonMonthEndCells, 50);
-                            setTimeout(fadeNonMonthEndCells, 150);
-                        }
-                    }, true);
-                    calendarBound = true;
-                }
-            }
-        });
+		// Snap on typed input / blur
+		$input.on("change blur", () => {
+			snapValueIfNeeded();
+		});
+	}
 
-        // Snap on typed input / blur
-        $input.on('change blur', () => {
-            snapValueIfNeeded();
-        });
-    }
+	// ================= FILTERS =================
 
-    // ================= FILTERS =================
+	// Helper: returns a get_data fn that pulls distinct values from
+	// Transactions for the given column, narrowed by other current selections.
+	function distinctFromTransactions(fieldname) {
+		return function (txt) {
+			// Snapshot the current values from sibling filters so the query
+			// returns only options that are still consistent with them.
+			const currentFilters = {};
+			if (typeof category !== "undefined") currentFilters.new_mis1 = category.get_value();
+			if (typeof entity !== "undefined") currentFilters.entity = entity.get_value();
+			if (typeof type_field !== "undefined") currentFilters.type = type_field.get_value();
+			if (typeof new_mis !== "undefined") currentFilters.new_mis = new_mis.get_value();
+			if (typeof sub_cat !== "undefined") currentFilters.sub_cat = sub_cat.get_value();
+			if (typeof fund_name !== "undefined") currentFilters.fund_name = fund_name.get_value();
 
-    // Helper: returns a get_data fn that pulls distinct values from
-    // Transactions for the given column, narrowed by other current selections.
-    function distinctFromTransactions(fieldname) {
-        return function(txt) {
-            // Snapshot the current values from sibling filters so the query
-            // returns only options that are still consistent with them.
-            const currentFilters = {};
-            if (typeof category !== "undefined")   currentFilters.new_mis1 = category.get_value();
-            if (typeof entity !== "undefined")     currentFilters.entity   = entity.get_value();
-            if (typeof type_field !== "undefined") currentFilters.type     = type_field.get_value();
-            if (typeof new_mis !== "undefined")    currentFilters.new_mis  = new_mis.get_value();
-            if (typeof sub_cat !== "undefined")    currentFilters.sub_cat  = sub_cat.get_value();
-            if (typeof fund_name !== "undefined")  currentFilters.fund_name = fund_name.get_value();
+			return frappe
+				.call({
+					method: "endowments.endowments.report.transaction_report.transaction_report.get_distinct_transaction_values",
+					args: {
+						fieldname: fieldname,
+						txt: txt,
+						page_length: 20,
+						filters: JSON.stringify(currentFilters),
+					},
+				})
+				.then((r) => r.message || []);
+		};
+	}
 
-            return frappe.call({
-                method: "endowments.endowments.report.transaction_report.transaction_report.get_distinct_transaction_values",
-                args: {
-                    fieldname: fieldname,
-                    txt: txt,
-                    page_length: 20,
-                    filters: JSON.stringify(currentFilters),
-                }
-            }).then(r => r.message || []);
-        };
-    }
+	// Helper: adds a "Select All" button next to the existing "Clear All"
+	// button inside a MultiSelectList field's dropdown popup. Clicking it
+	// selects every option currently visible — useful for typeahead matches
+	// like all "Kotak" funds in one click.
+	//
+	// Strategy: find the field's existing "Clear All" button (Frappe renders
+	// one in every MultiSelectList popup) and inject our Select All button
+	// as a sibling. This sidesteps Frappe version differences in popup
+	// class names — wherever Clear All lives, Select All sits beside it.
+	// Helper: adds a "Select All" button to a MultiSelectList field's
+	// dropdown popup. Logs popup structure to console so we can see what
+	// Frappe's actual DOM looks like on this site.
+	//
+	// To debug: open browser DevTools (F12) → Console tab. Then click
+	// into any filter dropdown. You'll see logs like:
+	//   [SelectAll] popup found: .dropdown-menu, items: 8
+	//   [SelectAll] Clear All found: .clear-multiselect
+	//   [SelectAll] button injected
+	// Helper: adds a "Select All" pill next to the existing "Clear All"
+	// inside a MultiSelectList field's dropdown popup.
+	//
+	// Frappe's MultiSelectList (per DOM inspection on this site) renders:
+	//   .multiselect-list.dropdown
+	//     └─ ul.dropdown-menu.show
+	//         ├─ li.dropdown-input-wrapper       (search input)
+	//         ├─ div.selectable-items             (the actual options)
+	//         │    └─ li (one per option)
+	//         └─ li.text-right                    (← Clear All sits here)
+	//              └─ <span/a> Clear All          (← we insert before this)
+	//
+	// We inject our Select All as a SIBLING of the Clear All span,
+	// INSIDE li.text-right. Same parent element = same Frappe styling
+	// context = guaranteed visible.
+	//
+	// No MutationObserver — that caused page hangs in earlier versions
+	// due to Frappe's heavy DOM churn. Just a few timed retries + event
+	// hooks, idempotent.
+	function addSelectAllButton(field) {
+		if (!field || !field.$wrapper) return;
 
-    // Helper: adds a "Select All" button next to the existing "Clear All"
-    // button inside a MultiSelectList field's dropdown popup. Clicking it
-    // selects every option currently visible — useful for typeahead matches
-    // like all "Kotak" funds in one click.
-    //
-    // Strategy: find the field's existing "Clear All" button (Frappe renders
-    // one in every MultiSelectList popup) and inject our Select All button
-    // as a sibling. This sidesteps Frappe version differences in popup
-    // class names — wherever Clear All lives, Select All sits beside it.
-    // Helper: adds a "Select All" button to a MultiSelectList field's
-    // dropdown popup. Logs popup structure to console so we can see what
-    // Frappe's actual DOM looks like on this site.
-    //
-    // To debug: open browser DevTools (F12) → Console tab. Then click
-    // into any filter dropdown. You'll see logs like:
-    //   [SelectAll] popup found: .dropdown-menu, items: 8
-    //   [SelectAll] Clear All found: .clear-multiselect
-    //   [SelectAll] button injected
-    // Helper: adds a "Select All" pill next to the existing "Clear All"
-    // inside a MultiSelectList field's dropdown popup.
-    //
-    // Frappe's MultiSelectList (per DOM inspection on this site) renders:
-    //   .multiselect-list.dropdown
-    //     └─ ul.dropdown-menu.show
-    //         ├─ li.dropdown-input-wrapper       (search input)
-    //         ├─ div.selectable-items             (the actual options)
-    //         │    └─ li (one per option)
-    //         └─ li.text-right                    (← Clear All sits here)
-    //              └─ <span/a> Clear All          (← we insert before this)
-    //
-    // We inject our Select All as a SIBLING of the Clear All span,
-    // INSIDE li.text-right. Same parent element = same Frappe styling
-    // context = guaranteed visible.
-    //
-    // No MutationObserver — that caused page hangs in earlier versions
-    // due to Frappe's heavy DOM churn. Just a few timed retries + event
-    // hooks, idempotent.
-    function addSelectAllButton(field) {
-        if (!field || !field.$wrapper) return;
+		const $wrapper = field.$wrapper;
+		const $input = field.$input;
+		if (!$input || !$input.length) return;
 
-        const $wrapper = field.$wrapper;
-        const $input = field.$input;
-        if (!$input || !$input.length) return;
+		const ensureButton = () => {
+			// 1. Find this field's popup. Frappe uses .multiselect-list
+			//    as the wrapper, .dropdown-menu as the inner ul.
+			const $popup = $wrapper
+				.find(".multiselect-list .dropdown-menu, .dropdown-menu")
+				.first();
+			if (!$popup.length) return false;
 
-        const ensureButton = () => {
-            // 1. Find this field's popup. Frappe uses .multiselect-list
-            //    as the wrapper, .dropdown-menu as the inner ul.
-            const $popup = $wrapper.find(".multiselect-list .dropdown-menu, .dropdown-menu").first();
-            if (!$popup.length) return false;
+			// Idempotent — don't add twice
+			if ($popup.find(".endow-select-all-btn").length) return true;
 
-            // Idempotent — don't add twice
-            if ($popup.find(".endow-select-all-btn").length) return true;
+			// 2. Locate the Clear All <li class="text-right">
+			const $clearLi = $popup.find("li.text-right").first();
+			if (!$clearLi.length) return false;
 
-            // 2. Locate the Clear All <li class="text-right">
-            const $clearLi = $popup.find("li.text-right").first();
-            if (!$clearLi.length) return false;
+			// 3. Find the Clear All span/button INSIDE the li (Frappe
+			//    typically renders it as a span or anchor with the text)
+			const $clearAllInner = $clearLi.find("> *").first();
+			if (!$clearAllInner.length) return false;
 
-            // 3. Find the Clear All span/button INSIDE the li (Frappe
-            //    typically renders it as a span or anchor with the text)
-            const $clearAllInner = $clearLi.find("> *").first();
-            if (!$clearAllInner.length) return false;
-
-            // 4. Build the Select All button. Use the EXACT same Frappe
-            //    Bootstrap classes as Clear All so we inherit all the
-            //    geometry, padding, font, and hover states for free.
-            //    Then our .endow-select-all-btn class overrides only the
-            //    color (Frappe's btn-primary is green; we want brand blue).
-            const $btn = $(`
+			// 4. Build the Select All button. Use the EXACT same Frappe
+			//    Bootstrap classes as Clear All so we inherit all the
+			//    geometry, padding, font, and hover states for free.
+			//    Then our .endow-select-all-btn class overrides only the
+			//    color (Frappe's btn-primary is green; we want brand blue).
+			const $btn = $(`
                 <button type="button"
                         class="btn btn-xs text-nowrap endow-select-all-btn"
                         style="margin-right: 6px;">
@@ -2137,139 +2154,139 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 </button>
             `);
 
-            $btn.on("mousedown", function (e) {
-                // Prevent default so input doesn't lose focus and close popup
-                e.preventDefault();
-                e.stopPropagation();
-            });
+			$btn.on("mousedown", function (e) {
+				// Prevent default so input doesn't lose focus and close popup
+				e.preventDefault();
+				e.stopPropagation();
+			});
 
-            $btn.on("click", function (e) {
-                e.preventDefault();
-                e.stopPropagation();
+			$btn.on("click", function (e) {
+				e.preventDefault();
+				e.stopPropagation();
 
-                // Walk every option <li> inside .selectable-items.
-                // Skip the search input wrapper and the Clear All row.
-                const $items = $popup.find(".selectable-items li");
-                if (!$items.length) return;
+				// Walk every option <li> inside .selectable-items.
+				// Skip the search input wrapper and the Clear All row.
+				const $items = $popup.find(".selectable-items li");
+				if (!$items.length) return;
 
-                const valuesToAdd = [];
-                $items.each(function () {
-                    const $opt = $(this);
-                    let val = $opt.attr("data-value")
-                              || $opt.find("[data-value]").attr("data-value")
-                              || $opt.find(".tooltip-content").text().trim()
-                              || $opt.find("span").first().text().trim()
-                              || $opt.text().trim();
-                    if (val) {
-                        val = val.replace(/[✓✔︎\u2713\u2714]/g, "").trim();
-                        if (val) valuesToAdd.push(val);
-                    }
-                });
+				const valuesToAdd = [];
+				$items.each(function () {
+					const $opt = $(this);
+					let val =
+						$opt.attr("data-value") ||
+						$opt.find("[data-value]").attr("data-value") ||
+						$opt.find(".tooltip-content").text().trim() ||
+						$opt.find("span").first().text().trim() ||
+						$opt.text().trim();
+					if (val) {
+						val = val.replace(/\u2713|\u2714|\ufe0e/g, "").trim();
+						if (val) valuesToAdd.push(val);
+					}
+				});
 
-                if (!valuesToAdd.length) return;
+				if (!valuesToAdd.length) return;
 
-                // Merge with existing selection (dedup via Set)
-                const existing = field.get_value() || [];
-                const existingSet = new Set(
-                    existing.map(v => (typeof v === "object" ? v.value : v))
-                );
-                valuesToAdd.forEach(v => existingSet.add(v));
+				// Merge with existing selection (dedup via Set)
+				const existing = field.get_value() || [];
+				const existingSet = new Set(
+					existing.map((v) => (typeof v === "object" ? v.value : v))
+				);
+				valuesToAdd.forEach((v) => existingSet.add(v));
 
-                field.set_value(Array.from(existingSet));
+				field.set_value(Array.from(existingSet));
 
-                // Clear search input so user can immediately type another query
-                $input.val("").trigger("input");
-            });
+				// Clear search input so user can immediately type another query
+				$input.val("").trigger("input");
+			});
 
-            // Insert as sibling to Clear All inside li.text-right
-            $clearAllInner.before($btn);
-            return true;
-        };
+			// Insert as sibling to Clear All inside li.text-right
+			$clearAllInner.before($btn);
+			return true;
+		};
 
-        // Trigger injection on every interaction with the input.
-        // Idempotent, so multiple calls are safe.
-        $input.on("focus click input keyup", () => {
-            requestAnimationFrame(ensureButton);
-            setTimeout(ensureButton, 100);
-            setTimeout(ensureButton, 300);
-        });
-    }
+		// Trigger injection on every interaction with the input.
+		// Idempotent, so multiple calls are safe.
+		$input.on("focus click input keyup", () => {
+			requestAnimationFrame(ensureButton);
+			setTimeout(ensureButton, 100);
+			setTimeout(ensureButton, 300);
+		});
+	}
 
-    const start_date = page.add_field({
-        label: 'Start Date',
-        fieldtype: 'Date',
-        default: '2025-03-31'
-    });
+	const start_date = page.add_field({
+		label: "Start Date",
+		fieldtype: "Date",
+		default: "2025-03-31",
+	});
 
-    const end_date = page.add_field({
-        label: 'End Date',
-        fieldtype: 'Date',
-        default: frappe.datetime.get_today()     // "as on today", refreshed on every load
-    });
+	const end_date = page.add_field({
+		label: "End Date",
+		fieldtype: "Date",
+		default: frappe.datetime.get_today(), // "as on today", refreshed on every load
+	});
 
-    // Start Date: month-ends only. End Date: month-ends or today, never later
-    // than today (so it isn't snapped forward to a future month-end).
-    restrictToMonthEnds(start_date);
-    restrictToMonthEnds(end_date, { allowToday: true });
+	// Start Date: month-ends only. End Date: month-ends or today, never later
+	// than today (so it isn't snapped forward to a future month-end).
+	restrictToMonthEnds(start_date);
+	restrictToMonthEnds(end_date, { allowToday: true });
 
-    const category = page.add_field({
-        fieldname: "category",
-        label: "Asset groups",
-        fieldtype: "MultiSelectList",
-        get_data: distinctFromTransactions("new_mis1"),
-    });
+	const category = page.add_field({
+		fieldname: "category",
+		label: "Asset groups",
+		fieldtype: "MultiSelectList",
+		get_data: distinctFromTransactions("new_mis1"),
+	});
 
-    const new_mis = page.add_field({
-        fieldname: "new_mis",
-        label: "Asset class",
-        fieldtype: "MultiSelectList",
-        get_data: distinctFromTransactions("new_mis"),
-    });
+	const new_mis = page.add_field({
+		fieldname: "new_mis",
+		label: "Asset class",
+		fieldtype: "MultiSelectList",
+		get_data: distinctFromTransactions("new_mis"),
+	});
 
-    const sub_cat = page.add_field({
-        fieldname: "sub_cat",
-        label: "Sub asset class",
-        fieldtype: "MultiSelectList",
-        get_data: distinctFromTransactions("sub_cat"),
-    });
+	const sub_cat = page.add_field({
+		fieldname: "sub_cat",
+		label: "Sub asset class",
+		fieldtype: "MultiSelectList",
+		get_data: distinctFromTransactions("sub_cat"),
+	});
 
-    const type_field = page.add_field({
-        fieldname: "type",
-        label: "Fund Type",
-        fieldtype: "MultiSelectList",
-        get_data: distinctFromTransactions("type"),
-    });
+	const type_field = page.add_field({
+		fieldname: "type",
+		label: "Fund Type",
+		fieldtype: "MultiSelectList",
+		get_data: distinctFromTransactions("type"),
+	});
 
-    const entity = page.add_field({
-        fieldname: "entity",
-        label: "Entity",
-        fieldtype: "MultiSelectList",
-        get_data: distinctFromTransactions("entity"),
-    });
+	const entity = page.add_field({
+		fieldname: "entity",
+		label: "Entity",
+		fieldtype: "MultiSelectList",
+		get_data: distinctFromTransactions("entity"),
+	});
 
-    // Note: `type` is a reserved-ish word in JS — using `type_field` as the
-    // local variable name to avoid any shadowing surprises.
-    
-    const fund_name = page.add_field({
-        fieldname: "fund_name",
-        label: "Fund Name",
-        fieldtype: "MultiSelectList",
-        get_data: distinctFromTransactions("fund_name"),
-    });
+	// Note: `type` is a reserved-ish word in JS — using `type_field` as the
+	// local variable name to avoid any shadowing surprises.
 
-    // Inject "Select All" button into every multiselect dropdown.
-    // Lets users bulk-add filtered matches (e.g., type "kotak" and
-    // select all 8 results in one click instead of clicking each).
-    [category, entity, type_field, new_mis, sub_cat, fund_name].forEach(addSelectAllButton);
+	const fund_name = page.add_field({
+		fieldname: "fund_name",
+		label: "Fund Name",
+		fieldtype: "MultiSelectList",
+		get_data: distinctFromTransactions("fund_name"),
+	});
 
-    const refresh_btn = page.add_field({ fieldtype: 'Button' });
-    refresh_btn.$input.addClass('btn-refresh').text('Apply');
+	// Inject "Select All" button into every multiselect dropdown.
+	// Lets users bulk-add filtered matches (e.g., type "kotak" and
+	// select all 8 results in one click instead of clicking each).
+	[category, entity, type_field, new_mis, sub_cat, fund_name].forEach(addSelectAllButton);
 
+	const refresh_btn = page.add_field({ fieldtype: "Button" });
+	refresh_btn.$input.addClass("btn-refresh").text("Apply");
 
-    // ============================================================
-    //  LAYOUT
-    // ============================================================
-    page.main.append(`
+	// ============================================================
+	//  LAYOUT
+	// ============================================================
+	page.main.append(`
         <div class="endow-wrap">
 
             <!-- Tab navigation. Performance tab is hidden for now — only
@@ -2347,90 +2364,89 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
         </div>
     `);
 
-    const kpiGrid = page.main.find('#kpi-grid');
+	const kpiGrid = page.main.find("#kpi-grid");
 
+	// ============================================================
+	//  HELPERS
+	// ============================================================
+	function fmt(v) {
+		return parseFloat(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+	}
 
-    // ============================================================
-    //  HELPERS
-    // ============================================================
-    function fmt(v) {
-        return parseFloat(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-    }
+	function formatNumber(num) {
+		return parseFloat(num || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+	}
 
-    function formatNumber(num) {
-        return parseFloat(num || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-    }
+	// Drilldown money-display toggle: false = full rupees, true = crores.
+	// Controlled by the "Show in Crores" checkbox in the modal header.
+	let showInCrores = true;
 
-    // Drilldown money-display toggle: false = full rupees, true = crores.
-    // Controlled by the "Show in Crores" checkbox in the modal header.
-    let showInCrores = true;
+	// Format a rupee amount for the drilldown money columns, honouring the
+	// crores toggle. Empty/zero → "" so the table stays clean.
+	function formatMoney(v) {
+		const n = parseFloat(v || 0);
+		if (!n) return "";
+		if (showInCrores) {
+			const cr = n / 1e7;
+			return `₹ ${cr.toLocaleString("en-IN", { maximumFractionDigits: 2 })} Cr`;
+		}
+		return `₹ ${formatNumber(n)}`;
+	}
 
-    // Format a rupee amount for the drilldown money columns, honouring the
-    // crores toggle. Empty/zero → "" so the table stays clean.
-    function formatMoney(v) {
-        const n = parseFloat(v || 0);
-        if (!n) return "";
-        if (showInCrores) {
-            const cr = n / 1e7;
-            return `₹ ${cr.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr`;
-        }
-        return `₹ ${formatNumber(n)}`;
-    }
+	function pct(v) {
+		const n = parseFloat(v || 0);
+		return n.toFixed(2);
+	}
 
-    function pct(v) {
-        const n = parseFloat(v || 0);
-        return n.toFixed(2);
-    }
+	function signClass(v) {
+		const n = parseFloat(v || 0);
+		if (n > 0) return "pos";
+		if (n < 0) return "neg";
+		return "";
+	}
 
-    function signClass(v) {
-        const n = parseFloat(v || 0);
-        if (n > 0) return 'pos';
-        if (n < 0) return 'neg';
-        return '';
-    }
+	// bps label: convert basis-points integer into a signed string
+	// "+115 bps" / "−93 bps" / "0 bps". Used in Portfolio Overview foot.
+	function bpsLabel(bps) {
+		const n = parseInt(bps || 0, 10);
+		const sign = n > 0 ? "+" : n < 0 ? "−" : "";
+		return `${sign}${Math.abs(n)} bps`;
+	}
 
-    // bps label: convert basis-points integer into a signed string
-    // "+115 bps" / "−93 bps" / "0 bps". Used in Portfolio Overview foot.
-    function bpsLabel(bps) {
-        const n = parseInt(bps || 0, 10);
-        const sign = n > 0 ? "+" : (n < 0 ? "−" : "");
-        return `${sign}${Math.abs(n)} bps`;
-    }
+	// ============================================================
+	//  MODAL
+	// ============================================================
+	function openModal(metricLabel) {
+		const m = document.getElementById("endow-modal");
+		m.style.display = "flex";
+		page.main.find("#modal-title").text(metricLabel || "Detail View");
+		// Keep the checkbox in sync with the persisted crores preference
+		const cb = document.getElementById("croresCheck");
+		if (cb) cb.checked = showInCrores;
+		requestAnimationFrame(() => m.classList.add("open"));
+	}
 
+	function closeModal() {
+		const m = document.getElementById("endow-modal");
+		m.classList.remove("open");
+		setTimeout(() => {
+			m.style.display = "none";
+		}, 200);
+	}
 
-    // ============================================================
-    //  MODAL
-    // ============================================================
-    function openModal(metricLabel) {
-        const m = document.getElementById("endow-modal");
-        m.style.display = "flex";
-        page.main.find('#modal-title').text(metricLabel || 'Detail View');
-        // Keep the checkbox in sync with the persisted crores preference
-        const cb = document.getElementById("croresCheck");
-        if (cb) cb.checked = showInCrores;
-        requestAnimationFrame(() => m.classList.add('open'));
-    }
+	$(document).on("click", "#closeModal", closeModal);
+	$(document).on("click", "#endow-modal", function (e) {
+		if (e.target.id === "endow-modal") closeModal();
+	});
+	$(document).on("keydown", function (e) {
+		if (e.key === "Escape") closeModal();
+	});
 
-    function closeModal() {
-        const m = document.getElementById("endow-modal");
-        m.classList.remove('open');
-        setTimeout(() => { m.style.display = "none"; }, 200);
-    }
-
-    $(document).on("click", "#closeModal", closeModal);
-    $(document).on("click", "#endow-modal", function(e) {
-        if (e.target.id === "endow-modal") closeModal();
-    });
-    $(document).on("keydown", function(e) {
-        if (e.key === "Escape") closeModal();
-    });
-
-
-    // ============================================================
-    //  CARD BUILDERS
-    // ============================================================
-    function makeAumCard(t) {
-        const $el = $(`
+	// ============================================================
+	//  CARD BUILDERS
+	// ============================================================
+	function makeAumCard(t) {
+		const $el = $(`
             <div class="aum-card">
                 <div class="label">
                     Closing Value · AUM
@@ -2448,48 +2464,52 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 </div>
             </div>
         `);
-        $el.on('click', () => loadDrilldown('closing', 'Closing Value · AUM'));
-        return $el;
-    }
+		$el.on("click", () => loadDrilldown("closing", "Closing Value · AUM"));
+		return $el;
+	}
 
-    // Headline row for Performance view — Total AUM + Annualized Return
-    // + Equity Return + LTD Return, each with vs Bench / alpha bps.
-    // `h` comes from MIS get_mis_summary().headline,
-    // `ac` from MIS get_mis_summary().asset_classes.
-    function renderHeadline(h, ac) {
-        const top = ac.rows.find(r => r.key === "EQUITY") || ac.rows[0];
-        const ltd = ac.rows.find(r => r.key === "LONG TERM DEBT");
-        const std = ac.rows.find(r => r.key === "SHORT TERM DEBT");
+	// Headline row for Performance view — Total AUM + Annualized Return
+	// + Equity Return + LTD Return, each with vs Bench / alpha bps.
+	// `h` comes from MIS get_mis_summary().headline,
+	// `ac` from MIS get_mis_summary().asset_classes.
+	function renderHeadline(h, ac) {
+		const top = ac.rows.find((r) => r.key === "EQUITY") || ac.rows[0];
+		const ltd = ac.rows.find((r) => r.key === "LONG TERM DEBT");
+		const std = ac.rows.find((r) => r.key === "SHORT TERM DEBT");
 
-        // A return tile (used for asset-class returns in row 2). Clickable →
-        // drills into that asset class by category. Renders an empty
-        // placeholder tile if the asset class is absent, so the 3-up grid
-        // stays aligned.
-        const returnTile = (cls, fallbackLabel) => {
-            if (!cls) {
-                return `<div class="kpi-card-perf kpi-empty">
+		// A return tile (used for asset-class returns in row 2). Clickable →
+		// drills into that asset class by category. Renders an empty
+		// placeholder tile if the asset class is absent, so the 3-up grid
+		// stays aligned.
+		const returnTile = (cls, fallbackLabel) => {
+			if (!cls) {
+				return `<div class="kpi-card-perf kpi-empty">
                     <div><div class="label">${fallbackLabel}</div>
                     <div class="value muted">—</div></div>
                 </div>`;
-            }
-            return `
+			}
+			return `
             <div class="kpi-card-perf mis-drillable"
                  data-drill-field="category"
                  data-drill-values="${encodeURIComponent(JSON.stringify([cls.name]))}"
                  data-drill-label="${encodeURIComponent(cls.name + " Return")}">
                 <div>
                     <div class="label">${cls.name} Return</div>
-                    <div class="value ${cls.annualized_pct >= 0 ? "pos" : "neg"}">${pct(cls.annualized_pct)}<span class="unit">%</span></div>
+                    <div class="value ${cls.annualized_pct >= 0 ? "pos" : "neg"}">${pct(
+				cls.annualized_pct
+			)}<span class="unit">%</span></div>
                 </div>
                 <div class="foot">
                     <span class="vs">vs ${cls.benchmark_label}</span>
                     <span>${pct(cls.benchmark_pct)}%</span>
-                    <span class="alpha ${cls.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(cls.alpha_bps)}</span>
+                    <span class="alpha ${cls.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(
+				cls.alpha_bps
+			)}</span>
                 </div>
             </div>`;
-        };
+		};
 
-        return `
+		return `
             <!-- Row 1: Total AUM · Average Investment · Annualized Return -->
             <div class="headline-grid3">
                 <div class="aum-card aum-card-clickable" data-drilldown="closing" data-drilldown-label="Total AUM">
@@ -2513,15 +2533,21 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                     </div>
                 </div>
 
-                <div class="kpi-card-perf mis-total-drillable" data-drill-label="${encodeURIComponent("Annualized Return · Total Portfolio")}">
+                <div class="kpi-card-perf mis-total-drillable" data-drill-label="${encodeURIComponent(
+					"Annualized Return · Total Portfolio"
+				)}">
                     <div>
                         <div class="label">Annualized Return</div>
-                        <div class="value ${h.annualized_pct >= 0 ? "pos" : "neg"}">${pct(h.annualized_pct)}<span class="unit">%</span></div>
+                        <div class="value ${h.annualized_pct >= 0 ? "pos" : "neg"}">${pct(
+			h.annualized_pct
+		)}<span class="unit">%</span></div>
                     </div>
                     <div class="foot">
                         <span class="vs">vs Bench</span>
                         <span>${pct(h.benchmark_pct)}%</span>
-                        <span class="alpha ${h.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(h.alpha_bps)}</span>
+                        <span class="alpha ${h.alpha_bps >= 0 ? "pos" : "neg"}">${bpsLabel(
+			h.alpha_bps
+		)}</span>
                     </div>
                 </div>
             </div>
@@ -2533,15 +2559,15 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 ${returnTile(std, "Short Term Debt Return")}
             </div>
         `;
-    }
+	}
 
-    function makeSideCard({ label, value, unit, signed, foot, metric, metricLabel }) {
-        const $el = $(`
+	function makeSideCard({ label, value, unit, signed, foot, metric, metricLabel }) {
+		const $el = $(`
             <div class="side-card">
                 <span class="arrow">↗</span>
                 <div>
                     <div class="label">${label}</div>
-                    <div class="value ${signed || ''}">
+                    <div class="value ${signed || ""}">
                         <span class="ccy">₹</span>${value}
                         <span class="unit">${unit}</span>
                     </div>
@@ -2549,793 +2575,897 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 <div class="foot">${foot}</div>
             </div>
         `);
-        $el.on('click', () => loadDrilldown(metric, metricLabel || label));
-        return $el;
-    }
+		$el.on("click", () => loadDrilldown(metric, metricLabel || label));
+		return $el;
+	}
 
-    function makeKpi({ label, value, unit, currency, signed, trend, indicator, metric }) {
-        const valueHtml = `
-            <div class="value ${signed || ''}">
-                ${currency ? '<span class="ccy">₹</span>' : ''}${value}<span class="unit">${unit || ''}</span>
+	function makeKpi({ label, value, unit, currency, signed, trend, indicator, metric }) {
+		const valueHtml = `
+            <div class="value ${signed || ""}">
+                ${currency ? '<span class="ccy">₹</span>' : ""}${value}<span class="unit">${
+			unit || ""
+		}</span>
             </div>
         `;
-        const indicatorHtml = indicator
-            ? `<div class="indicator"><div class="fill ${signed || ''}" style="transform: scaleX(${indicator})"></div></div>`
-            : '';
-        const $el = $(`
+		const indicatorHtml = indicator
+			? `<div class="indicator"><div class="fill ${
+					signed || ""
+			  }" style="transform: scaleX(${indicator})"></div></div>`
+			: "";
+		const $el = $(`
             <div class="kpi">
                 <span class="arrow">↗</span>
                 <div class="label">${label}</div>
                 ${valueHtml}
                 ${indicatorHtml}
-                ${trend ? `<div class="trend">${trend}</div>` : ''}
+                ${trend ? `<div class="trend">${trend}</div>` : ""}
             </div>
         `);
-        $el.on('click', () => loadDrilldown(metric, label));
-        return $el;
-    }
+		$el.on("click", () => loadDrilldown(metric, label));
+		return $el;
+	}
 
+	// ============================================================
+	//  SKELETON
+	// ============================================================
+	function renderSkeletons() {
+		kpiGrid.empty();
 
-    // ============================================================
-    //  SKELETON
-    // ============================================================
-    function renderSkeletons() {
-        kpiGrid.empty();
-
-        for (let i = 0; i < 8; i++) {
-            kpiGrid.append(`
+		for (let i = 0; i < 8; i++) {
+			kpiGrid.append(`
                 <div class="kpi">
                     <div class="label"><span class="skel">Loading</span></div>
                     <div class="value"><span class="skel" style="min-width:100px;height:18px;">0</span></div>
                 </div>
             `);
-        }
-    }
+		}
+	}
 
+	// ============================================================
+	//  LOAD CARDS
+	// ============================================================
+	function refreshCards() {
+		const sd = start_date.get_value() || "—";
+		const ed = end_date.get_value() || "—";
+		page.main.find("#meta-period").text(`${sd} → ${ed}`);
 
-    // ============================================================
-    //  LOAD CARDS
-    // ============================================================
-    function refreshCards() {
+		renderSkeletons();
 
-        const sd = start_date.get_value() || '—';
-        const ed = end_date.get_value() || '—';
-        page.main.find('#meta-period').text(`${sd} → ${ed}`);
+		// Performance view now only needs the KPI grid totals — the
+		// Portfolio Overview headline moved to the MIS Summary tab.
+		const totalsCall = frappe.call({
+			method: "endowments.endowments.report.transaction_report.transaction_report.get_transaction_totals",
+			args: {
+				start_date: start_date.get_value(),
+				end_date: end_date.get_value(),
+				category: category.get_value(),
+				entity: entity.get_value(),
+				type: type_field.get_value(),
+				new_mis: new_mis.get_value(),
+				sub_cat: sub_cat.get_value(),
+				fund_name: fund_name.get_value(),
+			},
+		});
 
-        renderSkeletons();
+		// Totals populate the KPI grid
+		totalsCall
+			.then((r) => {
+				const t = (r && r.message) || {};
+				kpiGrid.empty();
 
-        // Performance view now only needs the KPI grid totals — the
-        // Portfolio Overview headline moved to the MIS Summary tab.
-        const totalsCall = frappe.call({
-            method: "endowments.endowments.report.transaction_report.transaction_report.get_transaction_totals",
-            args: {
-                start_date: start_date.get_value(),
-                end_date:   end_date.get_value(),
-                category:   category.get_value(),
-                entity:     entity.get_value(),
-                type:       type_field.get_value(),
-                new_mis:    new_mis.get_value(),
-                sub_cat:    sub_cat.get_value(),
-                fund_name:  fund_name.get_value()
-            }
-        });
+				const xirrInd = Math.min(Math.abs(parseFloat(t.xirr_percent || 0)) / 20, 1);
+				const ptInd = Math.min(Math.abs(parseFloat(t.pre_tax_return_pct || 0)) / 20, 1);
 
-        // Totals populate the KPI grid
-        totalsCall.then(r => {
-            const t = (r && r.message) || {};
-            kpiGrid.empty();
+				kpiGrid.append(
+					makeKpi({
+						label: "Average Investment",
+						value: fmt(t.avg_investment),
+						unit: "Cr",
+						currency: true,
+						metric: "avg",
+						trend: "Time-weighted average",
+					})
+				);
 
-            const xirrInd = Math.min(Math.abs(parseFloat(t.xirr_percent || 0)) / 20, 1);
-            const ptInd = Math.min(Math.abs(parseFloat(t.pre_tax_return_pct || 0)) / 20, 1);
+				kpiGrid.append(
+					makeKpi({
+						label: "XIRR",
+						value: pct(t.xirr_percent),
+						unit: "%",
+						signed: signClass(t.xirr_percent),
+						metric: "xirr",
+						trend: "Annualised return",
+						indicator: xirrInd,
+					})
+				);
 
-            kpiGrid.append(makeKpi({
-                label: 'Average Investment',
-                value: fmt(t.avg_investment),
-                    unit: 'Cr',
-                    currency: true,
-                    metric: 'avg',
-                    trend: 'Time-weighted average'
-                }));
+				kpiGrid.append(
+					makeKpi({
+						label: "XIRR Value",
+						value: fmt(t.xirr),
+						unit: "Cr",
+						currency: true,
+						signed: signClass(t.xirr),
+						metric: "xirr_value",
+						trend: "Cash-flow weighted",
+					})
+				);
 
-                kpiGrid.append(makeKpi({
-                    label: 'XIRR',
-                    value: pct(t.xirr_percent),
-                    unit: '%',
-                    signed: signClass(t.xirr_percent),
-                    metric: 'xirr',
-                    trend: 'Annualised return',
-                    indicator: xirrInd
-                }));
+				kpiGrid.append(
+					makeKpi({
+						label: "Pre-Tax Return",
+						value: pct(t.pre_tax_return_pct),
+						unit: "%",
+						signed: signClass(t.pre_tax_return_pct),
+						metric: "pretax",
+						trend: "Gross of tax",
+						indicator: ptInd,
+					})
+				);
 
-                kpiGrid.append(makeKpi({
-                    label: 'XIRR Value',
-                    value: fmt(t.xirr),
-                    unit: 'Cr',
-                    currency: true,
-                    signed: signClass(t.xirr),
-                    metric: 'xirr_value',
-                    trend: 'Cash-flow weighted'
-                }));
+				kpiGrid.append(
+					makeKpi({
+						label: "Pre-Tax Value",
+						value: fmt(t.pre_tax_return),
+						unit: "Cr",
+						currency: true,
+						signed: signClass(t.pre_tax_return),
+						metric: "pretax_value",
+						trend: "Absolute return",
+					})
+				);
 
-                kpiGrid.append(makeKpi({
-                    label: 'Pre-Tax Return',
-                    value: pct(t.pre_tax_return_pct),
-                    unit: '%',
-                    signed: signClass(t.pre_tax_return_pct),
-                    metric: 'pretax',
-                    trend: 'Gross of tax',
-                    indicator: ptInd
-                }));
+				kpiGrid.append(
+					makeKpi({
+						label: "Net Flow (Signed)",
+						value: fmt(t.value_with_sign),
+						unit: "Cr",
+						currency: true,
+						metric: "value_with_sign",
+						trend: "Inflow / outflow basis",
+					})
+				);
 
-                kpiGrid.append(makeKpi({
-                    label: 'Pre-Tax Value',
-                    value: fmt(t.pre_tax_return),
-                    unit: 'Cr',
-                    currency: true,
-                    signed: signClass(t.pre_tax_return),
-                    metric: 'pretax_value',
-                    trend: 'Absolute return'
-                }));
+				kpiGrid.append(
+					makeKpi({
+						label: "Capital Deployed",
+						value: fmt(t.total_investment),
+						unit: "Cr",
+						currency: true,
+						metric: "total_investment",
+						trend: "Total invested capital",
+					})
+				);
 
-                kpiGrid.append(makeKpi({
-                    label: 'Net Flow (Signed)',
-                    value: fmt(t.value_with_sign),
-                    unit: 'Cr',
-                    currency: true,
-                    metric: 'value_with_sign',
-                    trend: 'Inflow / outflow basis'
-                }));
+				kpiGrid.append(
+					makeKpi({
+						label: "Realised Position",
+						value: fmt(t.total_return),
+						unit: "Cr",
+						currency: true,
+						signed: signClass(t.total_return),
+						metric: "total",
+						trend: "Cumulative return",
+					})
+				);
 
-                kpiGrid.append(makeKpi({
-                    label: 'Capital Deployed',
-                    value: fmt(t.total_investment),
-                    unit: 'Cr',
-                    currency: true,
-                    metric: 'total_investment',
-                    trend: 'Total invested capital'
-                }));
+				const now = new Date().toLocaleTimeString("en-IN");
+				page.main.find("#meta-sync").text(now);
+				page.main.find("#status-time").text(now);
+			})
+			.catch((err) => {
+				console.error("Totals fetch failed:", err);
+			});
+	}
 
-                kpiGrid.append(makeKpi({
-                    label: 'Realised Position',
-                    value: fmt(t.total_return),
-                    unit: 'Cr',
-                    currency: true,
-                    signed: signClass(t.total_return),
-                    metric: 'total',
-                    trend: 'Cumulative return'
-                }));
+	refresh_btn.$input.on("click", refreshCards);
 
-                const now = new Date().toLocaleTimeString('en-IN');
-                page.main.find('#meta-sync').text(now);
-                page.main.find('#status-time').text(now);
-        }).catch(err => {
-            console.error("Totals fetch failed:", err);
-        });
-    }
+	// ============================================================
+	//  DRILLDOWN
+	// ============================================================
+	function loadDrilldown(metric, metricLabel) {
+		loadDrilldownFiltered(metric, metricLabel, null);
+	}
 
-    refresh_btn.$input.on('click', refreshCards);
+	// Drilldown with optional per-click filter overrides.
+	// `overrides` is { field: "category"|"entity"|"sub_cat", values: [...] }
+	// or null to use only the current global filters.
+	function loadDrilldownFiltered(metric, metricLabel, overrides) {
+		openModal(metricLabel);
 
-
-    // ============================================================
-    //  DRILLDOWN
-    // ============================================================
-    function loadDrilldown(metric, metricLabel) {
-        loadDrilldownFiltered(metric, metricLabel, null);
-    }
-
-    // Drilldown with optional per-click filter overrides.
-    // `overrides` is { field: "category"|"entity"|"sub_cat", values: [...] }
-    // or null to use only the current global filters.
-    function loadDrilldownFiltered(metric, metricLabel, overrides) {
-        openModal(metricLabel);
-
-        document.getElementById("endow-modal").querySelector('.endow-modal-body').innerHTML = `
+		document.getElementById("endow-modal").querySelector(".endow-modal-body").innerHTML = `
             <div class="endow-loading">
                 <div class="spinner"></div>
                 <div class="label">Fetching positions…</div>
             </div>
         `;
 
-        // Start from the current global filter selection, then apply the
-        // clicked row's override (so e.g. clicking "Equity" narrows to that
-        // asset class on top of whatever filters are already active).
-        const args = {
-            start_date: start_date.get_value(),
-            end_date:   end_date.get_value(),
-            category:   category.get_value(),
-            entity:     entity.get_value(),
-            type:       type_field.get_value(),
-            new_mis:    new_mis.get_value(),
-            sub_cat:    sub_cat.get_value(),
-            fund_name:  fund_name.get_value(),
-            metric:     metric
-        };
+		// Start from the current global filter selection, then apply the
+		// clicked row's override (so e.g. clicking "Equity" narrows to that
+		// asset class on top of whatever filters are already active).
+		const args = {
+			start_date: start_date.get_value(),
+			end_date: end_date.get_value(),
+			category: category.get_value(),
+			entity: entity.get_value(),
+			type: type_field.get_value(),
+			new_mis: new_mis.get_value(),
+			sub_cat: sub_cat.get_value(),
+			fund_name: fund_name.get_value(),
+			metric: metric,
+		};
 
-        if (overrides && overrides.field && Array.isArray(overrides.values) && overrides.values.length) {
-            // Override replaces that filter's value with the clicked row's
-            // values, JSON-encoded the same way the MultiSelectList sends them.
-            args[overrides.field] = JSON.stringify(overrides.values);
-        }
+		if (
+			overrides &&
+			overrides.field &&
+			Array.isArray(overrides.values) &&
+			overrides.values.length
+		) {
+			// Override replaces that filter's value with the clicked row's
+			// values, JSON-encoded the same way the MultiSelectList sends them.
+			args[overrides.field] = JSON.stringify(overrides.values);
+		}
 
-        frappe.call({
-            method: "endowments.endowments.report.transaction_report.transaction_report.get_closing_rows",
-            args: args,
-            callback: r => {
-                const body = document.getElementById("endow-modal").querySelector('.endow-modal-body');
+		frappe.call({
+			method: "endowments.endowments.report.transaction_report.transaction_report.get_closing_rows",
+			args: args,
+			callback: (r) => {
+				const body = document
+					.getElementById("endow-modal")
+					.querySelector(".endow-modal-body");
 
-                if (!r.message || r.message.length === 0) {
-                    body.innerHTML = `
+				if (!r.message || r.message.length === 0) {
+					body.innerHTML = `
                         <div class="endow-empty">
                             <div class="glyph">∅</div>
                             <div class="msg">No entries match this view</div>
                             <div class="sub">Try adjusting the date range or filters.</div>
                         </div>
                     `;
-                    page.main.find('#status-records').text('0 records');
-                    return;
-                }
+					page.main.find("#status-records").text("0 records");
+					return;
+				}
 
-                page.main.find('#status-records').text(`${r.message.length} records`);
+				page.main.find("#status-records").text(`${r.message.length} records`);
 
-                body.innerHTML = `<div id="dt"></div>`;
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => renderTable(r.message));
-                });
-            }
-        });
-    }
+				body.innerHTML = `<div id="dt"></div>`;
+				requestAnimationFrame(() => {
+					requestAnimationFrame(() => renderTable(r.message));
+				});
+			},
+		});
+	}
 
+	// ============================================================
+	//  TABLE
+	// ============================================================
+	let currentDt = null;
+	let currentRows = []; // last-rendered drilldown rows (for export)
+	let currentMetricLabel = ""; // label of the metric being drilled (for export filename)
 
-    // ============================================================
-    //  TABLE
-    // ============================================================
-    let currentDt = null;
-    let currentRows = [];           // last-rendered drilldown rows (for export)
-    let currentMetricLabel = "";    // label of the metric being drilled (for export filename)
+	// ============================================================
+	//  EXPORT (lazy-loaded SheetJS for xlsx)
+	// ============================================================
+	function loadSheetJs() {
+		return new Promise((resolve, reject) => {
+			if (typeof XLSX !== "undefined") return resolve(XLSX);
+			const s = document.createElement("script");
+			s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+			s.onload = () => resolve(window.XLSX);
+			s.onerror = () => reject(new Error("Failed to load SheetJS"));
+			document.head.appendChild(s);
+		});
+	}
 
+	// Format the rows in the same shape the user sees on screen — one
+	// row per drilldown entry, columns matching the DataTable headers,
+	// with the TOTAL row at the bottom flagged via a label prefix.
+	function buildExportRows() {
+		if (!currentRows || !currentRows.length) return [];
 
-    // ============================================================
-    //  EXPORT (lazy-loaded SheetJS for xlsx)
-    // ============================================================
-    function loadSheetJs() {
-        return new Promise((resolve, reject) => {
-            if (typeof XLSX !== "undefined") return resolve(XLSX);
-            const s = document.createElement("script");
-            s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
-            s.onload = () => resolve(window.XLSX);
-            s.onerror = () => reject(new Error("Failed to load SheetJS"));
-            document.head.appendChild(s);
-        });
-    }
+		return currentRows.map((r) => {
+			const isTotal = !!r._is_total;
+			const fundLabel = isTotal ? "TOTAL" : r.fund_name || "";
 
-    // Format the rows in the same shape the user sees on screen — one
-    // row per drilldown entry, columns matching the DataTable headers,
-    // with the TOTAL row at the bottom flagged via a label prefix.
-    function buildExportRows() {
-        if (!currentRows || !currentRows.length) return [];
+			return {
+				"Fund / Sub-Category": fundLabel,
+				Entity: r.entity || "",
+				Closing: num(r.closing_value),
+				"Avg Investment": num(r.avg_investment),
+				"XIRR %": num(r.xirr_percent),
+				"Pre-Tax %": num(r.pre_tax_return_pct),
+				Date: r.transaction_date || "",
+				Type: r.transaction_type || "",
+				Quantity: num(r.quantity_with_sign),
+				"Signed Transaction value": num(r.value_with_sign),
+			};
+		});
 
-        return currentRows.map(r => {
-            const isTotal = !!r._is_total;
-            const fundLabel = isTotal
-                ? "TOTAL"
-                : (r.fund_name || "");
+		function num(v) {
+			// Return numbers (not strings) so Excel treats them as numeric
+			if (v === null || v === undefined || v === "") return null;
+			const parsed = parseFloat(v);
+			return isNaN(parsed) ? null : parsed;
+		}
+	}
 
-            return {
-                "Fund / Sub-Category":  fundLabel,
-                "Entity":               r.entity || "",
-                "Closing":              num(r.closing_value),
-                "Avg Investment":       num(r.avg_investment),
-                "XIRR %":               num(r.xirr_percent),
-                "Pre-Tax %":            num(r.pre_tax_return_pct),
-                "Date":                 r.transaction_date || "",
-                "Type":                 r.transaction_type || "",
-                "Quantity":             num(r.quantity_with_sign),
-                "Signed Transaction value": num(r.value_with_sign),
-            };
-        });
+	function exportDrilldownToExcel() {
+		if (!currentRows || !currentRows.length) {
+			frappe.show_alert({
+				message: __("Nothing to export — open a drilldown first."),
+				indicator: "orange",
+			});
+			return;
+		}
 
-        function num(v) {
-            // Return numbers (not strings) so Excel treats them as numeric
-            if (v === null || v === undefined || v === "") return null;
-            const parsed = parseFloat(v);
-            return isNaN(parsed) ? null : parsed;
-        }
-    }
+		loadSheetJs()
+			.then((XLSX) => {
+				const exportRows = buildExportRows();
+				if (!exportRows.length) return;
 
-    function exportDrilldownToExcel() {
-        if (!currentRows || !currentRows.length) {
-            frappe.show_alert({
-                message: __("Nothing to export — open a drilldown first."),
-                indicator: "orange"
-            });
-            return;
-        }
+				// Build worksheet from JSON, then a workbook, then download
+				const ws = XLSX.utils.json_to_sheet(exportRows, {
+					header: [
+						"Fund / Sub-Category",
+						"Entity",
+						"Closing",
+						"Avg Investment",
+						"XIRR %",
+						"Pre-Tax %",
+						"Date",
+						"Type",
+						"Quantity",
+						"Signed Transaction value",
+					],
+				});
 
-        loadSheetJs().then(XLSX => {
-            const exportRows = buildExportRows();
-            if (!exportRows.length) return;
+				// Reasonable column widths so the file opens looking decent
+				ws["!cols"] = [
+					{ wch: 30 }, // Fund / Sub-Category
+					{ wch: 10 }, // Entity
+					{ wch: 14 }, // Closing
+					{ wch: 14 }, // Avg Investment
+					{ wch: 8 }, // XIRR %
+					{ wch: 8 }, // Pre-Tax %
+					{ wch: 10 }, // Date
+					{ wch: 10 }, // Type
+					{ wch: 10 }, // Quantity
+					{ wch: 14 }, // Signed Transaction value
+				];
 
-            // Build worksheet from JSON, then a workbook, then download
-            const ws = XLSX.utils.json_to_sheet(exportRows, {
-                header: [
-                    "Fund / Sub-Category", "Entity",
-                    "Closing", "Avg Investment",
-                    "XIRR %", "Pre-Tax %",
-                    "Date", "Type",
-                    "Quantity", "Signed Transaction value"
-                ]
-            });
+				const wb = XLSX.utils.book_new();
+				const sheetName = (currentMetricLabel || "Drilldown")
+					.replace(/[\\/?*\[\]:]/g, " ") // Excel sheet-name forbidden chars
+					.substring(0, 31); // Excel max 31 chars
+				XLSX.utils.book_append_sheet(wb, ws, sheetName || "Drilldown");
 
-            // Reasonable column widths so the file opens looking decent
-            ws['!cols'] = [
-                { wch: 30 },  // Fund / Sub-Category
-                { wch: 10 },  // Entity
-                { wch: 14 },  // Closing
-                { wch: 14 },  // Avg Investment
-                { wch: 8 },  // XIRR %
-                { wch: 8 },  // Pre-Tax %
-                { wch: 10 },  // Date
-                { wch: 10 },  // Type
-                { wch: 10 },  // Quantity
-                { wch: 14 },  // Signed Transaction value
-            ];
+				// Build the filename: metric + date stamp
+				const ymd = new Date().toISOString().slice(0, 10);
+				const safeLabel = (currentMetricLabel || "drilldown")
+					.toLowerCase()
+					.replace(/[^a-z0-9]+/g, "_")
+					.replace(/^_+|_+$/g, "");
+				const fileName = `endowment_${safeLabel}_${ymd}.xlsx`;
 
-            const wb = XLSX.utils.book_new();
-            const sheetName = (currentMetricLabel || "Drilldown")
-                .replace(/[\\/?*\[\]:]/g, " ")     // Excel sheet-name forbidden chars
-                .substring(0, 31);                  // Excel max 31 chars
-            XLSX.utils.book_append_sheet(wb, ws, sheetName || "Drilldown");
+				XLSX.writeFile(wb, fileName);
 
-            // Build the filename: metric + date stamp
-            const ymd = new Date().toISOString().slice(0, 10);
-            const safeLabel = (currentMetricLabel || "drilldown")
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, "_")
-                .replace(/^_+|_+$/g, "");
-            const fileName = `endowment_${safeLabel}_${ymd}.xlsx`;
+				frappe.show_alert({
+					message: __(`Exported ${exportRows.length} rows to ${fileName}`),
+					indicator: "green",
+				});
+			})
+			.catch((err) => {
+				console.error("Export failed:", err);
+				frappe.show_alert({
+					message: __("Export failed — see console for details."),
+					indicator: "red",
+				});
+			});
+	}
 
-            XLSX.writeFile(wb, fileName);
+	// Wire the Export button (delegated so it works even after modal
+	// re-renders the body)
+	$(document).on("click", "#exportBtn", function (e) {
+		e.preventDefault();
+		e.stopPropagation();
+		exportDrilldownToExcel();
+	});
 
-            frappe.show_alert({
-                message: __(`Exported ${exportRows.length} rows to ${fileName}`),
-                indicator: "green"
-            });
-        }).catch(err => {
-            console.error("Export failed:", err);
-            frappe.show_alert({
-                message: __("Export failed — see console for details."),
-                indicator: "red"
-            });
-        });
-    }
+	// "Show in Crores" toggle — re-render the current drilldown rows so the
+	// money columns (Closing, Avg Investment, Signed Transaction value)
+	// switch between full rupees and crores. Re-rendering (rather than
+	// reformatting in place) is simplest and keeps the tree/collapse state
+	// logic in one path.
+	$(document).on("change", "#croresCheck", function () {
+		showInCrores = this.checked;
+		if (currentRows && currentRows.length) {
+			renderTable(currentRows);
+		}
+	});
 
-    // Wire the Export button (delegated so it works even after modal
-    // re-renders the body)
-    $(document).on("click", "#exportBtn", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        exportDrilldownToExcel();
-    });
+	function computeTableHeight() {
+		const body = document.querySelector("#endow-modal .endow-modal-body");
+		if (!body) return 600;
+		return body.clientHeight || 600;
+	}
 
-    // "Show in Crores" toggle — re-render the current drilldown rows so the
-    // money columns (Closing, Avg Investment, Signed Transaction value)
-    // switch between full rupees and crores. Re-rendering (rather than
-    // reformatting in place) is simplest and keeps the tree/collapse state
-    // logic in one path.
-    $(document).on("change", "#croresCheck", function () {
-        showInCrores = this.checked;
-        if (currentRows && currentRows.length) {
-            renderTable(currentRows);
-        }
-    });
-
-    function computeTableHeight() {
-        const body = document.querySelector('#endow-modal .endow-modal-body');
-        if (!body) return 600;
-        return body.clientHeight || 600;
-    }
-
-    // ------------------------------------------------------------
-    //  Fund Analysis links (drilldown → /app/fund-analysis)
-    // ------------------------------------------------------------
-    function fundLink(value, r) {
-        const name = (r && r.fund_name) || value;
-        if (!name) return value || "";
-        const safe = frappe.utils.escape_html(String(name));
-        return `<a class="endow-fund-link" href="${fundAnalysisHref(name)}" data-fund="${safe}"
+	// ------------------------------------------------------------
+	//  Fund Analysis links (drilldown → /app/fund-analysis)
+	// ------------------------------------------------------------
+	function fundLink(value, r) {
+		const name = (r && r.fund_name) || value;
+		if (!name) return value || "";
+		const safe = frappe.utils.escape_html(String(name));
+		return `<a class="endow-fund-link" href="${fundAnalysisHref(name)}" data-fund="${safe}"
                    title="Open fund analysis">${value || safe}</a>`;
-    }
+	}
 
-    // Current dashboard filters, in the shape the Fund Analysis page reads.
-    function fundAnalysisOptions(fund) {
-        const asJson = (f) => JSON.stringify(f.get_value() || []);
-        return {
-            fund: fund,
-            start_date: start_date.get_value(),
-            end_date: end_date.get_value(),
-            category: asJson(category), new_mis: asJson(new_mis), sub_cat: asJson(sub_cat),
-            type: asJson(type_field), entity: asJson(entity), fund_name: asJson(fund_name),
-        };
-    }
+	// Current dashboard filters, in the shape the Fund Analysis page reads.
+	function fundAnalysisOptions(fund) {
+		const asJson = (f) => JSON.stringify(f.get_value() || []);
+		return {
+			fund: fund,
+			start_date: start_date.get_value(),
+			end_date: end_date.get_value(),
+			category: asJson(category),
+			new_mis: asJson(new_mis),
+			sub_cat: asJson(sub_cat),
+			type: asJson(type_field),
+			entity: asJson(entity),
+			fund_name: asJson(fund_name),
+		};
+	}
 
-    // Real URL so Ctrl/Cmd-click or middle-click opens the analysis in a new tab.
-    function fundAnalysisHref(fund) {
-        const o = fundAnalysisOptions(fund);
-        const qs = Object.keys(o).filter(k => o[k] && o[k] !== "[]")
-            .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(o[k])}`).join("&");
-        return `/app/fund-analysis?${qs}`;
-    }
+	// Real URL so Ctrl/Cmd-click or middle-click opens the analysis in a new tab.
+	function fundAnalysisHref(fund) {
+		const o = fundAnalysisOptions(fund);
+		const qs = Object.keys(o)
+			.filter((k) => o[k] && o[k] !== "[]")
+			.map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(o[k])}`)
+			.join("&");
+		return `/app/fund-analysis?${qs}`;
+	}
 
-    $(document).off("click.fundlink").on("click.fundlink", ".endow-fund-link", function (e) {
-        e.stopPropagation();                       // don't toggle the tree row
-        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;  // new tab
-        e.preventDefault();
-        const fund = $(this).attr("data-fund");
-        try { closeModal(); } catch (err) { /* noop */ }
-        frappe.route_options = fundAnalysisOptions(fund);
-        frappe.set_route("fund-analysis");
-    });
+	$(document)
+		.off("click.fundlink")
+		.on("click.fundlink", ".endow-fund-link", function (e) {
+			e.stopPropagation(); // don't toggle the tree row
+			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // new tab
+			e.preventDefault();
+			const fund = $(this).attr("data-fund");
+			try {
+				closeModal();
+			} catch (err) {
+				/* noop */
+			}
+			frappe.route_options = fundAnalysisOptions(fund);
+			frappe.set_route("fund-analysis");
+		});
 
-    function renderTable(rows) {
+	function renderTable(rows) {
+		// Group-total rows (indent 0) sum many funds, so they carry no single
+		// Entity / Type. Show the entities inside each group instead of a blank
+		// cell, and "TOTAL" as the Type (like the Grand Total row). Display only:
+		// the row data and the export are unchanged.
+		const groupEntities = {};
+		let groupIdx = null;
+		rows.forEach((r, i) => {
+			if (!r || r._is_total) return;
+			if (r.indent === 0) {
+				groupIdx = r.fund_name;
+				groupEntities[groupIdx] = new Set();
+				return;
+			}
+			if (groupIdx !== null && r.entity)
+				groupEntities[groupIdx].add(String(r.entity).replace(/"/g, "").trim());
+		});
+		const entitySummary = (key) => {
+			const list = [...(groupEntities[key] || [])].filter(Boolean).sort();
+			if (!list.length) return "";
+			return list.length <= 3
+				? list.join(", ")
+				: `${list.slice(0, 2).join(", ")} +${list.length - 2}`;
+		};
+		const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
 
-        // Group-total rows (indent 0) sum many funds, so they carry no single
-        // Entity / Type. Show the entities inside each group instead of a blank
-        // cell, and "TOTAL" as the Type (like the Grand Total row). Display only:
-        // the row data and the export are unchanged.
-        const groupEntities = {};
-        let groupIdx = null;
-        rows.forEach((r, i) => {
-            if (!r || r._is_total) return;
-            if (r.indent === 0) { groupIdx = r.fund_name; groupEntities[groupIdx] = new Set(); return; }
-            if (groupIdx !== null && r.entity) groupEntities[groupIdx].add(String(r.entity).replace(/"/g, "").trim());
-        });
-        const entitySummary = (key) => {
-            const list = [...(groupEntities[key] || [])].filter(Boolean).sort();
-            if (!list.length) return "";
-            return list.length <= 3 ? list.join(", ") : `${list.slice(0, 2).join(", ")} +${list.length - 2}`;
-        };
-        const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+		const columns = [
+			{
+				name: "Fund / Sub-Category",
+				id: "fund_name",
+				width: 250,
+				format: (value, row) => {
+					const r = rows[row.rowIndex];
+					if (r?._is_total) return `<span class="dt-grand-total">Σ ${value}</span>`;
+					if (r?.indent === 0) return `<span class="dt-group-l1">${value}</span>`;
+					// Fund and transaction rows: the name opens Fund Analysis.
+					const link = fundLink(value, r);
+					if (r?.indent === 1) return `<span class="dt-group-l2">${link}</span>`;
+					return link;
+				},
+			},
+			{
+				name: "Entity",
+				id: "entity",
+				width: 190,
+				align: "left",
+				// DataTable passes (value, cells, column, rowData) - rowData is the row
+				format: (value, _cells, _col, r) => {
+					if (r?.indent === 0 && !r._is_total && !value) {
+						const all = [...(groupEntities[r.fund_name] || [])].sort().join(", ");
+						return `<span class="dt-group-meta" title="${esc(all)}">${esc(
+							entitySummary(r.fund_name)
+						)}</span>`;
+					}
+					return esc(value);
+				},
+			},
+			{
+				name: "Closing",
+				id: "closing_value",
+				width: 180,
+				align: "right",
+				format: (v) => formatMoney(v),
+			},
+			{
+				name: "Avg Investment",
+				id: "avg_investment",
+				width: 180,
+				align: "right",
+				format: (v) => formatMoney(v),
+			},
+			{
+				name: "XIRR %",
+				id: "xirr_percent",
+				width: 105,
+				align: "right",
+				format: (v) => (v ? `${parseFloat(v).toFixed(2)} %` : ""),
+			},
+			{
+				name: "Pre-Tax %",
+				id: "pre_tax_return_pct",
+				width: 110,
+				align: "right",
+				format: (v) => (v ? `${parseFloat(v).toFixed(2)} %` : ""),
+			},
+			{ name: "Date", id: "transaction_date", width: 100 },
+			{
+				name: "Type",
+				id: "transaction_type",
+				width: 100,
+				format: (value, _cells, _col, r) => {
+					if (r?.indent === 0 && !r._is_total && !value)
+						return `<span class="dt-group-meta">${__("TOTAL")}</span>`;
+					return esc(value);
+				},
+			},
+			{
+				name: "Quantity",
+				id: "quantity_with_sign",
+				width: 190,
+				align: "right",
+				format: (v) => (v ? formatNumber(v) : ""),
+			},
+			{
+				name: "Signed Transaction value",
+				id: "value_with_sign",
+				width: 240,
+				align: "right",
+				format: (v) => formatMoney(v),
+			},
+		];
 
-        const columns = [
-            {
-                name: "Fund / Sub-Category",
-                id: "fund_name",
-                width: 250,
-                format: (value, row) => {
-                    const r = rows[row.rowIndex];
-                    if (r?._is_total)   return `<span class="dt-grand-total">Σ ${value}</span>`;
-                    if (r?.indent === 0) return `<span class="dt-group-l1">${value}</span>`;
-                    // Fund and transaction rows: the name opens Fund Analysis.
-                    const link = fundLink(value, r);
-                    if (r?.indent === 1) return `<span class="dt-group-l2">${link}</span>`;
-                    return link;
-                }
-            },
-            {
-                name: "Entity",       id: "entity",                width: 190, align: "left",
-                // DataTable passes (value, cells, column, rowData) - rowData is the row
-                format: (value, _cells, _col, r) => {
-                    if (r?.indent === 0 && !r._is_total && !value) {
-                        const all = [...(groupEntities[r.fund_name] || [])].sort().join(", ");
-                        return `<span class="dt-group-meta" title="${esc(all)}">${esc(entitySummary(r.fund_name))}</span>`;
-                    }
-                    return esc(value);
-                }
-            },
-            {
-                name: "Closing",      id: "closing_value",         width: 180, align: "right",
-                format: v => formatMoney(v)
-            },
-            {
-                name: "Avg Investment", id: "avg_investment",      width: 180, align: "right",
-                format: v => formatMoney(v)
-            },
-            {
-                name: "XIRR %",       id: "xirr_percent",          width: 105, align: "right",
-                format: v => v ? `${parseFloat(v).toFixed(2)} %` : ""
-            },
-            {
-                name: "Pre-Tax %",    id: "pre_tax_return_pct",    width: 110, align: "right",
-                format: v => v ? `${parseFloat(v).toFixed(2)} %` : ""
-            },
-            { name: "Date",           id: "transaction_date",      width: 100 },
-            {
-                name: "Type",         id: "transaction_type",      width: 100,
-                format: (value, _cells, _col, r) => {
-                    if (r?.indent === 0 && !r._is_total && !value) return `<span class="dt-group-meta">${__("TOTAL")}</span>`;
-                    return esc(value);
-                }
-            },
-            {
-                name: "Quantity",     id: "quantity_with_sign",    width: 190, align: "right",
-                format: v => v ? formatNumber(v) : ""
-            },
-            {
-                name: "Signed Transaction value", id: "value_with_sign",     width: 240, align: "right",
-                format: v => formatMoney(v)
-            }
-        ];
+		const host = document.getElementById("dt");
+		// Clear any previous table instance (e.g. when re-rendering after
+		// toggling "Show in Crores") so we don't stack two DataTables.
+		if (host) host.innerHTML = "";
+		const totalH = computeTableHeight();
+		host.style.height = totalH + "px";
+		// Hidden until the groups are collapsed below - otherwise every fund
+		// and transaction row (with Entity / Date / Type) flashes for a
+		// moment before folding into the group totals.
+		host.style.visibility = "hidden";
 
-        const host = document.getElementById("dt");
-        // Clear any previous table instance (e.g. when re-rendering after
-        // toggling "Show in Crores") so we don't stack two DataTables.
-        if (host) host.innerHTML = "";
-        const totalH = computeTableHeight();
-        host.style.height = totalH + "px";
-        // Hidden until the groups are collapsed below - otherwise every fund
-        // and transaction row (with Entity / Date / Type) flashes for a
-        // moment before folding into the group totals.
-        host.style.visibility = "hidden";
+		const dt = new frappe.DataTable("#dt", {
+			columns: columns,
+			data: rows,
+			treeView: true,
+			layout: "fixed",
+			inlineFilters: true,
+			noDataMessage: "No Data",
+		});
 
-        const dt = new frappe.DataTable("#dt", {
-            columns: columns,
-            data: rows,
-            treeView: true,
-            layout: "fixed",
-            inlineFilters: true,
-            noDataMessage: "No Data"
-        });
+		currentDt = dt;
+		currentRows = rows;
+		currentMetricLabel = page.main.find("#modal-title").text() || "Drilldown";
 
-        currentDt = dt;
-        currentRows = rows;
-        currentMetricLabel = page.main.find('#modal-title').text() || "Drilldown";
+		setTimeout(() => {
+			try {
+				dt.rowmanager.collapseAllNodes();
+			} finally {
+				host.style.visibility = ""; // always show it, even if collapsing failed
+			}
+			try {
+				dt.style.setBodyStyle();
+			} catch (e) {
+				/* noop */
+			}
 
-        setTimeout(() => {
-            try {
-                dt.rowmanager.collapseAllNodes();
-            } finally {
-                host.style.visibility = "";  // always show it, even if collapsing failed
-            }
-            try { dt.style.setBodyStyle(); } catch (e) { /* noop */ }
+			// Highlight the TOTAL row. We can't rely on positional index
+			// anymore because collapseAllNodes() hides child rows, so the
+			// visible .dt-row elements no longer line up 1:1 with `rows`.
+			// Instead, find the row in the DOM whose source data has
+			// _is_total === 1.
+			// Say what the filter boxes take: text everywhere, and on number
+			// columns also comparisons (frappe DataTable supports > < = !=).
+			const numericCols = new Set([
+				"closing_value",
+				"avg_investment",
+				"xirr_percent",
+				"pre_tax_return_pct",
+				"quantity_with_sign",
+				"value_with_sign",
+			]);
+			$("#dt .dt-filter:not([disabled])").each(function () {
+				const col = columns[(parseInt($(this).attr("data-col-index"), 10) || 0) - 1];
+				const numeric = col && numericCols.has(col.id);
+				$(this)
+					.attr("placeholder", numeric ? __("e.g. >100") : __("Filter…"))
+					.attr(
+						"title",
+						numeric
+							? __("Type a value, or compare: >100, <5, =0, !=0")
+							: __("Type to show matching rows")
+					);
+			});
 
-            // Highlight the TOTAL row. We can't rely on positional index
-            // anymore because collapseAllNodes() hides child rows, so the
-            // visible .dt-row elements no longer line up 1:1 with `rows`.
-            // Instead, find the row in the DOM whose source data has
-            // _is_total === 1.
-            // Say what the filter boxes take: text everywhere, and on number
-            // columns also comparisons (frappe DataTable supports > < = !=).
-            const numericCols = new Set(["closing_value", "avg_investment", "xirr_percent",
-                "pre_tax_return_pct", "quantity_with_sign", "value_with_sign"]);
-            $("#dt .dt-filter:not([disabled])").each(function () {
-                const col = columns[(parseInt($(this).attr("data-col-index"), 10) || 0) - 1];
-                const numeric = col && numericCols.has(col.id);
-                $(this).attr("placeholder", numeric ? __("e.g. >100") : __("Filter…"))
-                    .attr("title", numeric
-                        ? __("Type a value, or compare: >100, <5, =0, !=0")
-                        : __("Type to show matching rows"));
-            });
+			const totalIdx = rows.findIndex((r) => r && r._is_total);
+			if (totalIdx >= 0) {
+				// DataTable adds data-row-index attribute matching the
+				// index in the source data array.
+				const $totalRow = $(`#dt .dt-row[data-row-index='${totalIdx}']`);
+				if ($totalRow.length) {
+					$totalRow.addClass("endow-total-row");
+				} else {
+					// Fallback: scan all rendered rows and look for
+					// "Grand Total" text in the fund column. This handles
+					// any DataTable version that uses different attrs.
+					$("#dt .dt-row").each(function () {
+						const txt = $(this).find(".dt-cell").first().text().trim();
+						if (txt === "Grand Total" || txt === "TOTAL") {
+							$(this).addClass("endow-total-row");
+						}
+					});
+				}
+			}
+		}, 150);
 
-            const totalIdx = rows.findIndex(r => r && r._is_total);
-            if (totalIdx >= 0) {
-                // DataTable adds data-row-index attribute matching the
-                // index in the source data array.
-                const $totalRow = $(`#dt .dt-row[data-row-index='${totalIdx}']`);
-                if ($totalRow.length) {
-                    $totalRow.addClass("endow-total-row");
-                } else {
-                    // Fallback: scan all rendered rows and look for
-                    // "Grand Total" text in the fund column. This handles
-                    // any DataTable version that uses different attrs.
-                    $("#dt .dt-row").each(function () {
-                        const txt = $(this).find(".dt-cell").first().text().trim();
-                        if (txt === "Grand Total" || txt === "TOTAL") {
-                            $(this).addClass("endow-total-row");
-                        }
-                    });
-                }
-            }
-        }, 150);
+		$("#searchBox")
+			.off("input")
+			.on("input", function () {
+				const val = $(this).val();
+				dt.datamanager.setFilter(val);
+			});
+	}
 
-        $("#searchBox").off("input").on("input", function() {
-            const val = $(this).val();
-            dt.datamanager.setFilter(val);
-        });
-    }
+	let resizeRaf = null;
+	window.addEventListener("resize", () => {
+		if (!currentDt) return;
+		const modal = document.getElementById("endow-modal");
+		if (!modal || modal.style.display !== "flex") return;
+		if (resizeRaf) cancelAnimationFrame(resizeRaf);
+		resizeRaf = requestAnimationFrame(() => {
+			const host = document.getElementById("dt");
+			if (host) host.style.height = computeTableHeight() + "px";
+			try {
+				currentDt.style.setBodyStyle();
+			} catch (e) {
+				/* noop */
+			}
+		});
+	});
 
-    let resizeRaf = null;
-    window.addEventListener("resize", () => {
-        if (!currentDt) return;
-        const modal = document.getElementById("endow-modal");
-        if (!modal || modal.style.display !== "flex") return;
-        if (resizeRaf) cancelAnimationFrame(resizeRaf);
-        resizeRaf = requestAnimationFrame(() => {
-            const host = document.getElementById("dt");
-            if (host) host.style.height = computeTableHeight() + "px";
-            try { currentDt.style.setBodyStyle(); } catch (e) { /* noop */ }
-        });
-    });
+	// ============================================================
+	//  MIS VIEW  ·  Five-panel summary (Asset Class, Market Cap,
+	//  Equity Instruments, Fixed Income, Credit Rating)
+	//  Lazy-loaded on first tab switch.
+	// ============================================================
+	const MIS_API_METHOD =
+		"endowments.endowments.report.transaction_report.mis_dashboard_data.get_mis_summary";
 
+	let misLoaded = false; // becomes true after first successful fetch
+	let misLastDates = null; // snapshot of dates+filters at last fetch
 
-    // ============================================================
-    //  MIS VIEW  ·  Five-panel summary (Asset Class, Market Cap,
-    //  Equity Instruments, Fixed Income, Credit Rating)
-    //  Lazy-loaded on first tab switch.
-    // ============================================================
-    const MIS_API_METHOD = "endowments.endowments.report.transaction_report.mis_dashboard_data.get_mis_summary";
+	const MIS_PALETTE = {
+		equity: "#2563eb",
+		ltd: "#0891b2",
+		std: "#15803d",
+		aif: "#b45309",
+		pe: "#7c3aed",
+		AAA: "#15803d",
+		"AA+": "#0891b2",
+		AA: "#b45309",
+		"A+": "#dc2626",
+		A: "#dc2626",
+		BBB: "#7c2d12",
+		Other: "#64748b",
+	};
 
-    let misLoaded = false;       // becomes true after first successful fetch
-    let misLastDates = null;     // snapshot of dates+filters at last fetch
+	function misFmt(v, decimals = 2) {
+		const n = parseFloat(v || 0);
+		return n.toLocaleString("en-IN", {
+			minimumFractionDigits: decimals,
+			maximumFractionDigits: decimals,
+		});
+	}
+	function misPct(v, decimals = 2) {
+		return parseFloat(v || 0).toFixed(decimals);
+	}
+	function misBpsLabel(bps) {
+		const sign = bps > 0 ? "+" : bps < 0 ? "−" : "";
+		return `${sign}${Math.abs(bps)} bps`;
+	}
+	function misBpsClass(bps) {
+		if (bps > 0) return "beat";
+		if (bps < 0) return "miss";
+		return "flat";
+	}
+	function misReturnClass(v) {
+		const n = parseFloat(v || 0);
+		if (n > 0) return "ret-pos";
+		if (n < 0) return "ret-neg";
+		return "";
+	}
+	function misAssetSwatch(key) {
+		if (key === "EQUITY") return MIS_PALETTE.equity;
+		if (key === "LONG TERM DEBT") return MIS_PALETTE.ltd;
+		if (key === "SHORT TERM DEBT") return MIS_PALETTE.std;
+		return "#64748b";
+	}
 
-    const MIS_PALETTE = {
-        equity: "#2563eb",
-        ltd:    "#0891b2",
-        std:    "#15803d",
-        aif:    "#b45309",
-        pe:     "#7c3aed",
-        AAA: "#15803d",
-        "AA+": "#0891b2",
-        AA: "#b45309",
-        "A+": "#dc2626",
-        A: "#dc2626",
-        BBB: "#7c2d12",
-        Other: "#64748b",
-    };
+	// ----- Chart.js lazy loader (reused by MIS donuts) -----
+	function loadChartJs() {
+		return new Promise((resolve, reject) => {
+			if (typeof Chart !== "undefined") return resolve();
+			const s = document.createElement("script");
+			s.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js";
+			s.onload = () => resolve();
+			s.onerror = () => reject(new Error("Chart.js failed to load"));
+			document.head.appendChild(s);
+		});
+	}
 
-    function misFmt(v, decimals = 2) {
-        const n = parseFloat(v || 0);
-        return n.toLocaleString("en-IN", {
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals
-        });
-    }
-    function misPct(v, decimals = 2) {
-        return parseFloat(v || 0).toFixed(decimals);
-    }
-    function misBpsLabel(bps) {
-        const sign = bps > 0 ? "+" : (bps < 0 ? "−" : "");
-        return `${sign}${Math.abs(bps)} bps`;
-    }
-    function misBpsClass(bps) {
-        if (bps > 0) return "beat";
-        if (bps < 0) return "miss";
-        return "flat";
-    }
-    function misReturnClass(v) {
-        const n = parseFloat(v || 0);
-        if (n > 0) return "ret-pos";
-        if (n < 0) return "ret-neg";
-        return "";
-    }
-    function misAssetSwatch(key) {
-        if (key === "EQUITY") return MIS_PALETTE.equity;
-        if (key === "LONG TERM DEBT") return MIS_PALETTE.ltd;
-        if (key === "SHORT TERM DEBT") return MIS_PALETTE.std;
-        return "#64748b";
-    }
+	// ----- MIS render fragments -----
+	//
+	// The MIS Summary view follows the foundation's standard 4-panel
+	// layout (per stakeholder wireframe):
+	//
+	//   ┌──────────────────────┬──────────────────────┐
+	//   │  Portfolio Mix       │  Entity Mix          │
+	//   │  (Closing AUM / %)   │  (Closing AUM / %)   │
+	//   ├──────────────────────┼──────────────────────┤
+	//   │  Equity Exposure     │  Non-Equity Exposure │
+	//   │  & Return Profile    │  & Return Profile    │
+	//   └──────────────────────┴──────────────────────┘
+	//
+	// Each panel is a self-contained card so they can stack vertically
+	// on smaller screens.
 
-    // ----- Chart.js lazy loader (reused by MIS donuts) -----
-    function loadChartJs() {
-        return new Promise((resolve, reject) => {
-            if (typeof Chart !== "undefined") return resolve();
-            const s = document.createElement("script");
-            s.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js";
-            s.onload = () => resolve();
-            s.onerror = () => reject(new Error("Chart.js failed to load"));
-            document.head.appendChild(s);
-        });
-    }
+	// Build the data-* attributes + clickable class for a row that has a
+	// backend `drill` object ({field, values}). Returns "" when the row
+	// has nothing to drill into (e.g., an "Unknown" entity or empty group),
+	// so those rows stay non-clickable.
+	// Build the clickable data-* attributes for a drillable row/bar.
+	//
+	// Two call styles, both supported:
+	//   drillAttrs({field, values}, label)        ← backend-supplied drill obj
+	//   drillAttrsFor(field, value, label)         ← explicit (panel decides)
+	//
+	// The explicit form means the dashboard is clickable even when the
+	// backend doesn't emit a `drill` object — each panel knows which
+	// filter field its rows map to.
+	function drillAttrs(drill, label) {
+		if (!drill || !drill.field) return "";
+		let values = drill.values;
+		if (!Array.isArray(values)) values = values != null ? [values] : [];
+		if (!values.length) return "";
+		const valuesAttr = encodeURIComponent(JSON.stringify(values));
+		const labelAttr = encodeURIComponent(label || "");
+		return (
+			`class="mis-drillable" data-drill-field="${drill.field}" ` +
+			`data-drill-values="${valuesAttr}" data-drill-label="${labelAttr}"`
+		);
+	}
 
-    // ----- MIS render fragments -----
-    //
-    // The MIS Summary view follows the foundation's standard 4-panel
-    // layout (per stakeholder wireframe):
-    //
-    //   ┌──────────────────────┬──────────────────────┐
-    //   │  Portfolio Mix       │  Entity Mix          │
-    //   │  (Closing AUM / %)   │  (Closing AUM / %)   │
-    //   ├──────────────────────┼──────────────────────┤
-    //   │  Equity Exposure     │  Non-Equity Exposure │
-    //   │  & Return Profile    │  & Return Profile    │
-    //   └──────────────────────┴──────────────────────┘
-    //
-    // Each panel is a self-contained card so they can stack vertically
-    // on smaller screens.
+	// Explicit helper: build drill attrs for a single field+value, where
+	// the panel itself knows the filter field. Skips non-drillable values
+	// (empty, "Unknown", subtotal placeholders).
+	function drillAttrsFor(field, value, label) {
+		if (!field || value === undefined || value === null) return "";
+		const v = String(value).trim();
+		if (!v || v.toLowerCase() === "unknown") return "";
+		return drillAttrs({ field: field, values: [v] }, label != null ? label : v);
+	}
 
-    // Build the data-* attributes + clickable class for a row that has a
-    // backend `drill` object ({field, values}). Returns "" when the row
-    // has nothing to drill into (e.g., an "Unknown" entity or empty group),
-    // so those rows stay non-clickable.
-    // Build the clickable data-* attributes for a drillable row/bar.
-    //
-    // Two call styles, both supported:
-    //   drillAttrs({field, values}, label)        ← backend-supplied drill obj
-    //   drillAttrsFor(field, value, label)         ← explicit (panel decides)
-    //
-    // The explicit form means the dashboard is clickable even when the
-    // backend doesn't emit a `drill` object — each panel knows which
-    // filter field its rows map to.
-    function drillAttrs(drill, label) {
-        if (!drill || !drill.field) return "";
-        let values = drill.values;
-        if (!Array.isArray(values)) values = values != null ? [values] : [];
-        if (!values.length) return "";
-        const valuesAttr = encodeURIComponent(JSON.stringify(values));
-        const labelAttr = encodeURIComponent(label || "");
-        return `class="mis-drillable" data-drill-field="${drill.field}" `
-             + `data-drill-values="${valuesAttr}" data-drill-label="${labelAttr}"`;
-    }
+	// Build drill attrs from a list of raw values (for subtotal rows that
+	// aggregate several sub_cats). Empty list → not clickable.
+	function drillAttrsForList(field, values, label) {
+		if (!field || !Array.isArray(values) || !values.length) return "";
+		return drillAttrs({ field: field, values: values }, label);
+	}
 
-    // Explicit helper: build drill attrs for a single field+value, where
-    // the panel itself knows the filter field. Skips non-drillable values
-    // (empty, "Unknown", subtotal placeholders).
-    function drillAttrsFor(field, value, label) {
-        if (!field || value === undefined || value === null) return "";
-        const v = String(value).trim();
-        if (!v || v.toLowerCase() === "unknown") return "";
-        return drillAttrs({ field: field, values: [v] }, label != null ? label : v);
-    }
+	// Build a COMPLETE attribute string (class + data-*) for an element
+	// that ALREADY needs a base class (e.g. "alloc-row"). This avoids
+	// emitting a second `class="..."` attribute — browsers keep only the
+	// first class attribute and silently drop the rest, which would strip
+	// the "mis-drillable" hook off bar rows and break their click handler.
+	//
+	// Returns: class="alloc-row mis-drillable" data-drill-...   (drillable)
+	//      or: class="alloc-row"                                (not drillable)
+	function drillRowAttrs(baseClass, field, values, label) {
+		let vals = values;
+		if (!Array.isArray(vals)) vals = vals != null && vals !== "" ? [String(vals)] : [];
+		// Drop empty / "unknown" single values
+		vals = vals.filter((v) => {
+			const s = String(v).trim();
+			return s && s.toLowerCase() !== "unknown";
+		});
+		if (!field || !vals.length) {
+			return `class="${baseClass}"`;
+		}
+		const valuesAttr = encodeURIComponent(JSON.stringify(vals));
+		const labelAttr = encodeURIComponent(label || "");
+		return (
+			`class="${baseClass} mis-drillable" data-drill-field="${field}" ` +
+			`data-drill-values="${valuesAttr}" data-drill-label="${labelAttr}"`
+		);
+	}
 
-    // Build drill attrs from a list of raw values (for subtotal rows that
-    // aggregate several sub_cats). Empty list → not clickable.
-    function drillAttrsForList(field, values, label) {
-        if (!field || !Array.isArray(values) || !values.length) return "";
-        return drillAttrs({ field: field, values: values }, label);
-    }
+	// Resolve a row's drill spec from a backend `drill` object if present,
+	// else fall back to an explicit (field, value). Returns {field, values}.
+	function resolveDrill(r, fallbackField, fallbackValue) {
+		if (r && r.drill && r.drill.field) {
+			let v = r.drill.values;
+			if (!Array.isArray(v)) v = v != null ? [v] : [];
+			return { field: r.drill.field, values: v };
+		}
+		return { field: fallbackField, values: [fallbackValue] };
+	}
 
-    // Build a COMPLETE attribute string (class + data-*) for an element
-    // that ALREADY needs a base class (e.g. "alloc-row"). This avoids
-    // emitting a second `class="..."` attribute — browsers keep only the
-    // first class attribute and silently drop the rest, which would strip
-    // the "mis-drillable" hook off bar rows and break their click handler.
-    //
-    // Returns: class="alloc-row mis-drillable" data-drill-...   (drillable)
-    //      or: class="alloc-row"                                (not drillable)
-    function drillRowAttrs(baseClass, field, values, label) {
-        let vals = values;
-        if (!Array.isArray(vals)) vals = (vals != null && vals !== "") ? [String(vals)] : [];
-        // Drop empty / "unknown" single values
-        vals = vals.filter(v => {
-            const s = String(v).trim();
-            return s && s.toLowerCase() !== "unknown";
-        });
-        if (!field || !vals.length) {
-            return `class="${baseClass}"`;
-        }
-        const valuesAttr = encodeURIComponent(JSON.stringify(vals));
-        const labelAttr = encodeURIComponent(label || "");
-        return `class="${baseClass} mis-drillable" data-drill-field="${field}" `
-             + `data-drill-values="${valuesAttr}" data-drill-label="${labelAttr}"`;
-    }
+	// Panel 1: Portfolio Mix — Equity / Long Term Debt / Short Term Debt
+	function misRenderPortfolioMix(ac) {
+		// Combined view:
+		//   1. Horizontal bars at the top — fast visual read of the mix
+		//   2. Detail table below — AUM / % / Return / Benchmark per row
+		// Card uses card-body for the bars (with padding) plus a borderless
+		// table beneath, so the two sections feel like one unit.
 
-    // Resolve a row's drill spec from a backend `drill` object if present,
-    // else fall back to an explicit (field, value). Returns {field, values}.
-    function resolveDrill(r, fallbackField, fallbackValue) {
-        if (r && r.drill && r.drill.field) {
-            let v = r.drill.values;
-            if (!Array.isArray(v)) v = v != null ? [v] : [];
-            return { field: r.drill.field, values: v };
-        }
-        return { field: fallbackField, values: [fallbackValue] };
-    }
-
-    // Panel 1: Portfolio Mix — Equity / Long Term Debt / Short Term Debt
-    function misRenderPortfolioMix(ac) {
-        // Combined view:
-        //   1. Horizontal bars at the top — fast visual read of the mix
-        //   2. Detail table below — AUM / % / Return / Benchmark per row
-        // Card uses card-body for the bars (with padding) plus a borderless
-        // table beneath, so the two sections feel like one unit.
-
-        const bars = ac.rows.map(r => {
-            const d = resolveDrill(r, "category", r.name);
-            return `
+		const bars = ac.rows
+			.map((r) => {
+				const d = resolveDrill(r, "category", r.name);
+				return `
             <div ${drillRowAttrs("alloc-row", d.field, d.values, r.name)}>
                 <div class="name">
                     <span class="swatch" style="background:${misAssetSwatch(r.key)}"></span>
                     ${r.name}
                 </div>
-                <div class="bar"><div class="fill" style="width:${r.pct}%; background:${misAssetSwatch(r.key)}">${misPct(r.pct)}%</div></div>
+                <div class="bar"><div class="fill" style="width:${
+					r.pct
+				}%; background:${misAssetSwatch(r.key)}">${misPct(r.pct)}%</div></div>
                 <div class="vals">
                     <span class="aum">₹${misFmt(r.aum_cr)} Cr</span>
                     <span class="pct">${misPct(r.pct)}%</span>
                 </div>
             </div>
         `;
-        }).join("");
+			})
+			.join("");
 
-        const detailRows = ac.rows.map(r => `
-            <tr ${r.drill ? drillAttrs(r.drill, r.name) : drillAttrsFor("category", r.name, r.name)}>
+		const detailRows = ac.rows
+			.map(
+				(r) => `
+            <tr ${
+				r.drill ? drillAttrs(r.drill, r.name) : drillAttrsFor("category", r.name, r.name)
+			}>
                 <td class="cat">
                     <span class="swatch" style="background:${misAssetSwatch(r.key)}"></span>
                     ${r.name}
@@ -3343,18 +3473,26 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 <td class="num">${misFmt(r.aum_cr)}</td>
                 <td class="num">${misPct(r.pct)}%</td>
                 <td class="num">
-                    <span class="${misReturnClass(r.annualized_pct)}">${misPct(r.annualized_pct)}%</span>
+                    <span class="${misReturnClass(r.annualized_pct)}">${misPct(
+					r.annualized_pct
+				)}%</span>
                 </td>
                 <td class="num">
-                    <span title="${r.benchmark_label || 'Benchmark'}">${misPct(r.benchmark_pct)}%</span>
+                    <span title="${r.benchmark_label || "Benchmark"}">${misPct(
+					r.benchmark_pct
+				)}%</span>
                 </td>
                 <td class="num">
-                    <span class="bench-pill ${misBpsClass(r.alpha_bps)}">${misBpsLabel(r.alpha_bps)}</span>
+                    <span class="bench-pill ${misBpsClass(r.alpha_bps)}">${misBpsLabel(
+					r.alpha_bps
+				)}</span>
                 </td>
             </tr>
-        `).join("");
+        `
+			)
+			.join("");
 
-        return `
+		return `
             <div class="card">
                 <div class="card-head">
                     <div class="title">Portfolio Mix</div>
@@ -3376,26 +3514,30 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                     </thead>
                     <tbody>
                         ${detailRows}
-                        <tr class="total mis-total-drillable" data-drill-label="${encodeURIComponent("Total Portfolio")}">
+                        <tr class="total mis-total-drillable" data-drill-label="${encodeURIComponent(
+							"Total Portfolio"
+						)}">
                             <td>Total Portfolio</td>
                             <td class="num">${misFmt(ac.total.aum_cr)}</td>
                             <td class="num">100.00%</td>
                             <td class="num">${misPct(ac.total.annualized_pct)}%</td>
                             <td class="num">${misPct(ac.total.benchmark_pct)}%</td>
                             <td class="num">
-                                <span class="bench-pill ${misBpsClass(ac.total.alpha_bps)}">${misBpsLabel(ac.total.alpha_bps)}</span>
+                                <span class="bench-pill ${misBpsClass(
+									ac.total.alpha_bps
+								)}">${misBpsLabel(ac.total.alpha_bps)}</span>
                             </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
         `;
-    }
+	}
 
-    // Panel 2: Entity Mix — closing AUM and % per entity (APT, IIIT, etc.)
-    function misRenderEntityMix(em) {
-        if (!em || !em.rows || !em.rows.length) {
-            return `
+	// Panel 2: Entity Mix — closing AUM and % per entity (APT, IIIT, etc.)
+	function misRenderEntityMix(em) {
+		if (!em || !em.rows || !em.rows.length) {
+			return `
                 <div class="card">
                     <div class="card-head">
                         <div class="title">Entity Mix</div>
@@ -3408,42 +3550,52 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                     </div>
                 </div>
             `;
-        }
+		}
 
-        // Generate a stable, distinct color per entity (deterministic
-        // hash so re-renders keep the same color for the same entity)
-        const entityColor = (name) => {
-            let hash = 0;
-            for (let i = 0; i < name.length; i++) {
-                hash = ((hash << 5) - hash) + name.charCodeAt(i);
-                hash |= 0;
-            }
-            const palette = [
-                "#2563eb", "#0891b2", "#15803d", "#b45309",
-                "#7c3aed", "#db2777", "#0d9488", "#ca8a04"
-            ];
-            return palette[Math.abs(hash) % palette.length];
-        };
+		// Generate a stable, distinct color per entity (deterministic
+		// hash so re-renders keep the same color for the same entity)
+		const entityColor = (name) => {
+			let hash = 0;
+			for (let i = 0; i < name.length; i++) {
+				hash = (hash << 5) - hash + name.charCodeAt(i);
+				hash |= 0;
+			}
+			const palette = [
+				"#2563eb",
+				"#0891b2",
+				"#15803d",
+				"#b45309",
+				"#7c3aed",
+				"#db2777",
+				"#0d9488",
+				"#ca8a04",
+			];
+			return palette[Math.abs(hash) % palette.length];
+		};
 
-        const bars = em.rows.map(r => {
-            const color = entityColor(r.name);
-            const d = resolveDrill(r, "entity", r.name);
-            return `
+		const bars = em.rows
+			.map((r) => {
+				const color = entityColor(r.name);
+				const d = resolveDrill(r, "entity", r.name);
+				return `
                 <div ${drillRowAttrs("alloc-row", d.field, d.values, r.name)}>
                     <div class="name">
                         <span class="swatch" style="background:${color}"></span>
                         ${r.name}
                     </div>
-                    <div class="bar"><div class="fill" style="width:${r.pct}%; background:${color}">${misPct(r.pct)}%</div></div>
+                    <div class="bar"><div class="fill" style="width:${
+						r.pct
+					}%; background:${color}">${misPct(r.pct)}%</div></div>
                     <div class="vals">
                         <span class="aum">₹${misFmt(r.aum_cr)} Cr</span>
                         <span class="pct">${misPct(r.pct)}%</span>
                     </div>
                 </div>
             `;
-        }).join("");
+			})
+			.join("");
 
-        return `
+		return `
             <div class="card">
                 <div class="card-head">
                     <div class="title">Entity Mix</div>
@@ -3454,45 +3606,49 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 </div>
             </div>
         `;
-    }
+	}
 
-    // Panel 3: Equity Exposure & Return Profile
-    // Direct / MF / ETF / AIF / Listed Total / PE / Equity Total
-    function misRenderEquityExposure(eq) {
-        // Separate Private Equity from the listed instruments so we can
-        // render: listed rows → Listed Total → Private Equity → Equity Total
-        const isPE = (name) => /private\s*equity/i.test(name || "");
-        const listedRows = eq.rows.filter(r => !isPE(r.name));
-        const peRows     = eq.rows.filter(r => isPE(r.name));
+	// Panel 3: Equity Exposure & Return Profile
+	// Direct / MF / ETF / AIF / Listed Total / PE / Equity Total
+	function misRenderEquityExposure(eq) {
+		// Separate Private Equity from the listed instruments so we can
+		// render: listed rows → Listed Total → Private Equity → Equity Total
+		const isPE = (name) => /private\s*equity/i.test(name || "");
+		const listedRows = eq.rows.filter((r) => !isPE(r.name));
+		const peRows = eq.rows.filter((r) => isPE(r.name));
 
-        // Map equity panel display names → raw sub_cat value(s) for drill.
-        // Used only when the backend doesn't supply r.drill.
-        const EQUITY_DISPLAY_TO_SUBCAT = {
-            "Direct Holdings": ["Direct"],
-            "Mutual Funds":    ["MF"],
-            "ETFs":            ["ETF"],
-            "Funds (AIF)":     ["AIF"],
-            "Private Equity":  ["Private Equity"],
-        };
-        const equityDrill = (r) => {
-            if (r.drill) return drillAttrs(r.drill, r.name);
-            const vals = EQUITY_DISPLAY_TO_SUBCAT[r.name] || [r.name];
-            return drillAttrsForList("sub_cat", vals, r.name);
-        };
+		// Map equity panel display names → raw sub_cat value(s) for drill.
+		// Used only when the backend doesn't supply r.drill.
+		const EQUITY_DISPLAY_TO_SUBCAT = {
+			"Direct Holdings": ["Direct"],
+			"Mutual Funds": ["MF"],
+			ETFs: ["ETF"],
+			"Funds (AIF)": ["AIF"],
+			"Private Equity": ["Private Equity"],
+		};
+		const equityDrill = (r) => {
+			if (r.drill) return drillAttrs(r.drill, r.name);
+			const vals = EQUITY_DISPLAY_TO_SUBCAT[r.name] || [r.name];
+			return drillAttrsForList("sub_cat", vals, r.name);
+		};
 
-        const renderRow = (r) => `
+		const renderRow = (r) => `
             <tr ${equityDrill(r)}>
-                <td class="cat"><span class="swatch" style="background:${r.swatch}"></span>${r.name}</td>
+                <td class="cat"><span class="swatch" style="background:${r.swatch}"></span>${
+			r.name
+		}</td>
                 <td class="num">${misFmt(r.aum_cr)}</td>
                 <td class="num">${misPct(r.pct)}%</td>
-                <td class="num"><span class="${misReturnClass(r.ret_pct)}">${misPct(r.ret_pct)}%</span></td>
+                <td class="num"><span class="${misReturnClass(r.ret_pct)}">${misPct(
+			r.ret_pct
+		)}%</span></td>
             </tr>
         `;
 
-        const listedRowsHtml = listedRows.map(renderRow).join("");
-        const peRowsHtml      = peRows.map(renderRow).join("");
+		const listedRowsHtml = listedRows.map(renderRow).join("");
+		const peRowsHtml = peRows.map(renderRow).join("");
 
-        return `
+		return `
             <div class="card table-card">
                 <div class="card-head">
                     <div class="title">Equity Exposure &amp; Return Profile</div>
@@ -3511,12 +3667,16 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                         ${listedRowsHtml}
                         <tr class="subtotal mis-drillable"
                             data-drill-field="sub_cat"
-                            data-drill-values="${encodeURIComponent(JSON.stringify(["Direct", "MF", "ETF", "AIF"]))}"
+                            data-drill-values="${encodeURIComponent(
+								JSON.stringify(["Direct", "MF", "ETF", "AIF"])
+							)}"
                             data-drill-label="${encodeURIComponent("Listed Total (Equity)")}">
                             <td>Listed Total</td>
                             <td class="num">${misFmt(eq.listed_subtotal.aum_cr)}</td>
                             <td class="num">${misPct(eq.listed_subtotal.pct)}%</td>
-                            <td class="num"><span class="${misReturnClass(eq.listed_subtotal.ret_pct)}">${misPct(eq.listed_subtotal.ret_pct)}%</span></td>
+                            <td class="num"><span class="${misReturnClass(
+								eq.listed_subtotal.ret_pct
+							)}">${misPct(eq.listed_subtotal.ret_pct)}%</span></td>
                         </tr>
                         ${peRowsHtml}
                         <tr class="total mis-drillable"
@@ -3532,73 +3692,101 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 </table>
             </div>
         `;
-    }
+	}
 
-    // Panel 4: Non-Equity Exposure & Return Profile
-    // Short-term MF / CP / (A subtotal) / Long-term varieties /
-    // (B Total Direct) / AIF (C) / (D = B+C) / (E = A+D Total Fixed Income)
-    function misRenderNonEquityExposure(fi) {
-        // Map Non-Equity display names → raw sub_cat value(s) for drill.
-        // Subtotal rows aggregate their constituent sub_cats. Used only
-        // when the backend doesn't supply r.drill.
-        const NONEQ_DISPLAY_TO_SUBCAT = {
-            "Short-term MF (Liquid)":           ["Liquid MF"],
-            "Short-term MF":                    ["Liquid MF"],
-            "Commercial Paper":                 ["CP"],
-            "Arbitrage Fund":                   ["Arbitrage fund"],
-            "Long-term MF (Gilt Funds)":        ["MF"],
-            "Other Long-term · M2M GSEC":       ["Direct M2M - GSEC"],
-            "Other Long-term · M2M Corp Bonds": ["Direct M2M - Corp Bonds"],
-            "Other Long-term · M2M Others":     ["Direct M2M - Others"],
-            "Direct HTM":                       ["Direct HTM"],
-            "Tax Free Bonds":                   ["Taxfree", "Tax Free", "Tax Free Bonds"],
-            "AIF (C)":                          ["AIF"],
-            // Subtotals → union of constituents
-            "Short-term debt (A)":              ["Liquid MF", "CP", "Arbitrage fund"],
-            "Total Direct Holding (B)":         ["MF", "Direct M2M - GSEC", "Direct M2M - Corp Bonds",
-                                                 "Direct M2M - Others", "Direct HTM",
-                                                 "Taxfree", "Tax Free", "Tax Free Bonds"],
-            "Long term debt (D = B+C)":         ["MF", "Direct M2M - GSEC", "Direct M2M - Corp Bonds",
-                                                 "Direct M2M - Others", "Direct HTM",
-                                                 "Taxfree", "Tax Free", "Tax Free Bonds", "AIF"],
-        };
+	// Panel 4: Non-Equity Exposure & Return Profile
+	// Short-term MF / CP / (A subtotal) / Long-term varieties /
+	// (B Total Direct) / AIF (C) / (D = B+C) / (E = A+D Total Fixed Income)
+	function misRenderNonEquityExposure(fi) {
+		// Map Non-Equity display names → raw sub_cat value(s) for drill.
+		// Subtotal rows aggregate their constituent sub_cats. Used only
+		// when the backend doesn't supply r.drill.
+		const NONEQ_DISPLAY_TO_SUBCAT = {
+			"Short-term MF (Liquid)": ["Liquid MF"],
+			"Short-term MF": ["Liquid MF"],
+			"Commercial Paper": ["CP"],
+			"Arbitrage Fund": ["Arbitrage fund"],
+			"Long-term MF (Gilt Funds)": ["MF"],
+			"Other Long-term · M2M GSEC": ["Direct M2M - GSEC"],
+			"Other Long-term · M2M Corp Bonds": ["Direct M2M - Corp Bonds"],
+			"Other Long-term · M2M Others": ["Direct M2M - Others"],
+			"Direct HTM": ["Direct HTM"],
+			"Tax Free Bonds": ["Taxfree", "Tax Free", "Tax Free Bonds"],
+			"AIF (C)": ["AIF"],
+			// Subtotals → union of constituents
+			"Short-term debt (A)": ["Liquid MF", "CP", "Arbitrage fund"],
+			"Total Direct Holding (B)": [
+				"MF",
+				"Direct M2M - GSEC",
+				"Direct M2M - Corp Bonds",
+				"Direct M2M - Others",
+				"Direct HTM",
+				"Taxfree",
+				"Tax Free",
+				"Tax Free Bonds",
+			],
+			"Long term debt (D = B+C)": [
+				"MF",
+				"Direct M2M - GSEC",
+				"Direct M2M - Corp Bonds",
+				"Direct M2M - Others",
+				"Direct HTM",
+				"Taxfree",
+				"Tax Free",
+				"Tax Free Bonds",
+				"AIF",
+			],
+		};
 
-        const noneqAttrs = (r, baseCls) => {
-            // Prefer backend drill object if present
-            if (r.drill && r.drill.field && Array.isArray(r.drill.values) && r.drill.values.length) {
-                const valuesAttr = encodeURIComponent(JSON.stringify(r.drill.values));
-                const labelAttr = encodeURIComponent(r.name || "");
-                const cls = ["mis-drillable", baseCls].filter(Boolean).join(" ");
-                return `class="${cls}" data-drill-field="${r.drill.field}" `
-                     + `data-drill-values="${valuesAttr}" data-drill-label="${labelAttr}"`;
-            }
-            // Fallback: map display name → raw sub_cats
-            const vals = NONEQ_DISPLAY_TO_SUBCAT[r.name];
-            if (vals && vals.length) {
-                const valuesAttr = encodeURIComponent(JSON.stringify(vals));
-                const labelAttr = encodeURIComponent(r.name || "");
-                const cls = ["mis-drillable", baseCls].filter(Boolean).join(" ");
-                return `class="${cls}" data-drill-field="sub_cat" `
-                     + `data-drill-values="${valuesAttr}" data-drill-label="${labelAttr}"`;
-            }
-            // Not drillable — keep any base styling class
-            return baseCls ? `class="${baseCls}"` : "";
-        };
+		const noneqAttrs = (r, baseCls) => {
+			// Prefer backend drill object if present
+			if (
+				r.drill &&
+				r.drill.field &&
+				Array.isArray(r.drill.values) &&
+				r.drill.values.length
+			) {
+				const valuesAttr = encodeURIComponent(JSON.stringify(r.drill.values));
+				const labelAttr = encodeURIComponent(r.name || "");
+				const cls = ["mis-drillable", baseCls].filter(Boolean).join(" ");
+				return (
+					`class="${cls}" data-drill-field="${r.drill.field}" ` +
+					`data-drill-values="${valuesAttr}" data-drill-label="${labelAttr}"`
+				);
+			}
+			// Fallback: map display name → raw sub_cats
+			const vals = NONEQ_DISPLAY_TO_SUBCAT[r.name];
+			if (vals && vals.length) {
+				const valuesAttr = encodeURIComponent(JSON.stringify(vals));
+				const labelAttr = encodeURIComponent(r.name || "");
+				const cls = ["mis-drillable", baseCls].filter(Boolean).join(" ");
+				return (
+					`class="${cls}" data-drill-field="sub_cat" ` +
+					`data-drill-values="${valuesAttr}" data-drill-label="${labelAttr}"`
+				);
+			}
+			// Not drillable — keep any base styling class
+			return baseCls ? `class="${baseCls}"` : "";
+		};
 
-        const rows = fi.rows.map(r => {
-            const baseCls = r.level === 1 ? "subtotal" : "";
-            const attrs = noneqAttrs(r, baseCls);
-            return `
+		const rows = fi.rows
+			.map((r) => {
+				const baseCls = r.level === 1 ? "subtotal" : "";
+				const attrs = noneqAttrs(r, baseCls);
+				return `
                 <tr ${attrs}>
                     <td>${r.name}</td>
                     <td class="num">${misFmt(r.aum_cr)}</td>
                     <td class="num">${misPct(r.pct)}%</td>
-                    <td class="num"><span class="${misReturnClass(r.ret_pct)}">${misPct(r.ret_pct)}%</span></td>
+                    <td class="num"><span class="${misReturnClass(r.ret_pct)}">${misPct(
+					r.ret_pct
+				)}%</span></td>
                 </tr>
             `;
-        }).join("");
+			})
+			.join("");
 
-        return `
+		return `
             <div class="card table-card">
                 <div class="card-head">
                     <div class="title">Non-Equity Exposure &amp; Return Profile</div>
@@ -3617,7 +3805,14 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                         ${rows}
                         <tr class="total mis-drillable"
                             data-drill-field="category"
-                            data-drill-values="${encodeURIComponent(JSON.stringify(["Long term Debt", "Short term debt", "Long Term Debt", "Short Term Debt"]))}"
+                            data-drill-values="${encodeURIComponent(
+								JSON.stringify([
+									"Long term Debt",
+									"Short term debt",
+									"Long Term Debt",
+									"Short Term Debt",
+								])
+							)}"
                             data-drill-label="${encodeURIComponent("Total Fixed Income")}">
                             <td>${fi.total.name}</td>
                             <td class="num">${misFmt(fi.total.aum_cr)}</td>
@@ -3628,82 +3823,91 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 </table>
             </div>
         `;
-    }
+	}
 
+	// ----- Donut chart renderer -----
+	function misRenderDonut(canvasId, items, legendId) {
+		const canvas = document.getElementById(canvasId);
+		if (!canvas || typeof Chart === "undefined") return;
 
-    // ----- Donut chart renderer -----
-    function misRenderDonut(canvasId, items, legendId) {
-        const canvas = document.getElementById(canvasId);
-        if (!canvas || typeof Chart === "undefined") return;
+		// Destroy any prior chart on this canvas (re-render case)
+		const existing = Chart.getChart(canvas);
+		if (existing) existing.destroy();
 
-        // Destroy any prior chart on this canvas (re-render case)
-        const existing = Chart.getChart(canvas);
-        if (existing) existing.destroy();
+		new Chart(canvas, {
+			type: "doughnut",
+			data: {
+				labels: items.map((d) => d.name),
+				datasets: [
+					{
+						data: items.map((d) => d.value),
+						backgroundColor: items.map((d) => d.color),
+					},
+				],
+			},
+			options: {
+				responsive: true,
+				maintainAspectRatio: true,
+				cutout: "70%",
+				plugins: {
+					legend: { display: false },
+					tooltip: {
+						backgroundColor: "#0f172a",
+						titleFont: { family: "IBM Plex Mono", size: 11, weight: "600" },
+						bodyFont: { family: "IBM Plex Mono", size: 11 },
+						titleColor: "#e6ebf2",
+						bodyColor: "#a4adbd",
+						padding: 10,
+						cornerRadius: 4,
+						displayColors: true,
+						boxWidth: 8,
+						boxHeight: 8,
+						callbacks: {
+							label: function (ctx) {
+								const v = ctx.parsed;
+								const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+								const p = ((v / total) * 100).toFixed(2);
+								return `  ₹${v.toLocaleString("en-IN", {
+									maximumFractionDigits: 2,
+								})} Cr · ${p}%`;
+							},
+						},
+					},
+				},
+				elements: { arc: { borderWidth: 2, borderColor: "#ffffff" } },
+				animation: { duration: 700, easing: "easeOutCubic" },
+			},
+		});
 
-        new Chart(canvas, {
-            type: "doughnut",
-            data: {
-                labels: items.map(d => d.name),
-                datasets: [{
-                    data: items.map(d => d.value),
-                    backgroundColor: items.map(d => d.color)
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: true,
-                cutout: "70%",
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: "#0f172a",
-                        titleFont: { family: "IBM Plex Mono", size: 11, weight: "600" },
-                        bodyFont:  { family: "IBM Plex Mono", size: 11 },
-                        titleColor: "#e6ebf2",
-                        bodyColor:  "#a4adbd",
-                        padding: 10,
-                        cornerRadius: 4,
-                        displayColors: true,
-                        boxWidth: 8,
-                        boxHeight: 8,
-                        callbacks: {
-                            label: function(ctx) {
-                                const v = ctx.parsed;
-                                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-                                const p = ((v / total) * 100).toFixed(2);
-                                return `  ₹${v.toLocaleString("en-IN", {maximumFractionDigits:2})} Cr · ${p}%`;
-                            }
-                        }
-                    }
-                },
-                elements: { arc: { borderWidth: 2, borderColor: "#ffffff" } },
-                animation: { duration: 700, easing: "easeOutCubic" }
-            }
-        });
-
-        const total = items.reduce((a, d) => a + d.value, 0);
-        const legend = document.getElementById(legendId);
-        if (legend) {
-            legend.innerHTML = items.map(d => `
+		const total = items.reduce((a, d) => a + d.value, 0);
+		const legend = document.getElementById(legendId);
+		if (legend) {
+			legend.innerHTML = items
+				.map(
+					(d) => `
                 <div class="legend-item">
                     <span class="swatch" style="background:${d.color}"></span>
                     <span class="lbl">${d.name}</span>
-                    <span class="num">₹${d.value.toLocaleString("en-IN", {maximumFractionDigits:2})} <small>${((d.value / total) * 100).toFixed(2)}%</small></span>
+                    <span class="num">₹${d.value.toLocaleString("en-IN", {
+						maximumFractionDigits: 2,
+					})} <small>${((d.value / total) * 100).toFixed(2)}%</small></span>
                 </div>
-            `).join("");
-        }
-    }
+            `
+				)
+				.join("");
+		}
+	}
 
-    // ----- Main MIS render -----
-    function misRender(data) {
-        const m = data.meta;
-        const h = data.headline;
-        const ac = data.asset_classes;
+	// ----- Main MIS render -----
+	function misRender(data) {
+		const m = data.meta;
+		const h = data.headline;
+		const ac = data.asset_classes;
 
-        // Portfolio Overview — moved here from the Performance tab.
-        // Total AUM (clickable → drilldown) + Annualized / Equity / LTD /
-        // STD return cards, each with vs Bench / alpha bps.
-        const overviewHtml = `
+		// Portfolio Overview — moved here from the Performance tab.
+		// Total AUM (clickable → drilldown) + Annualized / Equity / LTD /
+		// STD return cards, each with vs Bench / alpha bps.
+		const overviewHtml = `
             <div class="section-title">
                 <div class="lhs">Portfolio Overview</div>
                 <div class="rhs">${m.start_date} → ${m.end_date}</div>
@@ -3713,25 +3917,25 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
             </div>
         `;
 
-        // 2x2 grid: top row = mix panels, bottom row = exposure tables
-        const html = [
-            overviewHtml,
-            `<div class="mis-grid-row">
+		// 2x2 grid: top row = mix panels, bottom row = exposure tables
+		const html = [
+			overviewHtml,
+			`<div class="mis-grid-row">
                 ${misRenderPortfolioMix(data.asset_classes)}
                 ${misRenderEntityMix(data.entity_mix)}
              </div>`,
-            `<div class="mis-grid-row">
+			`<div class="mis-grid-row">
                 ${misRenderEquityExposure(data.equity_instrument)}
                 ${misRenderNonEquityExposure(data.fixed_income)}
              </div>`,
-        ].join("");
+		].join("");
 
-        page.main.find("#mis-content").html(html);
-    }
+		page.main.find("#mis-content").html(html);
+	}
 
-    function misRenderError(err) {
-        const msg = (err && err.message) || "Unknown error";
-        page.main.find("#mis-content").html(`
+	function misRenderError(err) {
+		const msg = (err && err.message) || "Unknown error";
+		page.main.find("#mis-content").html(`
             <div class="state-overlay error">
                 <div class="glyph">⚠</div>
                 <div class="label">Failed to load MIS data</div>
@@ -3740,209 +3944,206 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                 </div>
             </div>
         `);
-    }
+	}
 
-    function misRenderLoading() {
-        page.main.find("#mis-content").html(`
+	function misRenderLoading() {
+		page.main.find("#mis-content").html(`
             <div class="state-overlay">
                 <div class="spinner"></div>
                 <div class="label">Loading portfolio data…</div>
             </div>
         `);
-    }
+	}
 
-    // Build a cache key that captures dates AND all 6 filters, so the
-    // MIS view refetches whenever any of them changes (not just dates).
-    function misFilterSnapshot() {
-        return JSON.stringify({
-            s:  start_date.get_value(),
-            e:  end_date.get_value(),
-            c:  category.get_value(),
-            en: entity.get_value(),
-            t:  type_field.get_value(),
-            nm: new_mis.get_value(),
-            sc: sub_cat.get_value(),
-            fn: fund_name.get_value(),
-        });
-    }
+	// Build a cache key that captures dates AND all 6 filters, so the
+	// MIS view refetches whenever any of them changes (not just dates).
+	function misFilterSnapshot() {
+		return JSON.stringify({
+			s: start_date.get_value(),
+			e: end_date.get_value(),
+			c: category.get_value(),
+			en: entity.get_value(),
+			t: type_field.get_value(),
+			nm: new_mis.get_value(),
+			sc: sub_cat.get_value(),
+			fn: fund_name.get_value(),
+		});
+	}
 
-    function misFetch() {
-        const startVal = start_date.get_value();
-        const endVal = end_date.get_value();
+	function misFetch() {
+		const startVal = start_date.get_value();
+		const endVal = end_date.get_value();
 
-        if (!startVal || !endVal) {
-            frappe.show_alert({
-                message: __("Please pick both Start Date and End Date"),
-                indicator: "orange"
-            });
-            return;
-        }
+		if (!startVal || !endVal) {
+			frappe.show_alert({
+				message: __("Please pick both Start Date and End Date"),
+				indicator: "orange",
+			});
+			return;
+		}
 
-        misRenderLoading();
+		misRenderLoading();
 
-        frappe.call({
-            method: MIS_API_METHOD,
-            args: {
-                start_date: startVal,
-                end_date:   endVal,
-                category:   category.get_value(),
-                entity:     entity.get_value(),
-                type:       type_field.get_value(),
-                new_mis:    new_mis.get_value(),
-                sub_cat:    sub_cat.get_value(),
-                fund_name:  fund_name.get_value(),
-            },
-            callback: function(r) {
-                if (r && r.message) {
-                    try {
-                        misRender(r.message);
-                        misLoaded = true;
-                        misLastDates = misFilterSnapshot();
-                    } catch (err) {
-                        console.error("MIS Dashboard render error:", err);
-                        misRenderError(err);
-                    }
-                } else {
-                    misRenderError(new Error("Empty response from server"));
-                }
-            },
-            error: function(err) {
-                console.error("MIS Dashboard API error:", err);
-                misRenderError(err);
-            }
-        });
-    }
+		frappe.call({
+			method: MIS_API_METHOD,
+			args: {
+				start_date: startVal,
+				end_date: endVal,
+				category: category.get_value(),
+				entity: entity.get_value(),
+				type: type_field.get_value(),
+				new_mis: new_mis.get_value(),
+				sub_cat: sub_cat.get_value(),
+				fund_name: fund_name.get_value(),
+			},
+			callback: function (r) {
+				if (r && r.message) {
+					try {
+						misRender(r.message);
+						misLoaded = true;
+						misLastDates = misFilterSnapshot();
+					} catch (err) {
+						console.error("MIS Dashboard render error:", err);
+						misRenderError(err);
+					}
+				} else {
+					misRenderError(new Error("Empty response from server"));
+				}
+			},
+			error: function (err) {
+				console.error("MIS Dashboard API error:", err);
+				misRenderError(err);
+			},
+		});
+	}
 
+	// ============================================================
+	//  TAB SWITCHER
+	//  Two views: Performance (default) and MIS Summary.
+	//  Switching to MIS lazy-loads the data on first activation,
+	//  and refetches automatically when the date range has changed.
+	// ============================================================
+	function activateView(view) {
+		// Toggle tab visual state
+		page.main.find(".endow-tab").removeClass("active");
+		page.main.find(`.endow-tab[data-view='${view}']`).addClass("active");
 
-    // ============================================================
-    //  TAB SWITCHER
-    //  Two views: Performance (default) and MIS Summary.
-    //  Switching to MIS lazy-loads the data on first activation,
-    //  and refetches automatically when the date range has changed.
-    // ============================================================
-    function activateView(view) {
-        // Toggle tab visual state
-        page.main.find(".endow-tab").removeClass("active");
-        page.main.find(`.endow-tab[data-view='${view}']`).addClass("active");
+		// Toggle view containers
+		if (view === "mis") {
+			page.main.find("#view-performance").hide();
+			page.main.find("#view-mis").show();
 
-        // Toggle view containers
-        if (view === "mis") {
-            page.main.find("#view-performance").hide();
-            page.main.find("#view-mis").show();
+			// Fetch on first activation, or when dates/filters have
+			// changed since the last fetch. Skip if unchanged (cached view).
+			const currentSnapshot = misFilterSnapshot();
+			if (!misLoaded || misLastDates !== currentSnapshot) {
+				misFetch();
+			}
+		} else {
+			page.main.find("#view-mis").hide();
+			page.main.find("#view-performance").show();
+		}
+	}
 
-            // Fetch on first activation, or when dates/filters have
-            // changed since the last fetch. Skip if unchanged (cached view).
-            const currentSnapshot = misFilterSnapshot();
-            if (!misLoaded || misLastDates !== currentSnapshot) {
-                misFetch();
-            }
-        } else {
-            page.main.find("#view-mis").hide();
-            page.main.find("#view-performance").show();
-        }
-    }
+	// Wire the tab buttons
+	page.main.on("click", ".endow-tab", function () {
+		const view = $(this).data("view");
+		activateView(view);
+	});
 
-    // Wire the tab buttons
-    page.main.on("click", ".endow-tab", function () {
-        const view = $(this).data("view");
-        activateView(view);
-    });
+	// Total AUM card (in MIS Portfolio Overview) → open drilldown.
+	// Delegated because #mis-content is re-rendered on each MIS fetch.
+	page.main.on("click", ".aum-card-clickable", function () {
+		const metric = $(this).data("drilldown") || "closing";
+		const label = $(this).data("drilldown-label") || "Total AUM";
+		loadDrilldown(metric, label);
+	});
 
-    // Total AUM card (in MIS Portfolio Overview) → open drilldown.
-    // Delegated because #mis-content is re-rendered on each MIS fetch.
-    page.main.on("click", ".aum-card-clickable", function () {
-        const metric = $(this).data("drilldown") || "closing";
-        const label = $(this).data("drilldown-label") || "Total AUM";
-        loadDrilldown(metric, label);
-    });
+	// Any MIS panel/table row tagged .mis-drillable → open the drilldown
+	// filtered to that row's category / entity / sub_cat. Delegated so it
+	// survives the #mis-content re-render on every MIS fetch.
+	page.main.on("click", ".mis-drillable", function (e) {
+		e.preventDefault();
+		e.stopPropagation();
 
-    // Any MIS panel/table row tagged .mis-drillable → open the drilldown
-    // filtered to that row's category / entity / sub_cat. Delegated so it
-    // survives the #mis-content re-render on every MIS fetch.
-    page.main.on("click", ".mis-drillable", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
+		const field = $(this).data("drill-field");
+		const rawValues = $(this).data("drill-values");
+		const rawLabel = $(this).data("drill-label");
+		if (!field || !rawValues) return;
 
-        const field = $(this).data("drill-field");
-        const rawValues = $(this).data("drill-values");
-        const rawLabel = $(this).data("drill-label");
-        if (!field || !rawValues) return;
+		let values;
+		try {
+			values = JSON.parse(decodeURIComponent(rawValues));
+		} catch (err) {
+			console.error("Bad drill values:", rawValues, err);
+			return;
+		}
+		if (!Array.isArray(values) || !values.length) return;
 
-        let values;
-        try {
-            values = JSON.parse(decodeURIComponent(rawValues));
-        } catch (err) {
-            console.error("Bad drill values:", rawValues, err);
-            return;
-        }
-        if (!Array.isArray(values) || !values.length) return;
+		const label = rawLabel ? decodeURIComponent(rawLabel) : "Detail";
+		loadDrilldownFiltered("closing", label, { field: field, values: values });
+	});
 
-        const label = rawLabel ? decodeURIComponent(rawLabel) : "Detail";
-        loadDrilldownFiltered("closing", label, { field: field, values: values });
-    });
+	// "Total Portfolio" row → open the full (unfiltered) drilldown, same
+	// as the Total AUM card. Uses only the active global filters.
+	page.main.on("click", ".mis-total-drillable", function (e) {
+		e.preventDefault();
+		e.stopPropagation();
+		const rawLabel = $(this).data("drill-label");
+		const label = rawLabel ? decodeURIComponent(rawLabel) : "Total Portfolio";
+		loadDrilldown("closing", label);
+	});
 
-    // "Total Portfolio" row → open the full (unfiltered) drilldown, same
-    // as the Total AUM card. Uses only the active global filters.
-    page.main.on("click", ".mis-total-drillable", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        const rawLabel = $(this).data("drill-label");
-        const label = rawLabel ? decodeURIComponent(rawLabel) : "Total Portfolio";
-        loadDrilldown("closing", label);
-    });
+	// Backward-compatible handler for the older bar-chart drilldown class
+	// (.mis-bar-drillable using a singular data-drill-value attribute).
+	// The unified .mis-drillable system above covers bars too, but this
+	// keeps any markup using the older convention working.
+	page.main.on("click", ".mis-bar-drillable", function (e) {
+		e.preventDefault();
+		e.stopPropagation();
 
-    // Backward-compatible handler for the older bar-chart drilldown class
-    // (.mis-bar-drillable using a singular data-drill-value attribute).
-    // The unified .mis-drillable system above covers bars too, but this
-    // keeps any markup using the older convention working.
-    page.main.on("click", ".mis-bar-drillable", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
+		const field = $(this).data("drill-field");
+		const rawValue = $(this).data("drill-value");
+		const rawLabel = $(this).data("drill-label");
+		if (!field || rawValue === undefined || rawValue === null || rawValue === "") return;
 
-        const field = $(this).data("drill-field");
-        const rawValue = $(this).data("drill-value");
-        const rawLabel = $(this).data("drill-label");
-        if (!field || rawValue === undefined || rawValue === null || rawValue === "") return;
+		const value = decodeURIComponent(String(rawValue));
+		const label = rawLabel ? decodeURIComponent(String(rawLabel)) : value;
 
-        const value = decodeURIComponent(String(rawValue));
-        const label = rawLabel ? decodeURIComponent(String(rawLabel)) : value;
+		loadDrilldownFiltered("closing", label, { field: field, values: [value] });
+	});
 
-        loadDrilldownFiltered("closing", label, { field: field, values: [value] });
-    });
+	// When user clicks Apply on the date range, refresh MIS too if it's
+	// the active view (so dates stay in sync between the two views).
+	// The existing refresh_btn handler runs refreshCards() for Performance;
+	// we piggyback to also refresh MIS when active.
+	const _origRefreshHandler = refresh_btn.$input.off("click").on("click", function () {
+		const activeView = page.main.find(".endow-tab.active").data("view");
+		if (activeView === "mis") {
+			misFetch();
+		} else {
+			refreshCards();
+		}
+	});
 
-    // When user clicks Apply on the date range, refresh MIS too if it's
-    // the active view (so dates stay in sync between the two views).
-    // The existing refresh_btn handler runs refreshCards() for Performance;
-    // we piggyback to also refresh MIS when active.
-    const _origRefreshHandler = refresh_btn.$input.off("click").on("click", function () {
-        const activeView = page.main.find(".endow-tab.active").data("view");
-        if (activeView === "mis") {
-            misFetch();
-        } else {
-            refreshCards();
-        }
-    });
+	// ============================================================
+	//  INIT  ·  MIS Summary is the default (Performance tab hidden).
+	//  Still warm the Performance KPI data in the background so the tab
+	//  is instant if it's re-enabled later.
+	// ============================================================
+	refreshCards(); // populates Performance KPI grid (hidden view)
+	activateView("mis"); // show MIS Summary and fetch its data
 
-
-
-    // ============================================================
-    //  INIT  ·  MIS Summary is the default (Performance tab hidden).
-    //  Still warm the Performance KPI data in the background so the tab
-    //  is instant if it's re-enabled later.
-    // ============================================================
-    refreshCards();          // populates Performance KPI grid (hidden view)
-    activateView("mis");     // show MIS Summary and fetch its data
-
-    // ============================================================
-    //  PRICE FRESHNESS BAR — shows the latest available price date
-    //  for each price source (Mutual Fund / Other Investment /
-    //  OI ISIN-Entity / AIF). Nearest-prior pricing means a source
-    //  may lag the report's end_date; this makes that visible.
-    // ============================================================
-    (function initPriceFreshness() {
-        // Inject a slim bar just under the page header if not present.
-        if (!page.main.find('#price-freshness').length) {
-            const bar = $(`
+	// ============================================================
+	//  PRICE FRESHNESS BAR — shows the latest available price date
+	//  for each price source (Mutual Fund / Other Investment /
+	//  OI ISIN-Entity / AIF). Nearest-prior pricing means a source
+	//  may lag the report's end_date; this makes that visible.
+	// ============================================================
+	(function initPriceFreshness() {
+		// Inject a slim bar just under the page header if not present.
+		if (!page.main.find("#price-freshness").length) {
+			const bar = $(`
                 <div id="price-freshness" style="
                     display:flex; flex-wrap:wrap; gap:18px; align-items:center;
                     padding:8px 28px; font-family:'IBM Plex Mono',monospace;
@@ -3954,31 +4155,30 @@ frappe.pages['endowment-dashboard'].on_page_load = function(wrapper) {
                     <span data-fresh="other_investment">OI: …</span>
                     <span data-fresh="aif">AIF: …</span>
                 </div>`);
-            // Place at the very top of the page body content.
-            page.main.prepend(bar);
-        }
+			// Place at the very top of the page body content.
+			page.main.prepend(bar);
+		}
 
-        frappe.call({
-            method: "endowments.endowments.report.transaction_report.transaction_report.get_price_freshness",
-            callback: function (r) {
-                const f = (r && r.message) || {};
-                const labels = {
-                    mutual_fund: 'MF',
-                    other_investment: 'OI',
-                    aif: 'AIF',
-                };
-                Object.keys(labels).forEach(function (k) {
-                    const el = page.main.find(`#price-freshness [data-fresh="${k}"]`);
-                    const d = f[k] ? String(f[k]).slice(0, 10) : '—';
-                    el.text(`${labels[k]}: ${d}`);
-                });
-            },
-            error: function () {
-                page.main.find('#price-freshness [data-fresh]').each(function () {
-                    $(this).text($(this).text().replace('…', '—'));
-                });
-            }
-        });
-    })();
-
+		frappe.call({
+			method: "endowments.endowments.report.transaction_report.transaction_report.get_price_freshness",
+			callback: function (r) {
+				const f = (r && r.message) || {};
+				const labels = {
+					mutual_fund: "MF",
+					other_investment: "OI",
+					aif: "AIF",
+				};
+				Object.keys(labels).forEach(function (k) {
+					const el = page.main.find(`#price-freshness [data-fresh="${k}"]`);
+					const d = f[k] ? String(f[k]).slice(0, 10) : "—";
+					el.text(`${labels[k]}: ${d}`);
+				});
+			},
+			error: function () {
+				page.main.find("#price-freshness [data-fresh]").each(function () {
+					$(this).text($(this).text().replace("…", "—"));
+				});
+			},
+		});
+	})();
 };

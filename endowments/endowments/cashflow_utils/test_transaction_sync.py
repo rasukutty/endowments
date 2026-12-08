@@ -16,7 +16,15 @@ BANK_CODE = "TEST-SYNC-BANK"
 BANK_NO_ACCOUNT = "TEST-SYNC-BANK-NOACCT"
 ACCOUNT = "TEST Bank Account"
 ENTITY = "TEST ENTITY"
-FIELDS = ["transaction_type", "transaction_category", "value_at_cost", "total_cost", "isin", "new_mis", "entity"]
+FIELDS = [
+	"transaction_type",
+	"transaction_category",
+	"value_at_cost",
+	"total_cost",
+	"isin",
+	"new_mis",
+	"entity",
+]
 
 
 class TestTransactionSync(IntegrationTestCase):
@@ -27,14 +35,21 @@ class TestTransactionSync(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		for code, account in ((BANK_CODE, ACCOUNT), (BANK_NO_ACCOUNT, None)):
 			if not frappe.db.exists("Cashflow Bank", code):
-				frappe.get_doc({
-					"doctype": "Cashflow Bank", "bank_code": code, "bank_name": code,
-					"account_name": account, "entity": ENTITY if account else None,
-				}).insert()
+				frappe.get_doc(
+					{
+						"doctype": "Cashflow Bank",
+						"bank_code": code,
+						"bank_name": code,
+						"account_name": account,
+						"entity": ENTITY if account else None,
+					}
+				).insert()
 		self.addCleanup(self._cleanup)
 
 	def _cleanup(self):
-		names = frappe.get_all("Cashflow", filters={"bank": ["in", [BANK_CODE, BANK_NO_ACCOUNT]]}, pluck="name")
+		names = frappe.get_all(
+			"Cashflow", filters={"bank": ["in", [BANK_CODE, BANK_NO_ACCOUNT]]}, pluck="name"
+		)
 		# Only ever delete Transactions linked to this test's own Cashflow rows.
 		# (Never filter with an empty "in" list: Frappe treats [""] as also
 		# matching blank/NULL references, i.e. every imported Transaction.)
@@ -51,19 +66,21 @@ class TestTransactionSync(IntegrationTestCase):
 
 	def _cashflow(self, category, money_in=True, bank=BANK_CODE, amount=1000):
 		# Bank statement convention: credit (positive) = money in, debit (negative) = money out.
-		return frappe.get_doc({
-			"doctype": "Cashflow",
-			"bank": bank,
-			"date": "2026-08-31",
-			"particulars": f"Test {category} row",
-			"credit_amt": amount if money_in else 0,
-			"debit_amt": 0 if money_in else -amount,
-			"isin": "TESTISIN0001",
-			"fund_name": "Test Fund",
-			"new_mis": "Equity",
-			"sub_cat": "AIF",
-			"transaction_category": category,
-		}).insert()
+		return frappe.get_doc(
+			{
+				"doctype": "Cashflow",
+				"bank": bank,
+				"date": "2026-08-31",
+				"particulars": f"Test {category} row",
+				"credit_amt": amount if money_in else 0,
+				"debit_amt": 0 if money_in else -amount,
+				"isin": "TESTISIN0001",
+				"fund_name": "Test Fund",
+				"new_mis": "Equity",
+				"sub_cat": "AIF",
+				"transaction_category": category,
+			}
+		).insert()
 
 	def _legs(self, cf):
 		rows = frappe.get_all("Transactions", filters={"cashflow_reference": cf.name}, fields=FIELDS)
@@ -78,8 +95,13 @@ class TestTransactionSync(IntegrationTestCase):
 
 		rows, bank, security = self._legs(cf)
 		self.assertEqual(len(rows), 2)
-		self.assertEqual((bank.isin, bank.entity, bank.transaction_type, bank.value_at_cost), (ACCOUNT, ENTITY, "Buy", -1000))
-		self.assertEqual((security.isin, security.transaction_type, security.value_at_cost), ("TESTISIN0001", "Sell", 1000))
+		self.assertEqual(
+			(bank.isin, bank.entity, bank.transaction_type, bank.value_at_cost),
+			(ACCOUNT, ENTITY, "Buy", -1000),
+		)
+		self.assertEqual(
+			(security.isin, security.transaction_type, security.value_at_cost), ("TESTISIN0001", "Sell", 1000)
+		)
 		self.assertEqual(bank.total_cost, security.total_cost)
 		self.assertEqual(frappe.db.get_value("Cashflow", cf.name, "pushed_to_transaction"), 1)
 
@@ -97,7 +119,9 @@ class TestTransactionSync(IntegrationTestCase):
 		rows, bank, security = self._legs(cf)
 		self.assertEqual(len(rows), 2)
 		self.assertEqual((bank.transaction_type, bank.value_at_cost), ("Buy", -1000))
-		self.assertEqual((security.transaction_type, security.value_at_cost, security.total_cost), ("Interest", 0, 1000))
+		self.assertEqual(
+			(security.transaction_type, security.value_at_cost, security.total_cost), ("Interest", 0, 1000)
+		)
 
 	def test_expenses_create_one_bank_leg(self):
 		cf = self._cashflow("Expenses and Taxes", money_in=False)
@@ -121,13 +145,24 @@ class TestTransactionSync(IntegrationTestCase):
 		expense = self._cashflow("", money_in=False)
 		frappe.db.set_value("Cashflow", expense.name, "new_mis", "Expenses")
 		interest = self._cashflow("", money_in=True)
-		frappe.db.set_value("Cashflow", interest.name, "particulars", "IINE020B07HN3 A/C 8030510106 000000000008.46 INTR49622504474")
+		frappe.db.set_value(
+			"Cashflow",
+			interest.name,
+			"particulars",
+			"IINE020B07HN3 A/C 8030510106 000000000008.46 INTR49622504474",
+		)
 
-		preview = {r["name"]: r for r in preview_transaction_legs(
-			names=[money_in.name, money_out.name, expense.name, interest.name])["rows"]}
+		preview = {
+			r["name"]: r
+			for r in preview_transaction_legs(
+				names=[money_in.name, money_out.name, expense.name, interest.name]
+			)["rows"]
+		}
 		self.assertTrue(all(r["note"] and not r["issue"] for r in preview.values()))
 
-		result = push_cashflow_rows_to_transaction([money_in.name, money_out.name, expense.name, interest.name])
+		result = push_cashflow_rows_to_transaction(
+			[money_in.name, money_out.name, expense.name, interest.name]
+		)
 		self.assertEqual((result["created"], result["transactions_created"]), (4, 7))
 		_r, bank, security = self._legs(money_in)
 		self.assertEqual((bank.transaction_type, security.transaction_type), ("Buy", "Sell"))
@@ -136,7 +171,9 @@ class TestTransactionSync(IntegrationTestCase):
 		rows, bank, security = self._legs(expense)
 		self.assertEqual((len(rows), bank.transaction_type), (1, "Expenses"))
 		_r, bank, security = self._legs(interest)
-		self.assertEqual((bank.transaction_type, security.transaction_type, security.value_at_cost), ("Buy", "Interest", 0))
+		self.assertEqual(
+			(bank.transaction_type, security.transaction_type, security.value_at_cost), ("Buy", "Interest", 0)
+		)
 
 	def test_blank_category_expense_with_money_in_waits_for_review(self):
 		cf = self._cashflow("", money_in=True)
@@ -153,7 +190,9 @@ class TestTransactionSync(IntegrationTestCase):
 		other = self._cashflow("Buy", money_in=True)  # same bank account, different Cashflow row
 		push_cashflow_rows_to_transaction([cf.name, other.name])
 		_rows, bank, _security = self._legs(cf)
-		bank_name = frappe.get_value("Transactions", {"cashflow_reference": cf.name, "new_mis": "Bank"}, "name")
+		bank_name = frappe.get_value(
+			"Transactions", {"cashflow_reference": cf.name, "new_mis": "Bank"}, "name"
+		)
 
 		entry = get_related_transactions(bank_name)["cashflow_entry"]
 		self.assertEqual(entry["cashflow"]["name"], cf.name)
@@ -166,9 +205,23 @@ class TestTransactionSync(IntegrationTestCase):
 		frappe.db.set_value("Cashflow", other.name, "new_mis", "Interbank")  # not in the mapping
 		push_cashflow_rows_to_transaction([equity.name, other.name])
 		_r, bank, security = self._legs(equity)
-		self.assertEqual(frappe.db.get_value("Transactions", {"cashflow_reference": equity.name, "new_mis": "Equity"}, "new_mis1"), "Equity")
-		self.assertEqual(frappe.db.get_value("Transactions", {"cashflow_reference": equity.name, "new_mis": "Bank"}, "new_mis1"), "Short term debt")
-		self.assertFalse(frappe.db.get_value("Transactions", {"cashflow_reference": other.name, "new_mis": "Interbank"}, "new_mis1"))
+		self.assertEqual(
+			frappe.db.get_value(
+				"Transactions", {"cashflow_reference": equity.name, "new_mis": "Equity"}, "new_mis1"
+			),
+			"Equity",
+		)
+		self.assertEqual(
+			frappe.db.get_value(
+				"Transactions", {"cashflow_reference": equity.name, "new_mis": "Bank"}, "new_mis1"
+			),
+			"Short term debt",
+		)
+		self.assertFalse(
+			frappe.db.get_value(
+				"Transactions", {"cashflow_reference": other.name, "new_mis": "Interbank"}, "new_mis1"
+			)
+		)
 
 	def test_asset_group_patch_fills_blank_only(self):
 		cf = self._cashflow("Buy", money_in=True)
@@ -183,8 +236,18 @@ class TestTransactionSync(IntegrationTestCase):
 
 	def _history(self, new_mis, sub_cat, isin, rates, entity=ENTITY):
 		f = ("security_tax_rate", "entity_rate", "income_tax_rate", "gain_tax_rate", "entity_max_tax_rate")
-		doc = frappe.get_doc({"doctype": "Transactions", "isin": isin, "entity": entity, "new_mis": new_mis,
-			"sub_cat": sub_cat, "transaction_date": "2025-01-01", "transaction_type": "Buy", **dict(zip(f, rates))}).insert()
+		doc = frappe.get_doc(
+			{
+				"doctype": "Transactions",
+				"isin": isin,
+				"entity": entity,
+				"new_mis": new_mis,
+				"sub_cat": sub_cat,
+				"transaction_date": "2025-01-01",
+				"transaction_type": "Buy",
+				**dict(zip(f, rates, strict=False)),
+			}
+		).insert()
 		self.addCleanup(lambda: frappe.delete_doc("Transactions", doc.name, force=True) or frappe.db.commit())
 		return doc
 
@@ -196,25 +259,41 @@ class TestTransactionSync(IntegrationTestCase):
 		frappe.db.commit()
 		cf = self._cashflow("Buy", money_in=True)
 		push_cashflow_rows_to_transaction([cf.name])
-		inv = frappe.db.get_value("Transactions", {"cashflow_reference": cf.name, "new_mis": "Equity"},
-			["security_tax_rate", "gain_tax_rate", "entity_max_tax_rate"], as_dict=True)
-		bank = frappe.db.get_value("Transactions", {"cashflow_reference": cf.name, "new_mis": "Bank"},
-			["security_tax_rate", "income_tax_rate"], as_dict=True)
-		self.assertEqual((inv.security_tax_rate, inv.gain_tax_rate, inv.entity_max_tax_rate), ("0.11", "0.14", "0.15"))
+		inv = frappe.db.get_value(
+			"Transactions",
+			{"cashflow_reference": cf.name, "new_mis": "Equity"},
+			["security_tax_rate", "gain_tax_rate", "entity_max_tax_rate"],
+			as_dict=True,
+		)
+		bank = frappe.db.get_value(
+			"Transactions",
+			{"cashflow_reference": cf.name, "new_mis": "Bank"},
+			["security_tax_rate", "income_tax_rate"],
+			as_dict=True,
+		)
+		self.assertEqual(
+			(inv.security_tax_rate, inv.gain_tax_rate, inv.entity_max_tax_rate), ("0.11", "0.14", "0.15")
+		)
 		self.assertEqual((bank.security_tax_rate, bank.income_tax_rate), ("0.21", "0.23"))
 
 	def test_same_isin_rates_win_and_patch_fills_blanks(self):
 		self._history("Equity", "AIF", "TESTOTHERISIN", ("0.11", "0.12", "0.13", "0.14", "0.15"))
-		self._history("Equity", "AIF", "TESTISIN0001", ("0.31", "0.32", "0.33", "0.34", "0.35"))  # this security
+		self._history(
+			"Equity", "AIF", "TESTISIN0001", ("0.31", "0.32", "0.33", "0.34", "0.35")
+		)  # this security
 		frappe.db.commit()
 		cf = self._cashflow("Buy", money_in=True)
 		push_cashflow_rows_to_transaction([cf.name])
-		txn = frappe.db.get_value("Transactions", {"cashflow_reference": cf.name, "new_mis": "Equity"}, "name")
+		txn = frappe.db.get_value(
+			"Transactions", {"cashflow_reference": cf.name, "new_mis": "Equity"}, "name"
+		)
 		self.assertEqual(frappe.db.get_value("Transactions", txn, "gain_tax_rate"), "0.34")
 		frappe.db.set_value("Transactions", txn, {"gain_tax_rate": "", "income_tax_rate": "0.99"})
 		fill_tax_rates_on_pushed_transactions.execute()
 		self.assertEqual(frappe.db.get_value("Transactions", txn, "gain_tax_rate"), "0.34")
-		self.assertEqual(frappe.db.get_value("Transactions", txn, "income_tax_rate"), "0.99")  # never overwritten
+		self.assertEqual(
+			frappe.db.get_value("Transactions", txn, "income_tax_rate"), "0.99"
+		)  # never overwritten
 
 	def test_missing_bank_account_creates_nothing(self):
 		cf = self._cashflow("Buy", money_in=True, bank=BANK_NO_ACCOUNT)
@@ -231,25 +310,43 @@ class TestTransactionSync(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("Transactions", {"cashflow_reference": cf.name}))
 
 	def test_preview_matches_what_push_creates(self):
-		rows = [self._cashflow("Buy", True), self._cashflow("Expenses", False),
-			self._cashflow("Sell", True), self._cashflow("Buy", True, bank=BANK_NO_ACCOUNT)]
+		rows = [
+			self._cashflow("Buy", True),
+			self._cashflow("Expenses", False),
+			self._cashflow("Sell", True),
+			self._cashflow("Buy", True, bank=BANK_NO_ACCOUNT),
+		]
 		names = [r.name for r in rows]
 		preview = preview_transaction_legs(names=names, page_length=50)
-		self.assertEqual(preview["summary"], {"rows": 4, "transactions": 3, "two_legs": 1, "one_leg": 1, "with_issue": 2})
+		self.assertEqual(
+			preview["summary"], {"rows": 4, "transactions": 3, "two_legs": 1, "one_leg": 1, "with_issue": 2}
+		)
 		self.assertEqual(preview["missing_bank_accounts"], [BANK_NO_ACCOUNT])
-		self.assertFalse(frappe.db.exists("Transactions", {"cashflow_reference": ["in", names]}))  # preview writes nothing
+		self.assertFalse(
+			frappe.db.exists("Transactions", {"cashflow_reference": ["in", names]})
+		)  # preview writes nothing
 
 		push_cashflow_rows_to_transaction(names)
 		for row in preview["rows"]:
-			created = sorted((r.transaction_type, r.value_at_cost) for r in frappe.get_all(
-				"Transactions", filters={"cashflow_reference": row["name"]}, fields=FIELDS))
-			expected = [] if row["issue"] else sorted((l["transaction_type"], l["value_at_cost"]) for l in row["legs"])
+			created = sorted(
+				(r.transaction_type, r.value_at_cost)
+				for r in frappe.get_all(
+					"Transactions", filters={"cashflow_reference": row["name"]}, fields=FIELDS
+				)
+			)
+			expected = (
+				[]
+				if row["issue"]
+				else sorted((l["transaction_type"], l["value_at_cost"]) for l in row["legs"])
+			)
 			self.assertEqual(created, expected)
 
 	def test_preview_requires_read_permission(self):
 		user = "no-cf-read@test.local"
 		if not frappe.db.exists("User", user):
-			frappe.get_doc({"doctype": "User", "email": user, "first_name": "NoRead", "send_welcome_email": 0}).insert()
+			frappe.get_doc(
+				{"doctype": "User", "email": user, "first_name": "NoRead", "send_welcome_email": 0}
+			).insert()
 		frappe.set_user(user)
 		try:
 			with self.assertRaises(frappe.PermissionError):
@@ -272,12 +369,16 @@ class TestTransactionSync(IntegrationTestCase):
 		set_transaction_type_from_cashflow_category.execute()
 		set_transaction_type_from_cashflow_category.execute()
 		self.assertEqual(frappe.db.get_value("Transactions", txn, "transaction_type"), "Expenses")
-		self.assertEqual(frappe.db.get_value("Transactions", txn, "transaction_category"), "Expenses and Taxes")
+		self.assertEqual(
+			frappe.db.get_value("Transactions", txn, "transaction_category"), "Expenses and Taxes"
+		)
 
 	def test_patch_backfills_blank_transaction_type_and_is_rerunnable(self):
 		cf = self._cashflow("Interest", money_in=True)
 		push_cashflow_rows_to_transaction([cf.name])
-		txn = frappe.get_value("Transactions", {"cashflow_reference": cf.name, "new_mis": ["!=", "Bank"]}, "name")
+		txn = frappe.get_value(
+			"Transactions", {"cashflow_reference": cf.name, "new_mis": ["!=", "Bank"]}, "name"
+		)
 
 		# A row pushed before the fix: type and category both blank on the Transaction.
 		frappe.db.set_value("Transactions", txn, {"transaction_type": "", "transaction_category": ""})
@@ -294,16 +395,26 @@ class TestTransactionSync(IntegrationTestCase):
 	def test_copy_patch_moves_old_pushes_into_transactions_once(self):
 		# A row pushed before the switch: it only exists in the old Transaction doctype.
 		cf = self._cashflow("Expenses and Taxes", money_in=False)
-		frappe.get_doc({
-			"doctype": "Transaction", "cashflow_reference": cf.name, "transaction_category": "Expenses and Taxes",
-			"new_mis": "Equity", "sub_cat": "AIF", "transaction_date": "2026-08-31", "value_at_cost": 1000,
-		}).insert()
+		frappe.get_doc(
+			{
+				"doctype": "Transaction",
+				"cashflow_reference": cf.name,
+				"transaction_category": "Expenses and Taxes",
+				"new_mis": "Equity",
+				"sub_cat": "AIF",
+				"transaction_date": "2026-08-31",
+				"value_at_cost": 1000,
+			}
+		).insert()
 
 		copy_cashflow_pushes_to_transactions.execute()
 		copy_cashflow_pushes_to_transactions.execute()  # second run must not duplicate
 
-		rows = frappe.get_all("Transactions", filters={"cashflow_reference": cf.name},
-			fields=["transaction_type", "transaction_category", "value_at_cost"])
+		rows = frappe.get_all(
+			"Transactions",
+			filters={"cashflow_reference": cf.name},
+			fields=["transaction_type", "transaction_category", "value_at_cost"],
+		)
 		self.assertEqual(len(rows), 1)
 		self.assertEqual(rows[0].transaction_type, "Expenses")
 		self.assertEqual(rows[0].transaction_category, "Expenses and Taxes")

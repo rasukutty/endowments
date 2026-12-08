@@ -10,6 +10,7 @@ are filled in by the wizard's matching engine when an ISIN match is found),
 so this module just reads them straight off the Cashflow row - no lookups
 of its own needed.
 """
+
 import json
 import re
 
@@ -127,7 +128,10 @@ def get_rate_table():
 		g[rates] = g.get(rates, 0) + 1
 		m = counts_mis.setdefault(_key(r.new_mis, r.sub_cat), {})
 		m[rates] = m.get(rates, 0) + 1
-	most = lambda d: {k: max(v, key=v.get) for k, v in d.items()}
+
+	def most(d):
+		return {k: max(v, key=v.get) for k, v in d.items()}
+
 	return {"isin": by_isin, "group": most(counts_group), "mis": most(counts_mis)}
 
 
@@ -141,7 +145,7 @@ def _fill_rates(leg, rates):
 		or rates["mis"].get(_key(leg.get("new_mis"), leg.get("sub_cat")))
 	)
 	if found:
-		for f, v in zip(RATE_FIELDS, found):
+		for f, v in zip(RATE_FIELDS, found, strict=False):
 			if (leg.get(f) or "") == "":
 				leg[f] = v
 
@@ -150,9 +154,28 @@ def _fill_rates(leg, rates):
 BANK_LEG_FIELDS = {"new_mis": "Bank", "type": "Bank", "new_mis1": "Short term debt", "sub_cat": "CP"}
 
 _LEG_FIELDS = (
-	"name", "bank", "entity", "date", "particulars", "isin", "fund_name", "type", "new_mis", "sub_cat",
-	"ticker", "security_tax_rate", "entity_rate", "income_tax_rate", "gain_tax_rate", "entity_max_tax_rate",
-	"quantity", "unit_cost", "transaction_category", "amount", "amount_with_sign", "pushed_to_transaction",
+	"name",
+	"bank",
+	"entity",
+	"date",
+	"particulars",
+	"isin",
+	"fund_name",
+	"type",
+	"new_mis",
+	"sub_cat",
+	"ticker",
+	"security_tax_rate",
+	"entity_rate",
+	"income_tax_rate",
+	"gain_tax_rate",
+	"entity_max_tax_rate",
+	"quantity",
+	"unit_cost",
+	"transaction_category",
+	"amount",
+	"amount_with_sign",
+	"pushed_to_transaction",
 )
 
 
@@ -184,7 +207,8 @@ def build_transaction_legs(cf, bank_accounts, rates=None):
 		else:
 			ttype = "Buy" if money_in else "Sell"
 		note = _("No category on this row - worked out from the money {0}").format(
-			_("coming in") if money_in else _("going out"))
+			_("coming in") if money_in else _("going out")
+		)
 	amount = abs(float(cf.get("amount") or signed))
 	account = bank_accounts.get(cf.get("bank")) or {}
 	entity = account.get("entity") or cf.get("entity")
@@ -255,7 +279,8 @@ def build_transaction_legs(cf, bank_accounts, rates=None):
 		# the category (or the debit/credit) is wrong, and pushing it would
 		# book the legs the wrong way round.
 		issue = _("Category is {0} but money {1} - check the category").format(
-			ttype, _("came in") if money_in else _("went out"))
+			ttype, _("came in") if money_in else _("went out")
+		)
 	return legs, issue, note
 
 
@@ -284,8 +309,11 @@ def sync_counts(filters=None):
 	# count goes through get_all(pluck=...) instead - only pulling `name`
 	# keeps this cheap even over a large Cashflow table.
 	pending_names = frappe.get_all(
-		"Cashflow", filters={**conditions, "pushed_to_transaction": 0},
-		or_filters=_ELIGIBLE_OR_FILTERS, pluck="name")
+		"Cashflow",
+		filters={**conditions, "pushed_to_transaction": 0},
+		or_filters=_ELIGIBLE_OR_FILTERS,
+		pluck="name",
+	)
 	return {
 		"pending": len(pending_names),
 		"synced": frappe.db.count("Cashflow", {**conditions, "pushed_to_transaction": 1}),
@@ -303,11 +331,26 @@ def get_unsynced_cashflow_rows(filters: str | dict | None = None, start: int = 0
 
 	total = len(frappe.get_all("Cashflow", filters=conditions, or_filters=_ELIGIBLE_OR_FILTERS, pluck="name"))
 	rows = frappe.get_all(
-		"Cashflow", filters=conditions, or_filters=_ELIGIBLE_OR_FILTERS,
-		fields=["name", "bank", "date", "particulars", "debit_amt", "credit_amt",
-				"isin", "new_mis", "type", "sub_cat", "transaction_category", "source"],
+		"Cashflow",
+		filters=conditions,
+		or_filters=_ELIGIBLE_OR_FILTERS,
+		fields=[
+			"name",
+			"bank",
+			"date",
+			"particulars",
+			"debit_amt",
+			"credit_amt",
+			"isin",
+			"new_mis",
+			"type",
+			"sub_cat",
+			"transaction_category",
+			"source",
+		],
 		order_by="date desc",
-		start=int(start), page_length=int(page_length),
+		start=int(start),
+		page_length=int(page_length),
 	)
 	return {"total": total, "rows": rows}
 
@@ -391,8 +434,12 @@ def push_cashflow_rows_to_transaction(names: str | list):
 	frappe.db.commit()
 
 	return {
-		"created": created, "transactions_created": legs_created, "skipped": skipped,
-		"failed": failed, "incomplete": len(incomplete), "incomplete_rows": incomplete[:50],
+		"created": created,
+		"transactions_created": legs_created,
+		"skipped": skipped,
+		"failed": failed,
+		"incomplete": len(incomplete),
+		"incomplete_rows": incomplete[:50],
 	}
 
 
@@ -428,8 +475,12 @@ def preview_transaction_legs(
 		filters["mapping_status"] = "Mapped"
 
 	rows = frappe.get_list(
-		"Cashflow", filters=filters, or_filters=_ELIGIBLE_OR_FILTERS,
-		fields=list(_LEG_FIELDS), order_by="date desc, name desc", limit=0,
+		"Cashflow",
+		filters=filters,
+		or_filters=_ELIGIBLE_OR_FILTERS,
+		fields=list(_LEG_FIELDS),
+		order_by="date desc, name desc",
+		limit=0,
 	)
 	bank_accounts = get_bank_accounts()
 	rates = get_rate_table()
@@ -449,17 +500,25 @@ def preview_transaction_legs(
 			summary["two_legs" if len(legs) == 2 else "one_leg"] += 1
 		if int(only_issues or 0) and not issue:
 			continue
-		built.append({
-			"name": cf.name, "date": cf.date, "bank": cf.bank, "particulars": cf.particulars,
-			"amount_with_sign": cf.amount_with_sign, "transaction_category": cf.transaction_category,
-			"issue": issue, "note": note, "legs": legs,
-		})
+		built.append(
+			{
+				"name": cf.name,
+				"date": cf.date,
+				"bank": cf.bank,
+				"particulars": cf.particulars,
+				"amount_with_sign": cf.amount_with_sign,
+				"transaction_category": cf.transaction_category,
+				"issue": issue,
+				"note": note,
+				"legs": legs,
+			}
+		)
 
 	return {
 		"summary": summary,
 		"missing_bank_accounts": sorted(b for b in missing_accounts if b),
 		"total_listed": len(built),
-		"rows": built[start:start + page_length],
+		"rows": built[start : start + page_length],
 	}
 
 
@@ -470,13 +529,27 @@ def get_import_push_result(import_name: str) -> dict:
 	if not frappe.has_permission("Cashflow", "read"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	base = {"import_reference": import_name}
-	pushed_rows = frappe.get_list("Cashflow", filters={**base, "pushed_to_transaction": 1}, pluck="name", limit=0)
-	transactions = frappe.db.count("Transactions", {"cashflow_reference": ["in", pushed_rows]}) if pushed_rows else 0
+	pushed_rows = frappe.get_list(
+		"Cashflow", filters={**base, "pushed_to_transaction": 1}, pluck="name", limit=0
+	)
+	transactions = (
+		frappe.db.count("Transactions", {"cashflow_reference": ["in", pushed_rows]}) if pushed_rows else 0
+	)
 
-	pending = frappe.get_list("Cashflow", filters={**base, "pushed_to_transaction": 0},
-		fields=list(_LEG_FIELDS) + ["mapping_status"], limit=0)
+	pending = frappe.get_list(
+		"Cashflow",
+		filters={**base, "pushed_to_transaction": 0},
+		fields=[*_LEG_FIELDS, "mapping_status"],
+		limit=0,
+	)
 	bank_accounts = get_bank_accounts()
-	reasons = {"unmapped": 0, "not_classified": 0, "missing_bank_account": 0, "check_classification": 0, "ready": 0}
+	reasons = {
+		"unmapped": 0,
+		"not_classified": 0,
+		"missing_bank_account": 0,
+		"check_classification": 0,
+		"ready": 0,
+	}
 	for cf in pending:
 		if not (cf.isin or cf.new_mis or cf.type):
 			reasons["not_classified"] += 1
